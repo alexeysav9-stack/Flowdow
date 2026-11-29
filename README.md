@@ -303,7 +303,7 @@ Flowdow uses `pytest` and `ruff`:
 Flowdow/
 ├── start_windows.bat          # One-click Windows launcher (Docker or automatic local Python+SQLite)
 ├── stop_windows.bat           # One-click Windows stopper (Docker or local background server)
-├── scripts/                   # Platform setup helper scripts (windows_setup.ps1, windows_setup_messages.json)
+├── scripts/                   # Platform setup helpers (windows_setup.ps1, windows/, admin_bootstrap.py)
 ├── config/                    # Core project configuration (settings, routing, wsgi, asgi)
 ├── apps/
 │   ├── core/                  # Base models, RBAC permissions, pagination, security, health check

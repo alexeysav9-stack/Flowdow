@@ -1,4 +1,4 @@
-"""Verification tests for Windows launcher, PowerShell setup scripts, and admin bootstrapper."""
+"""Verification tests for Windows launcher, PowerShell setup modules, and admin bootstrapper."""
 
 import ast
 import base64
@@ -14,15 +14,68 @@ from scripts import admin_bootstrap
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = BASE_DIR / "scripts"
 PS_SCRIPT = SCRIPTS_DIR / "windows_setup.ps1"
+PS_MODULES_DIR = SCRIPTS_DIR / "windows"
 MESSAGES_FILE = SCRIPTS_DIR / "windows_setup_messages.json"
 ADMIN_BOOTSTRAP_PY = SCRIPTS_DIR / "admin_bootstrap.py"
 START_BAT = BASE_DIR / "start_windows.bat"
 STOP_BAT = BASE_DIR / "stop_windows.bat"
 
 
-def test_windows_scripts_are_pure_ascii_with_crlf():
-    """Ensures .bat and .ps1 files contain only 7-bit ASCII and CRLF endings for PS 5.1 safety."""
-    for path in (START_BAT, STOP_BAT, PS_SCRIPT):
+def _all_ps_files() -> list[Path]:
+    return [PS_SCRIPT, *sorted(PS_MODULES_DIR.glob("*.ps1"))]
+
+
+def _assert_ps_syntax_balance(path: Path) -> None:
+    text = path.read_text(encoding="ascii")
+    idx, length = 0, len(text)
+    braces, parens, line = 0, 0, 1
+    in_str: str | bool = False
+    while idx < length:
+        ch = text[idx]
+        if ch == "\n":
+            line += 1
+        if not in_str:
+            if ch == '"':
+                in_str = '"'
+            elif ch == "'":
+                in_str = "'"
+            elif ch == "#":
+                while idx < length and text[idx] != "\n":
+                    idx += 1
+                continue
+            elif ch == "{":
+                braces += 1
+            elif ch == "}":
+                braces -= 1
+                assert braces >= 0, f"Unmatched '}}' in {path.name}:{line}"
+            elif ch == "(":
+                parens += 1
+            elif ch == ")":
+                parens -= 1
+                assert parens >= 0, f"Unmatched ')' in {path.name}:{line}"
+        else:
+            if in_str == '"':
+                if ch == "`" and idx + 1 < length:
+                    idx += 1
+                elif ch == '"':
+                    in_str = False
+            elif in_str == "'":
+                if ch == "'" and idx + 1 < length and text[idx + 1] == "'":
+                    idx += 1
+                elif ch == "'":
+                    in_str = False
+        idx += 1
+    assert not in_str, f"Unclosed string literal ({in_str}) in {path.name}"
+    assert braces == 0, f"Unbalanced braces ({braces}) in {path.name}"
+    assert parens == 0, f"Unbalanced parens ({parens}) in {path.name}"
+
+
+def test_windows_scripts_are_pure_ascii_with_crlf_and_balanced_syntax():
+    """Ensures all .bat and .ps1 files use 7-bit ASCII, CRLF endings, and balanced syntax."""
+    ps_files = _all_ps_files()
+    assert len(ps_files) == 5
+
+    for path in (START_BAT, STOP_BAT, *ps_files):
         raw = path.read_bytes()
         non_ascii = [(idx, b) for idx, b in enumerate(raw) if b >= 0x80]
         assert not non_ascii, (
@@ -32,6 +85,9 @@ def test_windows_scripts_are_pure_ascii_with_crlf():
         without_crlf = raw.replace(b"\r\n", b"")
         assert b"\n" not in without_crlf, f"{path.name} contains bare LF line endings."
 
+    for ps_path in ps_files:
+        _assert_ps_syntax_balance(ps_path)
+
 
 def test_windows_messages_catalog_complete_and_valid():
     """Verifies RU/EN message catalog parses as UTF-8 JSON and covers every Msg key."""
@@ -39,9 +95,10 @@ def test_windows_messages_catalog_complete_and_valid():
     assert "ru" in catalog and "en" in catalog
     assert isinstance(catalog["ru"], dict) and isinstance(catalog["en"], dict)
 
-    ps_text = PS_SCRIPT.read_text(encoding="ascii")
-    used_keys = set(re.findall(r'\bMsg\s+"([a-z0-9_]+)"', ps_text))
-    assert used_keys, "Expected Msg calls in windows_setup.ps1"
+    used_keys: set[str] = set()
+    for ps_path in _all_ps_files():
+        used_keys.update(re.findall(r'\bMsg\s+"([a-z0-9_]+)"', ps_path.read_text(encoding="ascii")))
+    assert used_keys, "Expected Msg calls across Windows PowerShell scripts"
 
     for lang in ("ru", "en"):
         missing = sorted(used_keys - set(catalog[lang].keys()))
@@ -49,32 +106,48 @@ def test_windows_messages_catalog_complete_and_valid():
         empty_vals = [k for k in used_keys if not str(catalog[lang][k]).strip()]
         assert not empty_vals, f"Empty '{lang}' translations: {empty_vals}"
 
-    fallback_keys = set(re.findall(r"^\s{4}([a-z0-9_]+)\s*=", ps_text, flags=re.MULTILINE))
+    messages_ps = (PS_MODULES_DIR / "messages.ps1").read_text(encoding="ascii")
+    fallback_keys = set(re.findall(r"^\s{4}([a-z0-9_]+)\s*=", messages_ps, flags=re.MULTILINE))
     missing_fallback = sorted(used_keys - fallback_keys)
-    assert not missing_fallback, f"Missing fallback keys in windows_setup.ps1: {missing_fallback}"
+    assert not missing_fallback, f"Missing fallback keys in messages.ps1: {missing_fallback}"
 
 
 def test_powershell_uses_bomless_utf8_and_valid_python_probe():
-    """Verifies $OutputEncoding uses BOM-less UTF8 and embedded Python probe compiles."""
-    ps_text = PS_SCRIPT.read_text(encoding="ascii")
-    assert "$OutputEncoding = $Utf8NoBom" in ps_text
-    assert "$OutputEncoding = [System.Text.Encoding]::UTF8" not in ps_text
+    """Verifies BOM-less UTF8, valid embedded Python probe, and audit fix invariants."""
+    entry_text = PS_SCRIPT.read_text(encoding="ascii")
+    common_text = (PS_MODULES_DIR / "common.ps1").read_text(encoding="ascii")
+    docker_text = (PS_MODULES_DIR / "docker.ps1").read_text(encoding="ascii")
+    local_text = (PS_MODULES_DIR / "local_python.ps1").read_text(encoding="ascii")
+
+    assert "$OutputEncoding = $Utf8NoBom" in entry_text
+    assert "$OutputEncoding = [System.Text.Encoding]::UTF8" not in entry_text
+    assert "Save-ProcessEnvVars" in entry_text and "Restore-ProcessEnvVars" in entry_text
+    assert 'Msg "prompt_close"' in entry_text
     assert ADMIN_BOOTSTRAP_PY.is_file()
 
-    probe_match = re.search(r'\$probeCode\s*=\s*"([^"]+)"', ps_text)
+    # Probe code must compile and verify base_prefix so .venv is never chosen as base Python
+    probe_match = re.search(r'\$probeCode\s*=\s*"([^"]+)"', local_text)
     assert probe_match is not None
     ast.parse(probe_match.group(1))
+    assert "sys.prefix == sys.base_prefix" in probe_match.group(1)
+
+    # Audit fixes: 3010 handled for Python installer, TcpListener WinNAT bind check, proxy bypass
+    assert "3010" in local_text
+    assert "ExclusiveAddressUse" in common_text
+    assert "$req.Proxy = $null" in common_text
+    assert "Test-DockerProcessesAlive" in docker_text
+    assert "$checkRes.ExitCode -ne 0" in local_text
 
 
 def test_windows_setup_supports_local_fallback_and_stop():
     """Verifies unsupported-Docker detection, Python fallback, and batch stop script wiring."""
-    ps_text = PS_SCRIPT.read_text(encoding="ascii")
-    assert "Test-DockerSupport" in ps_text
-    assert "Ensure-Python312" in ps_text
-    assert "Start-LocalFlowdowServer" in ps_text
-    assert "django.db.backends.sqlite3" in ps_text
-    assert "--noreload" in ps_text
-    assert "admin_bootstrap.py" in ps_text
+    all_ps = "\n".join(p.read_text(encoding="ascii") for p in _all_ps_files())
+    assert "Test-DockerSupport" in all_ps
+    assert "Ensure-Python312" in all_ps
+    assert "Start-LocalFlowdowServer" in all_ps
+    assert "django.db.backends.sqlite3" in all_ps
+    assert "--noreload" in all_ps
+    assert "admin_bootstrap.py" in all_ps
 
     start_bat = START_BAT.read_text(encoding="ascii")
     stop_bat = STOP_BAT.read_text(encoding="ascii")
@@ -92,7 +165,6 @@ def test_admin_bootstrap_check_and_create_handles_bom_and_validation(capsys, mon
     assert admin_bootstrap.main(["--check"]) == 0
     assert capsys.readouterr().out.strip() == "NO"
 
-    # Weak password rejected with exit code 2
     weak_json = json.dumps(
         {"username": "winadmin", "email": "admin@flowdow.local", "password": "123"}
     )
@@ -101,7 +173,6 @@ def test_admin_bootstrap_check_and_create_handles_bom_and_validation(capsys, mon
     assert admin_bootstrap.main(["--create"]) == 2
     assert "VALIDATION_ERROR:" in capsys.readouterr().out
 
-    # Valid payload with simulated PowerShell UTF-8 BOM + cp1251 mojibake prefix succeeds
     strong_json = json.dumps(
         {
             "username": "winadmin",
@@ -119,10 +190,8 @@ def test_admin_bootstrap_check_and_create_handles_bom_and_validation(capsys, mon
     assert created.is_superuser is True
     assert created.role == "ADMIN"
 
-    # Check now reports YES
     assert admin_bootstrap.main(["--check"]) == 0
     assert capsys.readouterr().out.strip() == "YES"
 
-    # Duplicate username reports USERNAME_EXISTS with exit code 3
     assert admin_bootstrap.main(["--create"]) == 3
     assert "USERNAME_EXISTS" in capsys.readouterr().out
