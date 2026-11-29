@@ -18,15 +18,18 @@ Pre-built sample files are provided in [`examples/`](examples/).
 
 ### Windows (One-Click Automatic Setup — Recommended)
 
-No prior Docker or terminal experience required:
+No prior Docker, Python, or terminal experience required:
 
 1. Download the repository ZIP (`Code` ➔ `Download ZIP` on GitHub) and **extract it** into a normal folder (for example `C:\Flowdow`) — or clone it with Git:
    ```powershell
    git clone https://github.com/alexeysav9-stack/Flowdow.git
    ```
 2. Double-click **[`start_windows.bat`](start_windows.bat)** in the extracted folder.
-   - The script ([`scripts/windows_setup.ps1`](scripts/windows_setup.ps1)) automatically checks/installs **WSL 2** and **Docker Desktop** if missing, generates `.env` with a cryptographic `SECRET_KEY`, resolves port conflicts (`8000` / `5432`) if another app is using them, builds and starts **PostgreSQL + Flowdow**, applies migrations, prompts to create an administrator account, and opens your browser.
-   - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, restart your PC and double-click `start_windows.bat` again.
+   - **Docker mode (when supported):** On 64-bit Windows 10/11 (build 19044+) with hardware virtualization, [`scripts/windows_setup.ps1`](scripts/windows_setup.ps1) checks/installs **WSL 2** and **Docker Desktop**, starts **PostgreSQL + Flowdow**, applies migrations, prompts to create an administrator account, and opens your browser.
+   - **Automatic Local Mode (when Docker is unsupported or unavailable):** On older Windows builds, Windows Server, 32-bit Windows, VMs without nested virtualization, or if Docker/WSL cannot start or UAC is declined, the script automatically switches to standalone **Local Mode (Python 3.12 + SQLite)** — installing Python 3.12 if needed, setting up `.venv`, running migrations, creating the admin user, and starting Flowdow locally with zero manual steps.
+   - **Stop Flowdow anytime:** Double-click **[`stop_windows.bat`](stop_windows.bat)**.
+   - **Optional flags:** `start_windows.bat -Mode local` (skip Docker completely), `start_windows.bat -Mode docker`, `start_windows.bat -Lang en`.
+   - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, the script lets you either reboot or launch immediately in Local Mode without rebooting.
 
 ### Linux & macOS (Docker Compose)
 
@@ -248,8 +251,9 @@ Flowdow uses `pytest` and `ruff`:
 
 ```
 Flowdow/
-├── start_windows.bat          # One-click Windows installer & launcher (Docker + WSL2)
-├── scripts/                   # Platform setup helper scripts (windows_setup.ps1)
+├── start_windows.bat          # One-click Windows launcher (Docker or automatic local Python+SQLite)
+├── stop_windows.bat           # One-click Windows stopper (Docker or local background server)
+├── scripts/                   # Platform setup helper scripts (windows_setup.ps1, windows_setup_messages.json)
 ├── config/                    # Core project configuration (settings, routing, wsgi, asgi)
 ├── apps/
 │   ├── core/                  # Base models, RBAC permissions, pagination, security, health check

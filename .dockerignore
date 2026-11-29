@@ -2,6 +2,7 @@
 .gitignore
 .github
 .venv
+.flowdow
 __pycache__
 *.py[cod]
 *$py.class

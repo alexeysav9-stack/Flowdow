@@ -12,22 +12,37 @@ if not exist "%PS_SCRIPT%" (
     exit /b 1
 )
 
-where powershell.exe >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] powershell.exe was not found on this Windows system.
+set "PS_EXE="
+for /f "delims=" %%I in ('where powershell.exe 2^>nul') do (
+    if not defined PS_EXE set "PS_EXE=%%I"
+)
+if not defined PS_EXE if exist "%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" (
+    set "PS_EXE=%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe"
+)
+if not defined PS_EXE (
+    for /f "delims=" %%I in ('where pwsh.exe 2^>nul') do (
+        if not defined PS_EXE set "PS_EXE=%%I"
+    )
+)
+if not defined PS_EXE (
+    echo [ERROR] Neither powershell.exe nor pwsh.exe was found on this Windows system.
     pause
     exit /b 1
 )
 
-powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PS_SCRIPT%" %*
+"%PS_EXE%" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%PS_SCRIPT%" %*
 set "EXIT_CODE=%ERRORLEVEL%"
+
+set "HAS_NOPAUSE=0"
+for %%A in (%*) do (
+    if /I "%%~A"=="-NoPause" set "HAS_NOPAUSE=1"
+)
 
 if not "%EXIT_CODE%"=="0" (
     echo.
     echo [ERROR] Setup finished with exit code %EXIT_CODE%.
-    pause
+    if "%HAS_NOPAUSE%"=="0" pause
     exit /b %EXIT_CODE%
 )
 
 exit /b 0
-

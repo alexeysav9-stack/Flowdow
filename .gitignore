@@ -59,4 +59,8 @@ htmlcov/
 .~lock.*#
 ~$*
 
+# Local Windows launcher runtime state
+.flowdow/
+
+
 
