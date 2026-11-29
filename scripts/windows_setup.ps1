@@ -11,14 +11,15 @@ param(
 
 $ErrorActionPreference = "Stop"
 $ProgressPreference = "SilentlyContinue"
+$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 try {
-    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-    [Console]::InputEncoding = [System.Text.Encoding]::UTF8
+    [Console]::OutputEncoding = $Utf8NoBom
+    [Console]::InputEncoding = $Utf8NoBom
 }
 catch {
 }
-$OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = $Utf8NoBom
 
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
@@ -36,7 +37,6 @@ $ModeFile = Join-Path $StateDir "mode.txt"
 $ServerOutLog = Join-Path $StateDir "server.out.log"
 $ServerErrLog = Join-Path $StateDir "server.err.log"
 $LogFile = Join-Path $env:TEMP "flowdow_windows_setup.log"
-$Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
 $script:FallbackMessages = @{
     banner_title                  = "  Flowdow - Windows Setup and Launcher"
@@ -242,6 +242,25 @@ function Write-Err {
     param([string]$Message)
     Write-Log "ERROR: $Message"
     Write-Host "[ERROR] $Message" -ForegroundColor Red
+}
+
+function Invoke-DownloadWithRetry {
+    param(
+        [string]$Uri,
+        [string]$OutFile,
+        [int]$Attempts = 2
+    )
+    for ($i = 1; $i -le $Attempts; $i++) {
+        try {
+            Invoke-WebRequest -Uri $Uri -OutFile $OutFile -UseBasicParsing
+            return
+        }
+        catch {
+            Write-Log "Download attempt $i failed for ${Uri}: $($_.Exception.Message)"
+            if ($i -ge $Attempts) { throw }
+            Start-Sleep -Seconds 3
+        }
+    }
 }
 
 function Invoke-NativeQuiet {
@@ -736,7 +755,7 @@ function Install-DockerDesktop {
         $installerPath = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
 
         Write-Host (Msg "info_downloading_docker" @($arch, $downloadUrl))
-        Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing
+        Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath
 
         Write-Host (Msg "info_running_docker_installer")
         try {
@@ -928,24 +947,13 @@ function Ensure-AdminAccount {
     )
 
     Write-Step (Msg "step_admin_check")
-
-    $checkPyRaw = @"
-import os, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-django.setup()
-from django.contrib.auth import get_user_model
-U = get_user_model()
-has_admin = U.objects.filter(is_active=True, is_superuser=True).exists() or U.objects.filter(is_active=True, role='ADMIN').exists()
-print('YES' if has_admin else 'NO')
-"@.Replace("`r`n", "`n")
-    $checkB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($checkPyRaw))
-    $checkRunner = "import base64; exec(base64.b64decode('$checkB64').decode('utf-8'))"
+    $bootstrapLocal = Join-Path $ProjectRoot "scripts\admin_bootstrap.py"
 
     if ($RuntimeMode -eq "docker") {
-        $checkRes = Invoke-NativeQuiet -FilePath "docker" -Arguments @("compose", "exec", "-T", "web", "python", "-c", $checkRunner)
+        $checkRes = Invoke-NativeQuiet -FilePath "docker" -Arguments @("compose", "exec", "-T", "web", "python", "scripts/admin_bootstrap.py", "--check")
     }
     else {
-        $checkRes = Invoke-NativeQuiet -FilePath $PythonExe -Arguments @("-c", $checkRunner)
+        $checkRes = Invoke-NativeQuiet -FilePath $PythonExe -Arguments @($bootstrapLocal, "--check")
     }
 
     if ($checkRes.ExitCode -eq 0 -and $checkRes.Output -match "YES") {
@@ -968,36 +976,6 @@ print('YES' if has_admin else 'NO')
     Write-Host ""
     Write-Host (Msg "info_create_admin_header") -ForegroundColor Yellow
 
-    $createPyRaw = @"
-import base64, json, os, sys, django
-os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
-django.setup()
-from django.contrib.auth import get_user_model
-from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
-raw_in = sys.stdin.read().strip()
-payload = json.loads(base64.b64decode(raw_in).decode('utf-8'))
-User = get_user_model()
-if User.objects.filter(username=payload['username']).exists():
-    print('USERNAME_EXISTS')
-    sys.exit(3)
-candidate = User(username=payload['username'], email=payload['email'], role='ADMIN')
-try:
-    validate_password(payload['password'], user=candidate)
-except ValidationError as exc:
-    print('VALIDATION_ERROR:' + ' '.join(exc.messages))
-    sys.exit(2)
-User.objects.create_superuser(
-    username=payload['username'],
-    email=payload['email'],
-    password=payload['password'],
-    role='ADMIN',
-)
-print('CREATED_OK')
-"@.Replace("`r`n", "`n")
-    $createB64 = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($createPyRaw))
-    $createRunner = "import base64; exec(base64.b64decode('$createB64').decode('utf-8'))"
-
     $username = Read-Host (Msg "prompt_admin_user")
     if ([string]::IsNullOrWhiteSpace($username)) { $username = "admin" }
 
@@ -1005,17 +983,23 @@ print('CREATED_OK')
     if ([string]::IsNullOrWhiteSpace($email)) { $email = "admin@flowdow.local" }
 
     while ($true) {
-        $sec1 = Read-Host (Msg "prompt_admin_pass1") -AsSecureString
-        $sec2 = Read-Host (Msg "prompt_admin_pass2") -AsSecureString
-        $bstr1 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec1)
-        $bstr2 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec2)
         try {
-            $pass1 = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr1)
-            $pass2 = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr2)
+            $sec1 = Read-Host (Msg "prompt_admin_pass1") -AsSecureString
+            $sec2 = Read-Host (Msg "prompt_admin_pass2") -AsSecureString
+            $bstr1 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec1)
+            $bstr2 = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec2)
+            try {
+                $pass1 = [Runtime.InteropServices.Marshal]::PtrToStringUni($bstr1)
+                $pass2 = [Runtime.InteropServices.Marshal]::PtrToStringUni($bstr2)
+            }
+            finally {
+                [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr1)
+                [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr2)
+            }
         }
-        finally {
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr1)
-            [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr2)
+        catch {
+            $pass1 = Read-Host (Msg "prompt_admin_pass1")
+            $pass2 = Read-Host (Msg "prompt_admin_pass2")
         }
 
         if ([string]::IsNullOrEmpty($pass1)) {
@@ -1028,20 +1012,28 @@ print('CREATED_OK')
         }
 
         $jsonPayload = (@{ username = $username.Trim(); email = $email.Trim(); password = $pass1 } | ConvertTo-Json -Compress)
-        $b64Payload = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($jsonPayload))
+        $b64Payload = [Convert]::ToBase64String($Utf8NoBom.GetBytes($jsonPayload))
 
         $prevPref = $ErrorActionPreference
         $ErrorActionPreference = "Continue"
+        $prevEnvPayload = $env:FLOWDOW_ADMIN_PAYLOAD_B64
         try {
             if ($RuntimeMode -eq "docker") {
-                $resOut = ($b64Payload | & docker compose exec -T web python -c $createRunner 2>&1) | Out-String
+                $resOut = (& docker compose exec -T -e "FLOWDOW_ADMIN_PAYLOAD_B64=$b64Payload" web python scripts/admin_bootstrap.py --create 2>&1) | Out-String
             }
             else {
-                $resOut = ($b64Payload | & $PythonExe -c $createRunner 2>&1) | Out-String
+                $env:FLOWDOW_ADMIN_PAYLOAD_B64 = $b64Payload
+                $resOut = (& $PythonExe $bootstrapLocal --create 2>&1) | Out-String
             }
             $resCode = $LASTEXITCODE
         }
         finally {
+            if ($null -eq $prevEnvPayload) {
+                Remove-Item Env:FLOWDOW_ADMIN_PAYLOAD_B64 -ErrorAction SilentlyContinue
+            }
+            else {
+                $env:FLOWDOW_ADMIN_PAYLOAD_B64 = $prevEnvPayload
+            }
             $ErrorActionPreference = $prevPref
         }
 
@@ -1209,7 +1201,7 @@ function Ensure-Python312 {
     $installerPath = Join-Path $env:TEMP $installerName
 
     Write-Host (Msg "info_downloading_python" @($pyVer, $arch, $downloadUrl))
-    Invoke-WebRequest -Uri $downloadUrl -OutFile $installerPath -UseBasicParsing
+    Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath
 
     Write-Host (Msg "info_running_python_installer")
     $proc = Start-Process -FilePath $installerPath -ArgumentList @(
@@ -1306,11 +1298,17 @@ function Ensure-LocalEnvironmentAndDeps {
     }
     $pipArgs += $packages
 
+    $pipCode = 1
     $prevPref = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
-        & $venvPython @pipArgs
-        $pipCode = $LASTEXITCODE
+        for ($attempt = 1; $attempt -le 2; $attempt++) {
+            & $venvPython @pipArgs
+            $pipCode = $LASTEXITCODE
+            if ($pipCode -eq 0) { break }
+            Write-Log "pip install attempt $attempt exited with code $pipCode"
+            if ($attempt -lt 2) { Start-Sleep -Seconds 3 }
+        }
     }
     finally {
         $ErrorActionPreference = $prevPref
@@ -1529,7 +1527,7 @@ try {
     if ($ProjectRoot.StartsWith($env:TEMP, [System.StringComparison]::OrdinalIgnoreCase)) {
         throw (Msg "err_temp_folder" @($ProjectRoot))
     }
-    foreach ($required in @("manage.py", "pyproject.toml", ".env.example")) {
+    foreach ($required in @("manage.py", "pyproject.toml", ".env.example", "scripts\admin_bootstrap.py")) {
         if (-not (Test-Path (Join-Path $ProjectRoot $required))) {
             throw (Msg "err_missing_file" @($required, $ProjectRoot))
         }

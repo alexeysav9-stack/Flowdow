@@ -1,14 +1,21 @@
-"""Verification tests for Windows launcher and PowerShell setup scripts."""
+"""Verification tests for Windows launcher, PowerShell setup scripts, and admin bootstrapper."""
 
 import ast
+import base64
 import json
 import re
 from pathlib import Path
+
+import pytest
+from django.contrib.auth import get_user_model
+
+from scripts import admin_bootstrap
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = BASE_DIR / "scripts"
 PS_SCRIPT = SCRIPTS_DIR / "windows_setup.ps1"
 MESSAGES_FILE = SCRIPTS_DIR / "windows_setup_messages.json"
+ADMIN_BOOTSTRAP_PY = SCRIPTS_DIR / "admin_bootstrap.py"
 START_BAT = BASE_DIR / "start_windows.bat"
 STOP_BAT = BASE_DIR / "stop_windows.bat"
 
@@ -47,18 +54,12 @@ def test_windows_messages_catalog_complete_and_valid():
     assert not missing_fallback, f"Missing fallback keys in windows_setup.ps1: {missing_fallback}"
 
 
-def test_embedded_python_snippets_are_syntactically_valid():
-    """Compiles embedded Python snippets inside windows_setup.ps1 to catch syntax errors."""
+def test_powershell_uses_bomless_utf8_and_valid_python_probe():
+    """Verifies $OutputEncoding uses BOM-less UTF8 and embedded Python probe compiles."""
     ps_text = PS_SCRIPT.read_text(encoding="ascii")
-
-    here_strings = re.findall(
-        r'\$(?:checkPyRaw|createPyRaw)\s*=\s*@"\r?\n(.*?)\r?\n"@',
-        ps_text,
-        flags=re.DOTALL,
-    )
-    assert len(here_strings) == 2
-    for snippet in here_strings:
-        ast.parse(snippet)
+    assert "$OutputEncoding = $Utf8NoBom" in ps_text
+    assert "$OutputEncoding = [System.Text.Encoding]::UTF8" not in ps_text
+    assert ADMIN_BOOTSTRAP_PY.is_file()
 
     probe_match = re.search(r'\$probeCode\s*=\s*"([^"]+)"', ps_text)
     assert probe_match is not None
@@ -73,6 +74,7 @@ def test_windows_setup_supports_local_fallback_and_stop():
     assert "Start-LocalFlowdowServer" in ps_text
     assert "django.db.backends.sqlite3" in ps_text
     assert "--noreload" in ps_text
+    assert "admin_bootstrap.py" in ps_text
 
     start_bat = START_BAT.read_text(encoding="ascii")
     stop_bat = STOP_BAT.read_text(encoding="ascii")
@@ -82,3 +84,45 @@ def test_windows_setup_supports_local_fallback_and_stop():
     gitattributes = (BASE_DIR / ".gitattributes").read_text(encoding="utf-8")
     assert "*.bat text eol=crlf" in gitattributes
     assert "*.ps1 text eol=crlf" in gitattributes
+
+
+@pytest.mark.django_db
+def test_admin_bootstrap_check_and_create_handles_bom_and_validation(capsys, monkeypatch):
+    """Tests admin_bootstrap check/create flows including BOM tolerance and error codes."""
+    assert admin_bootstrap.main(["--check"]) == 0
+    assert capsys.readouterr().out.strip() == "NO"
+
+    # Weak password rejected with exit code 2
+    weak_json = json.dumps(
+        {"username": "winadmin", "email": "admin@flowdow.local", "password": "123"}
+    )
+    weak_b64 = base64.b64encode(weak_json.encode("utf-8")).decode("ascii")
+    monkeypatch.setenv("FLOWDOW_ADMIN_PAYLOAD_B64", weak_b64)
+    assert admin_bootstrap.main(["--create"]) == 2
+    assert "VALIDATION_ERROR:" in capsys.readouterr().out
+
+    # Valid payload with simulated PowerShell UTF-8 BOM + cp1251 mojibake prefix succeeds
+    strong_json = json.dumps(
+        {
+            "username": "winadmin",
+            "email": "admin@flowdow.local",
+            "password": "Flowdow!Strong99Pass",
+        }
+    )
+    strong_b64 = base64.b64encode(strong_json.encode("utf-8")).decode("ascii")
+    monkeypatch.setenv("FLOWDOW_ADMIN_PAYLOAD_B64", "\ufeffп»ї" + strong_b64)
+    assert admin_bootstrap.main(["--create"]) == 0
+    assert "CREATED_OK" in capsys.readouterr().out
+
+    user_model = get_user_model()
+    created = user_model.objects.get(username="winadmin")
+    assert created.is_superuser is True
+    assert created.role == "ADMIN"
+
+    # Check now reports YES
+    assert admin_bootstrap.main(["--check"]) == 0
+    assert capsys.readouterr().out.strip() == "YES"
+
+    # Duplicate username reports USERNAME_EXISTS with exit code 3
+    assert admin_bootstrap.main(["--create"]) == 3
+    assert "USERNAME_EXISTS" in capsys.readouterr().out
