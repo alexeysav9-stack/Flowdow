@@ -93,7 +93,7 @@
         <i class="bi bi-diagram-3"></i>
       </div>
       <div>
-        <div class="fd-stat-number">{{ mapping_config.rules.count }}</div>
+        <div class="fd-stat-number">{{ mapping_config.total_rules }}</div>
         <div class="fd-stat-label">{% trans "Настроенных правил" %}</div>
       </div>
     </div>
@@ -121,7 +121,7 @@
       <i class="bi bi-list-check text-primary"></i>
       <span class="fw-semibold">{% trans "Таблица сопоставления переменных" %}</span>
     </div>
-    <span class="badge bg-light text-dark border">{{ mapping_config.rules.count }} {% trans "правил" %}</span>
+    <span class="badge bg-light text-dark border">{{ mapping_config.total_rules }} {% trans "правил" %}</span>
   </div>
 
   <div class="table-responsive">

@@ -1,14 +1,15 @@
 """Bounded ZIP archive and XML security validator for OpenXML (DOCX / XLSX) files."""
 
-import io
 import os
 import re
 import zipfile
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
 from django.conf import settings
+from django.core.files.storage import FileSystemStorage
 from django.http import FileResponse, Http404
 from django.utils.translation import gettext_lazy as _
 from lxml import etree
@@ -115,24 +116,43 @@ def _contains_forbidden_xml_declarations(header_sample: bytes) -> bool:
     return False
 
 
-def _open_zip_buffer(file_obj: Any, actual_size: int, max_file_size: int) -> io.BytesIO:
-    """Reads up to max_file_size bytes from file_obj into a bounded in-memory buffer."""
-    if isinstance(file_obj, (str, os.PathLike)):
-        if actual_size > max_file_size:
-            raise ValueError("File exceeds maximum permitted size")
-        with open(file_obj, "rb") as fh:
-            data = fh.read(max_file_size + 1)
-    elif hasattr(file_obj, "seek") and hasattr(file_obj, "read"):
-        initial_pos = file_obj.tell()
-        file_obj.seek(0)
-        data = file_obj.read(max_file_size + 1)
-        file_obj.seek(initial_pos)
-    else:
-        raise ValueError("Unsupported file source")
-
-    if len(data) > max_file_size:
+@contextmanager
+def _open_zip_stream(file_obj: Any, actual_size: int, max_file_size: int) -> Iterator[Any]:
+    """Yields a bounded seekable binary stream for ZIP reading without copying large files."""
+    if actual_size > max_file_size:
         raise ValueError("File exceeds maximum permitted size")
-    return io.BytesIO(data)
+
+    if isinstance(file_obj, (str, os.PathLike)):
+        with open(file_obj, "rb") as fh:
+            yield fh
+        return
+
+    stream = getattr(file_obj, "file", file_obj)
+    if hasattr(stream, "seek") and hasattr(stream, "read"):
+        initial_pos = stream.tell() if hasattr(stream, "tell") else 0
+        try:
+            stream.seek(0)
+            yield stream
+        finally:
+            try:
+                stream.seek(initial_pos)
+            except Exception:
+                pass
+        return
+
+    if hasattr(file_obj, "seek") and hasattr(file_obj, "read"):
+        initial_pos = file_obj.tell() if hasattr(file_obj, "tell") else 0
+        try:
+            file_obj.seek(0)
+            yield file_obj
+        finally:
+            try:
+                file_obj.seek(initial_pos)
+            except Exception:
+                pass
+        return
+
+    raise ValueError("Unsupported file source")
 
 
 def validate_ooxml_archive(
@@ -176,160 +196,171 @@ def validate_ooxml_archive(
         )
 
     try:
-        buf = _open_zip_buffer(file_obj, actual_size, max_file_size)
-    except ValueError as exc:
-        raise error_cls(
-            _("Размер файла превышает максимально допустимый лимит (%(max_mb)d МБ).")
-            % {"max_mb": max_file_size // (1024 * 1024)}
-        ) from exc
-
-    magic = buf.read(4)
-    buf.seek(0)
-    if magic != ZIP_MAGIC_HEADER:
-        raise error_cls(
-            invalid_magic_message
-            or _("Файл не является корректным документом (неверная сигнатура ZIP).")
-        )
-
-    if not zipfile.is_zipfile(buf):
-        raise error_cls(
-            invalid_zip_message or _("Файл повреждён или не является валидным ZIP-архивом.")
-        )
-    buf.seek(0)
-
-    try:
-        with zipfile.ZipFile(buf, "r") as archive:
-            infolist = archive.infolist()
-            if not infolist:
-                raise error_cls(_("ZIP-архив документа пуст."))
-            if len(infolist) > max_entries:
+        with _open_zip_stream(file_obj, actual_size, max_file_size) as buf:
+            magic = buf.read(4)
+            buf.seek(0)
+            if magic != ZIP_MAGIC_HEADER:
                 raise error_cls(
-                    _("Количество элементов в архиве превышает допустимый лимит безопасности.")
+                    invalid_magic_message
+                    or _("Файл не является корректным документом (неверная сигнатура ZIP).")
                 )
 
-            namelist: list[str] = []
-            seen_names: set[str] = set()
-            declared_total = 0
-
-            for info in infolist:
-                if info.flag_bits & 0x1:
-                    raise error_cls(_("Зашифрованные архивы не поддерживаются."))
-
-                if _is_unsafe_zip_entry_name(info.filename):
-                    raise error_cls(_("Архив содержит недопустимый путь элемента."))
-
-                if info.filename in seen_names:
-                    raise error_cls(_("Архив содержит дублирующиеся элементы."))
-                seen_names.add(info.filename)
-                namelist.append(info.filename)
-
-                _root, entry_ext = os.path.splitext(info.filename)
-                if entry_ext.lower() in DANGEROUS_ARCHIVE_EXTENSIONS:
-                    raise error_cls(
-                        _("В архиве обнаружен недопустимый файл '%(name)s'.")
-                        % {"name": info.filename}
-                    )
-
-                if info.file_size > max_entry_uncompressed_size:
-                    raise error_cls(
-                        _("Размер элемента архива превышает допустимый лимит безопасности.")
-                    )
-
-                declared_total += info.file_size
-                if declared_total > max_uncompressed_size:
-                    raise error_cls(
-                        _("Общий распакованный объём документа превышает лимит безопасности.")
-                    )
-
-            if declared_total / max(actual_size, 1) > max_decompression_ratio:
-                raise error_cls(_("Обнаружен аномальный коэффициент сжатия (возможная zip-бомба)."))
-
-            if structure_validator is not None:
-                structure_validator(namelist)
-
-            # Bounded streaming decompression: never trust ZIP headers alone.
-            actual_total_bytes = 0
-            for info in infolist:
-                if info.is_dir():
-                    continue
-
-                entry_bytes = 0
-                is_xml_entry = os.path.splitext(info.filename)[1].lower() in XML_ENTRY_EXTENSIONS
-                xml_parser = (
-                    etree.XMLParser(
-                        target=_DepthCheckingSaxTarget(max_xml_depth),
-                        resolve_entities=False,
-                        no_network=True,
-                        dtd_validation=False,
-                        load_dtd=False,
-                        huge_tree=False,
-                    )
-                    if is_xml_entry
-                    else None
+            if not zipfile.is_zipfile(buf):
+                raise error_cls(
+                    invalid_zip_message or _("Файл повреждён или не является валидным ZIP-архивом.")
                 )
-                xml_header_tail = b""
+            buf.seek(0)
 
-                with archive.open(info, "r") as entry_stream:
-                    while True:
-                        chunk = entry_stream.read(STREAM_CHUNK_SIZE)
-                        if not chunk:
-                            break
-                        chunk_len = len(chunk)
-                        entry_bytes += chunk_len
-                        actual_total_bytes += chunk_len
+            with zipfile.ZipFile(buf, "r") as archive:
+                infolist = archive.infolist()
+                if not infolist:
+                    raise error_cls(_("ZIP-архив документа пуст."))
+                if len(infolist) > max_entries:
+                    raise error_cls(
+                        _("Количество элементов в архиве превышает допустимый лимит безопасности.")
+                    )
 
-                        if entry_bytes > max_entry_uncompressed_size:
-                            raise error_cls(
-                                _("Реальный размер элемента архива превышает лимит безопасности.")
-                            )
-                        if actual_total_bytes > max_uncompressed_size:
-                            raise error_cls(
-                                _(
-                                    "Общий распакованный объём документа превышает лимит безопасности."
-                                )
-                            )
-                        if actual_total_bytes / max(actual_size, 1) > max_decompression_ratio:
-                            raise error_cls(
-                                _("Обнаружен аномальный коэффициент сжатия (возможная zip-бомба).")
-                            )
-                        if (
-                            entry_bytes > 512 * 1024
-                            and entry_bytes / max(info.compress_size, 1) > max_decompression_ratio
-                        ):
-                            raise error_cls(
-                                _(
-                                    "Обнаружен аномальный коэффициент сжатия элемента (возможная zip-бомба)."
-                                )
-                            )
+                namelist: list[str] = []
+                seen_names: set[str] = set()
+                declared_total = 0
 
-                        if xml_parser is not None:
-                            window = xml_header_tail + chunk
-                            if _contains_forbidden_xml_declarations(window):
-                                raise error_cls(
-                                    _(
-                                        "XML-содержимое документа содержит запрещённые объявления DOCTYPE или ENTITY."
-                                    )
-                                )
-                            xml_header_tail = window[-64:]
-                            try:
-                                xml_parser.feed(chunk)
-                            except (etree.XMLSyntaxError, ValueError) as exc:
-                                raise error_cls(
-                                    _(
-                                        "Документ содержит некорректную или небезопасную XML-разметку."
-                                    )
-                                ) from exc
+                for info in infolist:
+                    if info.flag_bits & 0x1:
+                        raise error_cls(_("Зашифрованные архивы не поддерживаются."))
 
-                if xml_parser is not None:
-                    try:
-                        xml_parser.close()
-                    except (etree.XMLSyntaxError, ValueError) as exc:
+                    if _is_unsafe_zip_entry_name(info.filename):
+                        raise error_cls(_("Архив содержит недопустимый путь элемента."))
+
+                    if info.filename in seen_names:
+                        raise error_cls(_("Архив содержит дублирующиеся элементы."))
+                    seen_names.add(info.filename)
+                    namelist.append(info.filename)
+
+                    _root, entry_ext = os.path.splitext(info.filename)
+                    if entry_ext.lower() in DANGEROUS_ARCHIVE_EXTENSIONS:
                         raise error_cls(
-                            _("Документ содержит некорректную или небезопасную XML-разметку.")
-                        ) from exc
+                            _("В архиве обнаружен недопустимый файл '%(name)s'.")
+                            % {"name": info.filename}
+                        )
+
+                    if info.file_size > max_entry_uncompressed_size:
+                        raise error_cls(
+                            _("Размер элемента архива превышает допустимый лимит безопасности.")
+                        )
+
+                    declared_total += info.file_size
+                    if declared_total > max_uncompressed_size:
+                        raise error_cls(
+                            _("Общий распакованный объём документа превышает лимит безопасности.")
+                        )
+
+                if declared_total / max(actual_size, 1) > max_decompression_ratio:
+                    raise error_cls(
+                        _("Обнаружен аномальный коэффициент сжатия (возможная zip-бомба).")
+                    )
+
+                if structure_validator is not None:
+                    structure_validator(namelist)
+
+                # Bounded streaming decompression: never trust ZIP headers alone.
+                actual_total_bytes = 0
+                for info in infolist:
+                    if info.is_dir():
+                        continue
+
+                    entry_bytes = 0
+                    is_xml_entry = (
+                        os.path.splitext(info.filename)[1].lower() in XML_ENTRY_EXTENSIONS
+                    )
+                    xml_parser = (
+                        etree.XMLParser(
+                            target=_DepthCheckingSaxTarget(max_xml_depth),
+                            resolve_entities=False,
+                            no_network=True,
+                            dtd_validation=False,
+                            load_dtd=False,
+                            huge_tree=False,
+                        )
+                        if is_xml_entry
+                        else None
+                    )
+                    xml_header_tail = b""
+
+                    with archive.open(info, "r") as entry_stream:
+                        while True:
+                            chunk = entry_stream.read(STREAM_CHUNK_SIZE)
+                            if not chunk:
+                                break
+                            chunk_len = len(chunk)
+                            entry_bytes += chunk_len
+                            actual_total_bytes += chunk_len
+
+                            if entry_bytes > max_entry_uncompressed_size:
+                                raise error_cls(
+                                    _(
+                                        "Реальный размер элемента архива превышает лимит безопасности."
+                                    )
+                                )
+                            if actual_total_bytes > max_uncompressed_size:
+                                raise error_cls(
+                                    _(
+                                        "Общий распакованный объём документа превышает лимит безопасности."
+                                    )
+                                )
+                            if actual_total_bytes / max(actual_size, 1) > max_decompression_ratio:
+                                raise error_cls(
+                                    _(
+                                        "Обнаружен аномальный коэффициент сжатия (возможная zip-бомба)."
+                                    )
+                                )
+                            if (
+                                entry_bytes > 512 * 1024
+                                and entry_bytes / max(info.compress_size, 1)
+                                > max_decompression_ratio
+                            ):
+                                raise error_cls(
+                                    _(
+                                        "Обнаружен аномальный коэффициент сжатия элемента (возможная zip-бомба)."
+                                    )
+                                )
+
+                            if xml_parser is not None:
+                                window = xml_header_tail + chunk
+                                if _contains_forbidden_xml_declarations(window):
+                                    raise error_cls(
+                                        _(
+                                            "XML-содержимое документа содержит запрещённые объявления DOCTYPE или ENTITY."
+                                        )
+                                    )
+                                xml_header_tail = window[-64:]
+                                try:
+                                    xml_parser.feed(chunk)
+                                except (etree.XMLSyntaxError, ValueError) as exc:
+                                    raise error_cls(
+                                        _(
+                                            "Документ содержит некорректную или небезопасную XML-разметку."
+                                        )
+                                    ) from exc
+
+                    if xml_parser is not None:
+                        try:
+                            xml_parser.close()
+                        except (etree.XMLSyntaxError, ValueError) as exc:
+                            raise error_cls(
+                                _("Документ содержит некорректную или небезопасную XML-разметку.")
+                            ) from exc
 
     except error_cls:
         raise
+    except ValueError as exc:
+        if "exceeds maximum permitted size" in str(exc):
+            raise error_cls(
+                _("Размер файла превышает максимально допустимый лимит (%(max_mb)d МБ).")
+                % {"max_mb": max_file_size // (1024 * 1024)}
+            ) from exc
+        raise error_cls(
+            invalid_zip_message or _("Файл повреждён или не является валидным ZIP-архивом.")
+        ) from exc
     except (zipfile.BadZipFile, zipfile.LargeZipFile, EOFError, RuntimeError) as exc:
         raise error_cls(
             invalid_zip_message or _("Файл повреждён или не является валидным ZIP-архивом.")
@@ -421,19 +452,37 @@ def build_safe_file_response(
     content_type: str | None = None,
     not_found_message: str = _("Файл не найден на сервере."),
 ) -> FileResponse:
-    """Serves a stored FileField strictly within MEDIA_ROOT with nosniff header."""
+    """Serves a stored FileField safely with nosniff header via Storage API or MEDIA_ROOT containment."""
     if not file_field:
         raise Http404(not_found_message)
 
-    try:
-        raw_path = file_field.path
-    except Exception as exc:
-        raise Http404(not_found_message) from exc
+    storage = getattr(file_field, "storage", None)
+    field_name = getattr(file_field, "name", "") or ""
+    use_local_fs = storage is None or isinstance(storage, FileSystemStorage)
 
-    media_root = Path(settings.MEDIA_ROOT).resolve()
-    resolved_path = Path(raw_path).resolve()
-    if not resolved_path.is_relative_to(media_root) or not resolved_path.is_file():
-        raise Http404(not_found_message)
+    file_handle: Any = None
+    if use_local_fs:
+        try:
+            raw_path = file_field.path
+        except Exception as exc:
+            raise Http404(not_found_message) from exc
+
+        media_root = Path(settings.MEDIA_ROOT).resolve()
+        resolved_path = Path(raw_path).resolve()
+        if not resolved_path.is_relative_to(media_root) or not resolved_path.is_file():
+            raise Http404(not_found_message)
+        file_handle = open(resolved_path, "rb")
+    else:
+        if not field_name:
+            raise Http404(not_found_message)
+        try:
+            if not storage.exists(field_name):
+                raise Http404(not_found_message)
+            file_handle = storage.open(field_name, "rb")
+        except Http404:
+            raise
+        except Exception as exc:
+            raise Http404(not_found_message) from exc
 
     safe_filename = os.path.basename(download_name) or "download"
     response_kwargs: dict[str, Any] = {
@@ -443,6 +492,6 @@ def build_safe_file_response(
     if content_type:
         response_kwargs["content_type"] = content_type
 
-    response = FileResponse(open(resolved_path, "rb"), **response_kwargs)
+    response = FileResponse(file_handle, **response_kwargs)
     response["X-Content-Type-Options"] = "nosniff"
     return response

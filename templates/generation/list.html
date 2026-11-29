@@ -24,7 +24,7 @@
       <span>{% trans "Пакеты сформированных документов" %}</span>
     </div>
     <div>
-      <span class="badge bg-light text-dark border">{{ batches|length }} {% trans "пакетов" %}</span>
+      <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "пакетов" %}</span>
     </div>
   </div>
 
@@ -73,9 +73,13 @@
               </div>
             </td>
             <td>
-              {% if batch.status == "COMPLETED" %}
+              {% if batch.status == "COMPLETED" and batch.failed_records == 0 %}
                 <span class="badge bg-success-subtle text-success border border-success-subtle">
                   {% trans "Завершено" %}
+                </span>
+              {% elif batch.status == "COMPLETED" and batch.failed_records > 0 %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
+                  {% trans "Завершено с ошибками" %}
                 </span>
               {% elif batch.status == "FAILED" %}
                 <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
@@ -126,5 +130,6 @@
       </tbody>
     </table>
   </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
 {% endblock %}

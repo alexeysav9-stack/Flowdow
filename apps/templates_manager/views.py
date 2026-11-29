@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from apps.core.archive_security import build_safe_file_response
+from apps.core.pagination import paginate_queryset
 from apps.core.permissions import DocumentManagementPermissionMixin, get_safe_redirect_url
 from apps.documents.models import DocumentType
 from apps.templates_manager.forms import TemplateUploadForm
@@ -27,14 +28,22 @@ class TemplateListView(LoginRequiredMixin, View):
     """Lists all uploaded templates across all document types."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        templates = Template.objects.select_related("document_type").all().order_by("-created_at")
+        templates_qs = (
+            Template.objects.select_related("document_type").all().order_by("-created_at")
+        )
+        page_obj = paginate_queryset(
+            templates_qs,
+            request,
+            setting_name="FLOWDOW_TEMPLATES_PAGE_SIZE",
+        )
         return render(
             request,
             "templates_manager/list.html",
             {
                 "title": _("Шаблоны документов"),
                 "active_nav": "templates",
-                "templates": templates,
+                "templates": page_obj,
+                "page_obj": page_obj,
             },
         )
 
@@ -48,7 +57,13 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
 
         if not form.is_valid():
             # If form is invalid, re-render detail page with errors
-            templates = doc_type.templates.all().order_by("-version")
+            templates_qs = doc_type.templates.all().order_by("-version")
+            page_obj = paginate_queryset(
+                templates_qs,
+                request,
+                setting_name="FLOWDOW_TEMPLATES_PAGE_SIZE",
+            )
+            active_template = doc_type.active_template
             for errors in form.errors.values():
                 for err in errors:
                     messages.error(request, f"{err}")
@@ -59,7 +74,10 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
                     "title": doc_type.name,
                     "active_nav": "documents",
                     "doc_type": doc_type,
-                    "templates": templates,
+                    "active_template": active_template,
+                    "total_templates": page_obj.paginator.count,
+                    "templates": page_obj,
+                    "page_obj": page_obj,
                     "upload_form": form,
                 },
             )

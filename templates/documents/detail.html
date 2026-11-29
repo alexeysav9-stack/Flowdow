@@ -39,8 +39,8 @@
       </div>
       <div>
         <div class="fd-stat-number">
-          {% if doc_type.active_template %}
-            v{{ doc_type.active_template.version }}
+          {% if active_template %}
+            v{{ active_template.version }}
           {% else %}
             —
           {% endif %}
@@ -56,7 +56,7 @@
         <i class="bi bi-layers"></i>
       </div>
       <div>
-        <div class="fd-stat-number">{{ templates|length }}</div>
+        <div class="fd-stat-number">{{ total_templates }}</div>
         <div class="fd-stat-label">{% trans "Всего версий" %}</div>
       </div>
     </div>
@@ -69,8 +69,8 @@
       </div>
       <div class="overflow-hidden">
         <div class="fd-stat-number">
-          {% if doc_type.active_template %}
-            {{ doc_type.active_template.detected_variables|length }}
+          {% if active_template %}
+            {{ active_template.detected_variables|length }}
           {% else %}
             0
           {% endif %}
@@ -82,17 +82,17 @@
 </div>
 
 <!-- Active Template Variables Highlight -->
-{% if doc_type.active_template and doc_type.active_template.detected_variables %}
+{% if active_template and active_template.detected_variables %}
   <div class="fd-card mb-4 border-primary-subtle">
     <div class="fd-card-header bg-light-subtle d-flex align-items-center justify-content-between py-2">
       <span class="small fw-semibold text-primary">
-        <i class="bi bi-cpu me-1"></i> {% trans "Переменные текущей активной версии (v" %}{{ doc_type.active_template.version }}):
+        <i class="bi bi-cpu me-1"></i> {% trans "Переменные текущей активной версии (v" %}{{ active_template.version }}):
       </span>
-      <span class="badge bg-primary-subtle text-primary">{{ doc_type.active_template.detected_variables|length }} {% trans "переменных" %}</span>
+      <span class="badge bg-primary-subtle text-primary">{{ active_template.detected_variables|length }} {% trans "переменных" %}</span>
     </div>
     <div class="p-3">
       <div class="d-flex flex-wrap gap-2">
-        {% for var in doc_type.active_template.detected_variables %}
+        {% for var in active_template.detected_variables %}
           <span class="badge bg-light text-dark border font-monospace py-2 px-2" style="font-size: 0.85rem;">
             <span class="text-primary fw-bold">&#123;&#123;</span> {{ var }} <span class="text-primary fw-bold">&#125;&#125;</span>
           </span>
@@ -109,7 +109,7 @@
       <i class="bi bi-clock-history text-primary"></i>
       <span>{% trans "История версий шаблона" %}</span>
     </div>
-    <span class="badge bg-light text-dark border">{{ templates|length }} {% trans "версий" %}</span>
+    <span class="badge bg-light text-dark border">{{ total_templates }} {% trans "версий" %}</span>
   </div>
 
   <div class="table-responsive">
@@ -216,6 +216,7 @@
       </tbody>
     </table>
   </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
 
 <!-- Upload Template Modal -->
@@ -235,7 +236,7 @@
           <div class="alert alert-info py-2 small mb-3">
             <i class="bi bi-info-circle me-1"></i>
             {% trans "Шаблон будет привязан к типу документа:" %} <strong>{{ doc_type.name }}</strong>.
-            {% trans "Система автоматически присвоит следующую версию (v" %}{{ doc_type.total_templates|add:1 }}).
+            {% trans "Система автоматически присвоит следующую версию (v" %}{{ total_templates|add:1 }}).
           </div>
 
           <div class="mb-3">

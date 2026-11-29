@@ -46,10 +46,22 @@ class Organization(TimeStampedModel):
         default="",
         verbose_name="Website",
     )
+    is_default = models.BooleanField(
+        default=True,
+        editable=False,
+        verbose_name="Default Workspace",
+    )
 
     class Meta:
         verbose_name = "Organization"
         verbose_name_plural = "Organizations"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_default"],
+                condition=models.Q(is_default=True),
+                name="unique_default_organization",
+            )
+        ]
 
     def __str__(self) -> str:
         return self.name

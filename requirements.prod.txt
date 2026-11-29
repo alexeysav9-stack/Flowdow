@@ -1,0 +1,10 @@
+# Production runtime dependencies for Flowdow (mirrors pyproject.toml without dev tools)
+Django>=5.1,<5.2
+gunicorn>=23.0,<24.0
+whitenoise>=6.8,<7.0
+psycopg[binary]>=3.2.0
+python-dotenv>=1.0.0
+docxtpl>=0.16.0
+openpyxl>=3.1.0
+djangorestframework>=3.15.0
+

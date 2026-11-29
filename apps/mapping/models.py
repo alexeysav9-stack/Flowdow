@@ -55,18 +55,25 @@ class MappingConfig(TimeStampedModel):
 
     @property
     def total_rules(self) -> int:
+        """Returns number of configured rules using annotation or prefetch cache when present."""
+        annotated = getattr(self, "_rules_count", None)
+        if annotated is not None:
+            return int(annotated)
+        cache = getattr(self, "_prefetched_objects_cache", {})
+        if "rules" in cache:
+            return len(cache["rules"])
         return self.rules.count()
 
     def get_rules_dict(self) -> dict[str, dict[str, Any]]:
         """Returns dictionary of rules for fast context construction and validation."""
-        result = {}
-        for rule in self.rules.all():
-            result[rule.template_variable] = {
+        return {
+            rule.template_variable: {
                 "source_column": rule.source_column,
                 "default_value": rule.default_value,
                 "required": rule.required,
             }
-        return result
+            for rule in self.rules.all()
+        }
 
     def as_rules_dict(self) -> dict[str, dict[str, Any]]:
         """Alias for get_rules_dict."""

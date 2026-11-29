@@ -4,12 +4,17 @@ import io
 import logging
 import os
 import re
+import shutil
+import tempfile
+import time
 import zipfile
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from django.contrib.auth import get_user_model
-from django.core.files.base import ContentFile
-from django.db import transaction
+from django.core.files.base import File
+from django.db import OperationalError, connection, transaction
+from django.db.models import QuerySet
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
@@ -20,10 +25,20 @@ from apps.core.permissions import (
     can_view_mapping_config,
     require_permission,
 )
+from apps.core.storage import (
+    delete_storage_file,
+    get_storage_ref,
+    is_local_filesystem_storage,
+    open_for_processing,
+    storage_file_exists,
+)
 from apps.core.template_security import (
+    PreparedDocxTemplate,
     TemplateError,
     TemplateSecurityError,
+    prepare_docx_template,
     render_docx_safely,
+    render_prepared_docx,
 )
 from apps.data_sources.models import DataRecord
 from apps.generation.models import (
@@ -33,7 +48,8 @@ from apps.generation.models import (
     GenerationDocumentStatus,
 )
 from apps.mapping.models import MappingConfig
-from apps.mapping.services import MappingValidationService
+from apps.mapping.services import MappingValidationService, get_system_variables
+from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template, TemplateStatus
 
 logger = logging.getLogger(__name__)
@@ -65,13 +81,59 @@ __all__ = [
 
 def sanitize_filename(name: str, fallback: str = "document") -> str:
     """Removes filesystem-unsafe characters to prevent path traversal or broken filenames."""
-    cleaned = re.sub(r'[\\/*?:"<>|]', "", name)
+    cleaned = re.sub(r'[\x00-\x1f\\/*?:"<>|]', "", name)
+    cleaned = re.sub(r"\.{2,}", ".", cleaned)
     cleaned = re.sub(r"\s+", "_", cleaned).strip(" ._")
     return cleaned[:80] or fallback
 
 
+def deduplicate_zip_arcname(base_name: str, seen_names: set[str]) -> str:
+    """Ensures every entry inside a batch ZIP archive has a unique filename."""
+    clean_base = os.path.basename(base_name) or "document.docx"
+    stem, ext = os.path.splitext(clean_base)
+    candidate = clean_base
+    suffix_idx = 2
+    while candidate in seen_names:
+        candidate = f"{stem}_{suffix_idx}{ext}"
+        suffix_idx += 1
+    seen_names.add(candidate)
+    return candidate
+
+
 class DocumentGenerationService:
     """Orchestrates single and batch document generation."""
+
+    GENERATED_DOCS_BULK_CHUNK_SIZE = 250
+    DATA_RECORD_STREAM_CHUNK_SIZE = 500
+
+    @classmethod
+    def build_document_filename(
+        cls,
+        template: Template,
+        data_record: DataRecord | None,
+        first_val: str = "",
+        *,
+        clean_template_name: str | None = None,
+    ) -> str:
+        """Builds a descriptive, sanitized DOCX download/ZIP filename."""
+        clean_tmpl = (
+            clean_template_name
+            if clean_template_name is not None
+            else sanitize_filename(template.name, fallback="document")[:40]
+        )
+        if data_record is None:
+            return f"{clean_tmpl}.docx"
+        if not first_val:
+            first_val = next(
+                (str(v).strip() for v in data_record.data.values() if str(v).strip()),
+                "",
+            )
+        clean_val = (
+            sanitize_filename(first_val, fallback=f"rec_{data_record.row_number}")[:50]
+            if first_val
+            else f"rec_{data_record.row_number}"
+        )
+        return f"{clean_tmpl}_rec{data_record.row_number}_{clean_val}.docx"
 
     @classmethod
     def create_batch(
@@ -94,7 +156,7 @@ class DocumentGenerationService:
                     _("Недостаточно прав для запуска генерации по выбранной схеме маппинга."),
                 )
         with transaction.atomic():
-            batch = GenerationBatch.objects.create(
+            return GenerationBatch.objects.create(
                 template=template,
                 data_source=data_source,
                 mapping_config=mapping_config,
@@ -103,17 +165,40 @@ class DocumentGenerationService:
                 total_records=total_records,
                 processed_records=0,
             )
-            return batch
+
+    @classmethod
+    def prepare_template(cls, template_source: Any) -> PreparedDocxTemplate:
+        """Validates archive security and compiles DOCX Jinja AST once per batch."""
+        try:
+            return prepare_docx_template(template_source)
+        except TemplateSecurityError as exc:
+            logger.warning("Blocked unsafe template during rendering: %s", exc)
+            raise GenerationError(str(exc)) from exc
+        except TemplateError as exc:
+            logger.warning("Template rendering syntax/runtime error: %s", type(exc).__name__)
+            raise GenerationError(
+                _("Ошибка в разметке Jinja2 шаблона DOCX. Генерация отклонена.")
+            ) from exc
+        except OSError as exc:
+            logger.exception("Failed to read DOCX template file during rendering")
+            raise GenerationError(_("Не удалось прочитать файл шаблона для генерации.")) from exc
+        except Exception as exc:
+            logger.exception("Unexpected error while preparing DOCX template")
+            raise GenerationError(_("Ошибка при генерации документа из шаблона.")) from exc
 
     @classmethod
     def render_template_to_stream(
         cls,
-        template_path: str,
+        template_source: Any,
         context: dict[str, Any],
+        *,
+        prepared_template: PreparedDocxTemplate | None = None,
     ) -> io.BytesIO:
         """Validates and renders a docxtpl template inside the hardened Jinja2 sandbox."""
         try:
-            return render_docx_safely(template_path, context)
+            if prepared_template is not None:
+                return render_prepared_docx(prepared_template, context)
+            return render_docx_safely(template_source, context)
         except TemplateSecurityError as exc:
             logger.warning("Blocked unsafe template during rendering: %s", exc)
             raise GenerationError(str(exc)) from exc
@@ -136,88 +221,201 @@ class DocumentGenerationService:
         mapping_config: MappingConfig,
         data_record: DataRecord,
         batch: GenerationBatch,
+        *,
+        rules_dict: dict[str, dict[str, Any]] | None = None,
+        template_vars: Sequence[str] | None = None,
+        system_vars: dict[str, str] | None = None,
+        prepared_template: PreparedDocxTemplate | None = None,
+        clean_template_name: str | None = None,
+        persist: bool = True,
     ) -> GeneratedDocument:
         """Renders a single DOCX document for a specific DataRecord within a batch.
 
         Isolates errors so that individual record failures do not halt batch execution.
+        When persist=False, returns an unsaved GeneratedDocument for bulk DB insertion.
         """
-        # Determine human-readable identifier for record
-        record_id_str = f"Row #{data_record.row_number}"
         first_val = next(
             (str(v).strip() for v in data_record.data.values() if str(v).strip()),
             "",
         )
-        if first_val:
-            record_id_str = f"Row #{data_record.row_number} ({first_val[:30]})"
+        record_id_str = (
+            f"Row #{data_record.row_number} ({first_val[:30]})"
+            if first_val
+            else f"Row #{data_record.row_number}"
+        )
 
         # 1. Build and validate record context
         context, errors = MappingValidationService.build_record_context(
             mapping_config=mapping_config,
             record_data=data_record.data,
             row_number=data_record.row_number,
+            rules_dict=rules_dict,
+            template_vars=template_vars,
+            system_vars=system_vars,
         )
 
         if errors:
-            return GeneratedDocument.objects.create(
+            doc_record = GeneratedDocument(
                 batch=batch,
                 data_record=data_record,
                 status=GenerationDocumentStatus.FAILED,
                 error_message="; ".join(errors),
                 record_identifier=record_id_str,
             )
+            if persist:
+                doc_record.save()
+            return doc_record
 
-        # 2. Render DOCX template
+        # 2. Render DOCX template via Django Storage API
+        created_file_ref: tuple[Any, str] = (None, "")
+        rendered_stream: io.BytesIO | None = None
         try:
-            if not template.file or not os.path.exists(template.file.path):
-                raise GenerationError(_("Файл шаблона отсутствует на сервере."))
+            if prepared_template is not None:
+                rendered_stream = cls.render_template_to_stream(
+                    "",
+                    context,
+                    prepared_template=prepared_template,
+                )
+            else:
+                if not storage_file_exists(template.file):
+                    raise GenerationError(_("Файл шаблона отсутствует на сервере."))
+                with open_for_processing(template.file, suffix=".docx") as template_source:
+                    rendered_stream = cls.render_template_to_stream(template_source, context)
 
-            rendered_stream = cls.render_template_to_stream(template.file.path, context)
-
-            # Generate predictable, sanitized filename
-            clean_tmpl = slugify(template.name) or "doc"
-            clean_val = (
-                sanitize_filename(first_val) if first_val else f"rec_{data_record.row_number}"
+            doc_filename = cls.build_document_filename(
+                template,
+                data_record,
+                first_val=first_val,
+                clean_template_name=clean_template_name,
             )
-            doc_filename = f"{clean_tmpl}_rec{data_record.row_number}_{clean_val}.docx"
 
             doc_record = GeneratedDocument(
                 batch=batch,
                 data_record=data_record,
                 status=GenerationDocumentStatus.SUCCESS,
                 record_identifier=record_id_str,
+                original_filename=doc_filename,
             )
-            doc_record.file.save(doc_filename, ContentFile(rendered_stream.getvalue()), save=True)
+            rendered_stream.seek(0)
+            doc_record.file.save(doc_filename, File(rendered_stream, name=doc_filename), save=False)
+            created_file_ref = get_storage_ref(doc_record.file)
+            if persist:
+                with transaction.atomic():
+                    doc_record.save()
             return doc_record
 
         except GenerationError as err:
-            return GeneratedDocument.objects.create(
+            if created_file_ref == (None, ""):
+                created_file_ref = (
+                    get_storage_ref(doc_record.file) if "doc_record" in locals() else (None, "")
+                )
+            delete_storage_file(*created_file_ref)
+            doc_record = GeneratedDocument(
                 batch=batch,
                 data_record=data_record,
                 status=GenerationDocumentStatus.FAILED,
                 error_message=str(err),
                 record_identifier=record_id_str,
             )
+            if persist:
+                doc_record.save()
+            return doc_record
         except Exception:
+            if created_file_ref == (None, ""):
+                created_file_ref = (
+                    get_storage_ref(doc_record.file) if "doc_record" in locals() else (None, "")
+                )
+            delete_storage_file(*created_file_ref)
             logger.exception("Unexpected failure generating document for batch #%s", batch.id)
-            return GeneratedDocument.objects.create(
+            doc_record = GeneratedDocument(
                 batch=batch,
                 data_record=data_record,
                 status=GenerationDocumentStatus.FAILED,
                 error_message=_("Внутренняя ошибка при формировании документа."),
                 record_identifier=record_id_str,
             )
+            if persist:
+                doc_record.save()
+            return doc_record
+        finally:
+            if rendered_stream is not None:
+                rendered_stream.close()
+
+    @classmethod
+    def _cleanup_uncommitted_documents(cls, docs: list[GeneratedDocument]) -> None:
+        """Deletes Storage files for GeneratedDocument rows not yet persisted in the DB."""
+        for doc in docs:
+            if doc.file:
+                delete_storage_file(*get_storage_ref(doc.file))
+
+    @classmethod
+    def _mark_batch_failed(
+        cls,
+        batch: GenerationBatch,
+        *,
+        error_message: str,
+        processed_records: int,
+        successful_records: int,
+        failed_records: int,
+    ) -> None:
+        """Best-effort transition of a failed batch to FAILED without masking the root error."""
+        batch.output_file = None
+        batch.status = BatchStatus.FAILED
+        batch.error_message = error_message
+        batch.processed_records = processed_records
+        batch.successful_records = successful_records
+        batch.failed_records = failed_records
+        update_fields = [
+            "output_file",
+            "status",
+            "error_message",
+            "processed_records",
+            "successful_records",
+            "failed_records",
+            "updated_at",
+        ]
+        try:
+            batch.save(update_fields=update_fields)
+        except OperationalError:
+            if not connection.in_atomic_block:
+                try:
+                    connection.close()
+                    batch.save(update_fields=update_fields)
+                    return
+                except Exception:
+                    logger.exception(
+                        "Failed to transition batch #%s to FAILED after connection reset",
+                        batch.id,
+                    )
+                    return
+            logger.exception("Failed to transition batch #%s to FAILED", batch.id)
+        except Exception:
+            logger.exception("Failed to transition batch #%s to FAILED", batch.id)
+
+    @classmethod
+    def _flush_pending_documents(cls, pending_docs: list[GeneratedDocument]) -> None:
+        """Persists buffered GeneratedDocument rows atomically and clears the chunk buffer."""
+        if not pending_docs:
+            return
+        with transaction.atomic():
+            GeneratedDocument.objects.bulk_create(
+                pending_docs,
+                batch_size=cls.GENERATED_DOCS_BULK_CHUNK_SIZE,
+            )
+        pending_docs.clear()
 
     @classmethod
     def generate_batch(
         cls,
         mapping_config: MappingConfig,
-        data_records: list[DataRecord],
+        data_records: Iterable[DataRecord],
         user: Any | None = None,
     ) -> GenerationBatch:
         """Executes batch document generation synchronously across selected records.
 
-        Produces individual DOCX files, captures isolated record errors, and compiles
-        a ZIP archive of all successfully created documents.
+        Reuses a single compiled/validated template and mapping rule dictionary across the batch,
+        flushes GeneratedDocument records in chunks, and compiles the batch ZIP archive directly
+        via a temporary file on disk (avoiding whole-archive RAM buffering).
         """
         if user is not None:
             require_permission(
@@ -239,21 +437,41 @@ class DocumentGenerationService:
                 % {"name": template.name, "ver": template.version}
             )
 
+        rules_dict = mapping_config.get_rules_dict()
         is_valid, config_errors = MappingValidationService.validate_mapping_config(mapping_config)
         if not is_valid:
             raise GenerationValidationError("; ".join(config_errors))
 
-        if not data_records:
+        if isinstance(data_records, QuerySet):
+            total_records = data_records.count()
+            record_iterator = data_records.iterator(chunk_size=cls.DATA_RECORD_STREAM_CHUNK_SIZE)
+        else:
+            record_list = data_records if isinstance(data_records, Sequence) else list(data_records)
+            total_records = len(record_list)
+            if any(
+                data_source is None or record.data_source_id != data_source.id
+                for record in record_list
+            ):
+                raise GenerationValidationError(
+                    _("Обнаружены записи, не принадлежащие выбранному источнику данных.")
+                )
+            record_iterator = iter(record_list)
+
+        if total_records == 0:
             raise GenerationValidationError(
                 _("Не выбрано ни одной записи для формирования документов.")
             )
 
-        if any(record.data_source_id != data_source.id for record in data_records):
-            raise GenerationValidationError(
-                _("Обнаружены записи, не принадлежащие выбранному источнику данных.")
-            )
+        # 2. Precompute invariants once per batch (eliminating N+1 queries and template reloads)
+        system_vars = get_system_variables(
+            date_format=OrganizationService.get_effective_date_format()
+        )
+        template_vars = list(template.detected_variables)
+        clean_template_name = sanitize_filename(template.name, fallback="document")[:40]
+        prepared_template: PreparedDocxTemplate | None = None
+        template_prep_error: str | None = None
 
-        # 2. Create batch record in PROCESSING status
+        # 3. Create batch record in PROCESSING status
         with transaction.atomic():
             batch = GenerationBatch.objects.create(
                 template=template,
@@ -261,48 +479,218 @@ class DocumentGenerationService:
                 mapping_config=mapping_config,
                 initiated_by=user if (user and getattr(user, "is_authenticated", False)) else None,
                 status=BatchStatus.PROCESSING,
-                total_records=len(data_records),
+                total_records=total_records,
                 processed_records=0,
                 successful_records=0,
                 failed_records=0,
             )
 
-        # 3. Process each record with isolated error handling
-        successful_docs: list[GeneratedDocument] = []
-        for record in data_records:
-            doc = cls.generate_single_document(
-                template=template,
-                mapping_config=mapping_config,
-                data_record=record,
-                batch=batch,
-            )
-            batch.processed_records += 1
-            if doc.status == GenerationDocumentStatus.SUCCESS:
-                batch.successful_records += 1
-                successful_docs.append(doc)
+        # 4. Process records in streaming fashion; flush GeneratedDocuments in bounded chunks
+        pending_docs: list[GeneratedDocument] = []
+        zip_entries: list[tuple[Any, str, str]] = []
+        zip_output_ref: tuple[Any, str] = (None, "")
+        tmp_zip_path: str | None = None
+        committed_processed = 0
+        committed_successful = 0
+        committed_failed = 0
+        chunk_processed = 0
+        chunk_successful = 0
+        chunk_failed = 0
+
+        try:
+            for record in record_iterator:
+                if data_source is None or record.data_source_id != data_source.id:
+                    raise GenerationValidationError(
+                        _("Обнаружены записи, не принадлежащие выбранному источнику данных.")
+                    )
+
+                if prepared_template is None and template_prep_error is None:
+                    if not storage_file_exists(template.file):
+                        template_prep_error = str(_("Файл шаблона отсутствует на сервере."))
+                    else:
+                        try:
+                            with open_for_processing(
+                                template.file, suffix=".docx"
+                            ) as template_source:
+                                prepared_template = cls.prepare_template(template_source)
+                        except GenerationError as err:
+                            template_prep_error = str(err)
+
+                if template_prep_error is not None:
+                    first_val = next(
+                        (str(v).strip() for v in record.data.values() if str(v).strip()),
+                        "",
+                    )
+                    doc = GeneratedDocument(
+                        batch=batch,
+                        data_record=record,
+                        status=GenerationDocumentStatus.FAILED,
+                        error_message=template_prep_error,
+                        record_identifier=(
+                            f"Row #{record.row_number} ({first_val[:30]})"
+                            if first_val
+                            else f"Row #{record.row_number}"
+                        ),
+                    )
+                else:
+                    doc = cls.generate_single_document(
+                        template=template,
+                        mapping_config=mapping_config,
+                        data_record=record,
+                        batch=batch,
+                        rules_dict=rules_dict,
+                        template_vars=template_vars,
+                        system_vars=system_vars,
+                        prepared_template=prepared_template,
+                        clean_template_name=clean_template_name,
+                        persist=False,
+                    )
+
+                chunk_processed += 1
+                batch.processed_records = committed_processed + chunk_processed
+                if doc.status == GenerationDocumentStatus.SUCCESS:
+                    chunk_successful += 1
+                    batch.successful_records = committed_successful + chunk_successful
+                    if doc.file:
+                        doc_storage, doc_name = get_storage_ref(doc.file)
+                        if doc_storage is not None and doc_name:
+                            zip_entries.append(
+                                (
+                                    doc_storage,
+                                    doc_name,
+                                    doc.original_filename or os.path.basename(doc_name),
+                                )
+                            )
+                else:
+                    chunk_failed += 1
+                    batch.failed_records = committed_failed + chunk_failed
+
+                pending_docs.append(doc)
+                if len(pending_docs) >= cls.GENERATED_DOCS_BULK_CHUNK_SIZE:
+                    cls._flush_pending_documents(pending_docs)
+                    committed_processed += chunk_processed
+                    committed_successful += chunk_successful
+                    committed_failed += chunk_failed
+                    chunk_processed = 0
+                    chunk_successful = 0
+                    chunk_failed = 0
+
+            cls._flush_pending_documents(pending_docs)
+            committed_processed += chunk_processed
+            committed_successful += chunk_successful
+            committed_failed += chunk_failed
+            chunk_processed = 0
+            chunk_successful = 0
+            chunk_failed = 0
+
+            # 5. Stream ZIP archive directly to a disk temp file via Storage API
+            if zip_entries:
+                with tempfile.NamedTemporaryFile(
+                    prefix=f"flowdow_batch_{batch.id}_",
+                    suffix=".zip",
+                    delete=False,
+                ) as tmp_zip:
+                    tmp_zip_path = tmp_zip.name
+
+                seen_arcnames: set[str] = set()
+                with zipfile.ZipFile(tmp_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+                    for doc_storage, doc_name, raw_arcname in zip_entries:
+                        if not doc_storage.exists(doc_name):
+                            continue
+                        arcname = deduplicate_zip_arcname(raw_arcname, seen_arcnames)
+                        if is_local_filesystem_storage(doc_storage):
+                            zf.write(doc_storage.path(doc_name), arcname=arcname)
+                        else:
+                            zinfo = zipfile.ZipInfo(
+                                filename=arcname,
+                                date_time=time.localtime()[:6],
+                            )
+                            zinfo.compress_type = zipfile.ZIP_DEFLATED
+                            with (
+                                doc_storage.open(doc_name, "rb") as src_fh,
+                                zf.open(zinfo, "w") as dst_fh,
+                            ):
+                                shutil.copyfileobj(src_fh, dst_fh, length=64 * 1024)
+
+                zip_filename = f"batch_{batch.id}_{slugify(template.name) or 'docs'}.zip"
+                with transaction.atomic():
+                    with open(tmp_zip_path, "rb") as zip_fh:
+                        batch.output_file.save(
+                            zip_filename,
+                            File(zip_fh, name=zip_filename),
+                            save=False,
+                        )
+                    zip_output_ref = get_storage_ref(batch.output_file)
+
+                    if batch.failed_records == 0:
+                        batch.status = BatchStatus.COMPLETED
+                        batch.error_message = ""
+                    else:
+                        batch.status = BatchStatus.COMPLETED
+                        batch.error_message = str(
+                            _("Часть документов сформирована с ошибками: %(failed)d из %(total)d.")
+                            % {"failed": batch.failed_records, "total": batch.total_records}
+                        )
+                    batch.save()
             else:
-                batch.failed_records += 1
-
-        # 4. Compile ZIP archive of successful documents
-        if successful_docs:
-            zip_buffer = io.BytesIO()
-            with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zf:
-                for doc in successful_docs:
-                    if doc.file and os.path.exists(doc.file.path):
-                        arcname = os.path.basename(doc.file.name)
-                        zf.write(doc.file.path, arcname=arcname)
-
-            zip_filename = f"batch_{batch.id}_{slugify(template.name) or 'docs'}.zip"
-            batch.output_file.save(zip_filename, ContentFile(zip_buffer.getvalue()), save=False)
-
-        # 5. Finalize batch status
-        if batch.successful_records > 0:
-            batch.status = BatchStatus.COMPLETED
-        else:
-            batch.status = BatchStatus.FAILED
-            batch.error_message = _("Ни один документ не был сформирован из-за ошибок валидации.")
-
-        batch.save()
+                batch.status = BatchStatus.FAILED
+                batch.error_message = str(
+                    _("Ни один документ не был сформирован из-за ошибок валидации.")
+                )
+                batch.save()
+        except GenerationValidationError as err:
+            logger.warning("Batch #%s failed validation during generation: %s", batch.id, err)
+            cls._cleanup_uncommitted_documents(pending_docs)
+            pending_docs.clear()
+            delete_storage_file(*zip_output_ref)
+            cls._mark_batch_failed(
+                batch,
+                error_message=str(err),
+                processed_records=committed_processed,
+                successful_records=committed_successful,
+                failed_records=committed_failed,
+            )
+            raise
+        except Exception as err:
+            logger.exception(
+                "Batch #%s failed during generation, packaging, or finalization", batch.id
+            )
+            cls._cleanup_uncommitted_documents(pending_docs)
+            pending_docs.clear()
+            delete_storage_file(*zip_output_ref)
+            error_msg = str(_("Сбой при упаковке или сохранении результатов пакета генерации."))
+            cls._mark_batch_failed(
+                batch,
+                error_message=error_msg,
+                processed_records=committed_processed,
+                successful_records=committed_successful,
+                failed_records=committed_failed,
+            )
+            raise GenerationError(error_msg) from err
+        except BaseException:
+            logger.exception("Batch #%s interrupted before completion", batch.id)
+            cls._cleanup_uncommitted_documents(pending_docs)
+            pending_docs.clear()
+            delete_storage_file(*zip_output_ref)
+            cls._mark_batch_failed(
+                batch,
+                error_message=str(_("Генерация пакета была прервана до завершения.")),
+                processed_records=committed_processed,
+                successful_records=committed_successful,
+                failed_records=committed_failed,
+            )
+            raise
+        finally:
+            if tmp_zip_path and os.path.exists(tmp_zip_path):
+                try:
+                    os.remove(tmp_zip_path)
+                except OSError:
+                    logger.warning(
+                        "Failed to remove temporary ZIP file %r for batch #%s",
+                        tmp_zip_path,
+                        batch.id,
+                        exc_info=True,
+                    )
 
         AuditService.log(
             action="GENERATION_BATCH_COMPLETED",

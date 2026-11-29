@@ -84,9 +84,9 @@ Flowdow processes Word `.docx` documents using `docxtpl`. Simple Jinja2 placehol
 
 ---
 
-## Quickstart with Docker Compose
+## Quickstart with Docker Compose (Development)
 
-The recommended way to deploy Flowdow in production or local evaluation.
+For local development evaluation with hot-reload:
 
 ### Prerequisites
 
@@ -115,6 +115,8 @@ docker compose exec web python manage.py createsuperuser
 ```
 
 Once running, access the web interface at **http://localhost:8000**.
+
+> **Production & Air-Gapped Server Deployment:** Use [`Dockerfile.prod`](Dockerfile.prod), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`.env.production.example`](.env.production.example), and follow step-by-step instructions (including offline bundle transfer and PostgreSQL/media backup & restore) in [`DEPLOYMENT.md`](DEPLOYMENT.md).
 
 ---
 
@@ -205,6 +207,7 @@ Flowdow/
 
 ## Documentation
 
+- [DEPLOYMENT.md](DEPLOYMENT.md) — Production & Air-Gapped Deployment, Storage, Backup & Restore Guide
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System Architecture, Boundaries & Layering
 - [PRD.md](PRD.md) — Product Requirements Document
 - [ROADMAP.md](ROADMAP.md) — Development Roadmap & Horizons

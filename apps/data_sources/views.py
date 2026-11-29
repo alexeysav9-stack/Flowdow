@@ -10,6 +10,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from apps.core.archive_security import build_safe_file_response
+from apps.core.pagination import get_configured_page_size, paginate_queryset
 from apps.core.permissions import (
     DataSourcePermissionMixin,
     can_delete_data_source,
@@ -32,17 +33,23 @@ class DataSourceListView(DataSourcePermissionMixin, View):
     """Lists uploaded tabular datasets accessible to the current user."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        data_sources = scope_data_sources(
+        data_sources_qs = scope_data_sources(
             DataSource.objects.select_related("uploaded_by"),
             request.user,
         ).order_by("-created_at")
+        page_obj = paginate_queryset(
+            data_sources_qs,
+            request,
+            setting_name="FLOWDOW_DATA_SOURCES_PAGE_SIZE",
+        )
         return render(
             request,
             "data_sources/list.html",
             {
                 "title": _("Источники данных"),
                 "active_nav": "data_sources",
-                "data_sources": data_sources,
+                "data_sources": page_obj,
+                "page_obj": page_obj,
             },
         )
 
@@ -136,9 +143,15 @@ class DataSourceDetailView(DataSourcePermissionMixin, View):
             _("У вас нет прав на просмотр данного источника данных."),
         )
         page_number = request.GET.get("page", 1)
+        page_size = get_configured_page_size(request, setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE")
         records_page = DataSourceService.get_paginated_records(
-            data_source, page_number=int(page_number) if str(page_number).isdigit() else 1
+            data_source,
+            page_number=int(page_number) if str(page_number).isdigit() else 1,
+            page_size=page_size,
         )
+        query_params = request.GET.copy()
+        query_params.pop("page", None)
+        records_page.query_suffix = query_params.urlencode()
 
         return render(
             request,

@@ -1,6 +1,6 @@
 """Service layer for Document Types and Document Taxonomy."""
 
-from django.db.models import QuerySet
+from django.db.models import Count, Prefetch, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
@@ -11,6 +11,7 @@ from apps.core.permissions import (
     require_permission,
 )
 from apps.documents.models import DocumentType
+from apps.templates_manager.models import Template, TemplateStatus
 
 __all__ = [
     "DocumentManagementPermissionMixin",
@@ -24,8 +25,20 @@ class DocumentTypeService:
 
     @classmethod
     def list_all(cls) -> QuerySet[DocumentType]:
-        """Returns all document types with prefetched templates."""
-        return DocumentType.objects.prefetch_related("templates").all()
+        """Returns all document types with annotated counts and prefetched active template."""
+        return (
+            DocumentType.objects.annotate(_total_templates_count=Count("templates"))
+            .prefetch_related(
+                Prefetch(
+                    "templates",
+                    queryset=Template.objects.filter(status=TemplateStatus.ACTIVE).order_by(
+                        "-version"
+                    ),
+                    to_attr="_prefetched_active_templates",
+                )
+            )
+            .order_by("name")
+        )
 
     @classmethod
     def get_by_id(cls, pk: int) -> DocumentType:

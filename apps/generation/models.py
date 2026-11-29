@@ -123,6 +123,12 @@ class GenerationBatch(TimeStampedModel):
             return 100 if self.status == BatchStatus.COMPLETED else 0
         return int((self.processed_records / self.total_records) * 100)
 
+    @property
+    def success_rate_percent(self) -> int:
+        if self.total_records == 0:
+            return 0
+        return int((self.successful_records / self.total_records) * 100)
+
 
 class GeneratedDocument(TimeStampedModel):
     """Individual document produced during a batch run."""
@@ -146,6 +152,12 @@ class GeneratedDocument(TimeStampedModel):
         blank=True,
         null=True,
         verbose_name=_("Файл документа (DOCX)"),
+    )
+    original_filename = models.CharField(
+        max_length=255,
+        blank=True,
+        default="",
+        verbose_name=_("Исходное имя файла"),
     )
     status = models.CharField(
         max_length=20,

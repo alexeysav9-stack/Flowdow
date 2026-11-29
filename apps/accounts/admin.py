@@ -53,7 +53,16 @@ class CustomUserAdmin(UserAdmin):
             None,
             {
                 "classes": ("wide",),
-                "fields": ("username", "email", "role", "job_title", "password", "password_2"),
+                "fields": (
+                    "username",
+                    "email",
+                    "first_name",
+                    "last_name",
+                    "role",
+                    "job_title",
+                    "password1",
+                    "password2",
+                ),
             },
         ),
     )

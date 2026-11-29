@@ -2,11 +2,13 @@
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
+from apps.core.pagination import paginate_queryset
 from apps.core.permissions import (
     can_delete_mapping_config,
     can_view_data_source,
@@ -30,21 +32,27 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
     """Lists existing field mapping configurations."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        mappings = scope_mapping_configs(
+        mappings_qs = scope_mapping_configs(
             MappingConfig.objects.select_related(
                 "template", "data_source", "template__document_type", "created_by"
             )
-            .prefetch_related("rules")
+            .annotate(_rules_count=Count("rules"))
             .all(),
             request.user,
         ).order_by("-created_at")
+        page_obj = paginate_queryset(
+            mappings_qs,
+            request,
+            setting_name="FLOWDOW_MAPPINGS_PAGE_SIZE",
+        )
         return render(
             request,
             "mapping/list.html",
             {
                 "title": _("Схемы сопоставления полей"),
                 "active_nav": "mapping",
-                "mappings": mappings,
+                "mappings": page_obj,
+                "page_obj": page_obj,
             },
         )
 

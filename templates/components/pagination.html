@@ -1,0 +1,38 @@
+{% load i18n %}
+{% if page_obj.paginator.num_pages > 1 %}
+  <div class="p-3 border-top d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div class="small text-muted">
+      {% trans "Показано:" %} {{ page_obj.start_index }}–{{ page_obj.end_index }} {% trans "из" %} {{ page_obj.paginator.count }}
+      ({% trans "страница" %} {{ page_obj.number }} {% trans "из" %} {{ page_obj.paginator.num_pages }})
+    </div>
+    <ul class="pagination pagination-sm mb-0">
+      {% if page_obj.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page=1{% if page_obj.query_suffix %}&{{ page_obj.query_suffix }}{% endif %}" title="{% trans 'Первая' %}">&laquo;</a>
+        </li>
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if page_obj.query_suffix %}&{{ page_obj.query_suffix }}{% endif %}">{% trans "Предыдущая" %}</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">&laquo;</span></li>
+        <li class="page-item disabled"><span class="page-link">{% trans "Предыдущая" %}</span></li>
+      {% endif %}
+
+      <li class="page-item active">
+        <span class="page-link">{{ page_obj.number }}</span>
+      </li>
+
+      {% if page_obj.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if page_obj.query_suffix %}&{{ page_obj.query_suffix }}{% endif %}">{% trans "Следующая" %}</a>
+        </li>
+        <li class="page-item">
+          <a class="page-link" href="?page={{ page_obj.paginator.num_pages }}{% if page_obj.query_suffix %}&{{ page_obj.query_suffix }}{% endif %}" title="{% trans 'Последняя' %}">&raquo;</a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">{% trans "Следующая" %}</span></li>
+        <li class="page-item disabled"><span class="page-link">&raquo;</span></li>
+      {% endif %}
+    </ul>
+  </div>
+{% endif %}

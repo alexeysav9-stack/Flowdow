@@ -81,9 +81,14 @@ class Template(TimeStampedModel):
         ordering = ["document_type", "-version", "-created_at"]
         constraints = [
             models.UniqueConstraint(
+                fields=["document_type"],
+                condition=models.Q(status=TemplateStatus.ACTIVE),
+                name="unique_active_template_per_document_type",
+            ),
+            models.UniqueConstraint(
                 fields=["document_type", "version"],
                 name="unique_template_document_type_version",
-            )
+            ),
         ]
 
     def __str__(self) -> str:

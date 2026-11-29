@@ -24,7 +24,7 @@
       <span>{% trans "Схемы сопоставления" %}</span>
     </div>
     <div>
-      <span class="badge bg-light text-dark border">{{ mappings|length }} {% trans "схем" %}</span>
+      <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "схем" %}</span>
     </div>
   </div>
 
@@ -61,7 +61,7 @@
               <span class="badge bg-light text-dark border small">{{ mapping.data_source.format|upper }}</span>
             </td>
             <td>
-              <span class="badge bg-secondary-subtle text-secondary">{{ mapping.rules.count }} {% trans "правил" %}</span>
+              <span class="badge bg-secondary-subtle text-secondary">{{ mapping.total_rules }} {% trans "правил" %}</span>
             </td>
             <td class="text-muted small">
               <div>{{ mapping.created_at|date:"d.m.Y" }}</div>
@@ -131,5 +131,6 @@
       </tbody>
     </table>
   </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
 {% endblock %}

@@ -2,11 +2,13 @@
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import IntegrityError
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
+from apps.core.pagination import paginate_queryset
 from apps.documents.forms import DocumentTypeForm
 from apps.documents.models import DocumentType
 from apps.documents.services import DocumentManagementPermissionMixin, DocumentTypeService
@@ -17,14 +19,19 @@ class DocumentListView(LoginRequiredMixin, View):
     """Displays the catalog of all configured document types."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        document_types = DocumentTypeService.list_all()
+        page_obj = paginate_queryset(
+            DocumentTypeService.list_all(),
+            request,
+            setting_name="FLOWDOW_DOCUMENT_TYPES_PAGE_SIZE",
+        )
         return render(
             request,
             "documents/list.html",
             {
                 "title": _("Типы документов"),
                 "active_nav": "documents",
-                "document_types": document_types,
+                "document_types": page_obj,
+                "page_obj": page_obj,
             },
         )
 
@@ -47,16 +54,20 @@ class DocumentTypeCreateView(LoginRequiredMixin, DocumentManagementPermissionMix
     def post(self, request: HttpRequest) -> HttpResponse:
         form = DocumentTypeForm(request.POST)
         if form.is_valid():
-            doc_type = DocumentTypeService.create_document_type(
-                name=form.cleaned_data["name"],
-                description=form.cleaned_data.get("description", ""),
-                user=request.user,
-            )
-            messages.success(
-                request,
-                _("Тип документа «%(name)s» успешно создан.") % {"name": doc_type.name},
-            )
-            return redirect("documents:detail", pk=doc_type.pk)
+            try:
+                doc_type = DocumentTypeService.create_document_type(
+                    name=form.cleaned_data["name"],
+                    description=form.cleaned_data.get("description", ""),
+                    user=request.user,
+                )
+            except IntegrityError:
+                form.add_error("name", _("Тип документа с таким названием уже существует."))
+            else:
+                messages.success(
+                    request,
+                    _("Тип документа «%(name)s» успешно создан.") % {"name": doc_type.name},
+                )
+                return redirect("documents:detail", pk=doc_type.pk)
 
         return render(
             request,
@@ -73,11 +84,14 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
     """Detailed view of a DocumentType with its versioned templates history."""
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:
-        doc_type = get_object_or_404(
-            DocumentType.objects.prefetch_related("templates"),
-            pk=pk,
+        doc_type = get_object_or_404(DocumentType, pk=pk)
+        templates_qs = doc_type.templates.all().order_by("-version")
+        page_obj = paginate_queryset(
+            templates_qs,
+            request,
+            setting_name="FLOWDOW_TEMPLATES_PAGE_SIZE",
         )
-        templates = doc_type.templates.all().order_by("-version")
+        active_template = doc_type.active_template
         upload_form = TemplateUploadForm()
 
         return render(
@@ -87,7 +101,10 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
                 "title": doc_type.name,
                 "active_nav": "documents",
                 "doc_type": doc_type,
-                "templates": templates,
+                "active_template": active_template,
+                "total_templates": page_obj.paginator.count,
+                "templates": page_obj,
+                "page_obj": page_obj,
                 "upload_form": upload_form,
             },
         )

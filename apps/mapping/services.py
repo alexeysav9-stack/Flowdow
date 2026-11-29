@@ -17,7 +17,32 @@ from apps.core.permissions import (
 )
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig, MappingRule
+from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template, TemplateStatus
+
+DATE_FORMAT_STRFTIME_MAP: dict[str, str] = {
+    "DD.MM.YYYY": "%d.%m.%Y",
+    "d.m.Y": "%d.%m.%Y",
+    "YYYY-MM-DD": "%Y-%m-%d",
+    "Y-m-d": "%Y-%m-%d",
+    "DD/MM/YYYY": "%d/%m/%Y",
+    "d/m/Y": "%d/%m/%Y",
+    "MM/DD/YYYY": "%m/%d/%Y",
+    "m/d/Y": "%m/%d/%Y",
+}
+
+
+def resolve_date_strftime(date_format: str | None = None) -> str:
+    """Translates workspace date format labels to Python strftime directives."""
+    if not date_format:
+        return "%d.%m.%Y"
+    cleaned = date_format.strip()
+    if cleaned in DATE_FORMAT_STRFTIME_MAP:
+        return DATE_FORMAT_STRFTIME_MAP[cleaned]
+    if "%" in cleaned:
+        return cleaned
+    return "%d.%m.%Y"
+
 
 UserModel = get_user_model()
 
@@ -37,16 +62,21 @@ __all__ = [
 ]
 
 
-def get_system_variables(extra_context: dict[str, Any] | None = None) -> dict[str, str]:
+def get_system_variables(
+    extra_context: dict[str, Any] | None = None,
+    *,
+    date_format: str | None = None,
+) -> dict[str, str]:
     """Generates standard, safe system variables available to any template.
 
     Never executes arbitrary user code or allows system shell access.
     """
     now = timezone.now()
+    strftime_pattern = resolve_date_strftime(date_format)
     system_vars = {
-        "current_date": now.strftime("%d.%m.%Y"),
+        "current_date": now.strftime(strftime_pattern),
         "current_date_iso": now.strftime("%Y-%m-%d"),
-        "current_datetime": now.strftime("%d.%m.%Y %H:%M"),
+        "current_datetime": now.strftime(f"{strftime_pattern} %H:%M"),
         "current_datetime_iso": now.strftime("%Y-%m-%d %H:%M:%S"),
         "current_year": str(now.year),
         "current_month": f"{now.month:02d}",
@@ -188,18 +218,31 @@ class MappingValidationService:
         mapping_config: MappingConfig,
         record_data: dict[str, Any],
         row_number: int = 1,
+        *,
+        rules_dict: dict[str, dict[str, Any]] | None = None,
+        template_vars: list[str] | tuple[str, ...] | None = None,
+        system_vars: dict[str, str] | None = None,
     ) -> tuple[dict[str, Any], list[str]]:
         """Constructs rendering context for a single record row.
 
-        Returns (context_dict, list_of_errors).
+        Accepts precomputed rules_dict, template_vars, and system_vars to avoid
+        repeating database queries and context construction during batch runs.
         """
         errors: list[str] = []
-        context: dict[str, Any] = get_system_variables()
-        rules_dict = mapping_config.get_rules_dict()
-        template_vars = mapping_config.template.detected_variables
+        context: dict[str, Any] = (
+            dict(system_vars)
+            if system_vars is not None
+            else get_system_variables(date_format=OrganizationService.get_effective_date_format())
+        )
+        effective_rules = rules_dict if rules_dict is not None else mapping_config.get_rules_dict()
+        effective_vars = (
+            template_vars
+            if template_vars is not None
+            else mapping_config.template.detected_variables
+        )
 
-        for var in template_vars:
-            rule = rules_dict.get(var)
+        for var in effective_vars:
+            rule = effective_rules.get(var)
             if not rule:
                 if var in context:
                     # Satisfied by system variable

@@ -1,0 +1,80 @@
+# syntax=docker/dockerfile:1
+
+# ---------------------------------------------------------------------------
+# Stage 1: Builder - install runtime Python dependencies into an isolated venv
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim AS builder
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1
+
+WORKDIR /build
+
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
+
+COPY requirements.prod.txt /build/requirements.prod.txt
+RUN pip install --upgrade pip && \
+    pip install --no-cache-dir -r /build/requirements.prod.txt
+
+# ---------------------------------------------------------------------------
+# Stage 2: Runtime - minimal non-root production image without dev/test code
+# ---------------------------------------------------------------------------
+FROM python:3.12-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/opt/venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE="config.settings"
+
+# Install minimal runtime OS libraries required by PostgreSQL client (libpq5)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create dedicated unprivileged user and group (fixed UID/GID for volume permissions)
+RUN groupadd --gid 10001 --system flowdow && \
+    useradd --uid 10001 --gid flowdow --system --no-create-home --shell /usr/sbin/nologin flowdow
+
+WORKDIR /app
+
+COPY --from=builder /opt/venv /opt/venv
+
+# Copy strictly runtime application code, local offline assets, and scripts
+COPY --chown=flowdow:flowdow manage.py /app/manage.py
+COPY --chown=flowdow:flowdow config/ /app/config/
+COPY --chown=flowdow:flowdow apps/ /app/apps/
+COPY --chown=flowdow:flowdow templates/ /app/templates/
+COPY --chown=flowdow:flowdow static/ /app/static/
+COPY --chown=flowdow:flowdow locale/ /app/locale/
+COPY --chown=flowdow:flowdow docker/ /app/docker/
+
+RUN chmod 750 /app/docker/entrypoint.prod.sh && \
+    chmod 640 /app/docker/gunicorn.conf.py /app/docker/healthcheck.py && \
+    mkdir -p /app/media /app/staticfiles && \
+    chown -R flowdow:flowdow /app/media /app/staticfiles && \
+    chmod 750 /app/media /app/staticfiles
+
+# Collect compressed static files into the image using ephemeral build-only args
+RUN DEBUG=False \
+    SECRET_KEY="build-only-ephemeral-collectstatic-secret-not-for-runtime-usage" \
+    ALLOWED_HOSTS="localhost" \
+    DB_ENGINE="django.db.backends.sqlite3" \
+    DB_NAME="/tmp/collectstatic-build.sqlite3" \
+    STATIC_ROOT="/app/staticfiles" \
+    MEDIA_ROOT="/app/media" \
+    python manage.py collectstatic --noinput && \
+    rm -f /tmp/collectstatic-build.sqlite3 && \
+    chown -R flowdow:flowdow /app/staticfiles
+
+USER flowdow
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+    CMD ["python", "/app/docker/healthcheck.py"]
+
+ENTRYPOINT ["/app/docker/entrypoint.prod.sh"]
+CMD ["gunicorn", "--config", "/app/docker/gunicorn.conf.py", "config.wsgi:application"]
+

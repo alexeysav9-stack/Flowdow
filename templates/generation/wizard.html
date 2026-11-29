@@ -151,6 +151,19 @@
     const checkboxes = document.querySelectorAll(".record-checkbox");
     checkboxes.forEach(cb => cb.checked = master.checked);
   }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const master = document.getElementById("masterCheckbox");
+    const checkboxes = document.querySelectorAll(".record-checkbox");
+    if (!master || !checkboxes.length) return;
+    function syncMaster() {
+      const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
+      master.checked = checkedCount === checkboxes.length;
+      master.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
+    }
+    checkboxes.forEach(cb => cb.addEventListener("change", syncMaster));
+    syncMaster();
+  });
   </script>
 {% endif %}
 {% endblock %}

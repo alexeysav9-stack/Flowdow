@@ -1,5 +1,6 @@
 """Django settings for Flowdow project."""
 
+import json
 import os
 from pathlib import Path
 
@@ -20,6 +21,15 @@ def _env_bool(name: str, default: bool = False) -> bool:
     if raw is None:
         return default
     return raw.strip().lower() in ("true", "1", "yes", "on")
+
+
+def _resolve_path_setting(env_name: str, default_subdir: str) -> Path:
+    """Resolves a filesystem path setting relative to BASE_DIR when non-absolute."""
+    raw = os.getenv(env_name, "").strip()
+    if not raw:
+        return BASE_DIR / default_subdir
+    candidate = Path(raw)
+    return candidate if candidate.is_absolute() else BASE_DIR / candidate
 
 
 INSECURE_SECRET_KEYS: frozenset[str] = frozenset(
@@ -128,6 +138,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -178,6 +189,8 @@ validate_production_settings(
     db_password=DB_PASSWORD,
 )
 
+DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "60"))
+
 if "sqlite3" in DB_ENGINE:
     DATABASES = {
         "default": {
@@ -194,7 +207,7 @@ else:
             "PASSWORD": DB_PASSWORD,
             "HOST": DB_HOST,
             "PORT": DB_PORT,
-            "CONN_MAX_AGE": 60,
+            "CONN_MAX_AGE": DB_CONN_MAX_AGE,
         }
     }
 
@@ -225,14 +238,44 @@ TIME_ZONE = "Europe/Moscow"
 USE_I18N = True
 USE_TZ = True
 
-# Static files (CSS, JavaScript, Images)
+# Static files (CSS, JavaScript, Images, Local Offline Vendor Assets)
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
-STATIC_ROOT = BASE_DIR / "staticfiles"
+STATIC_ROOT = _resolve_path_setting("STATIC_ROOT", "staticfiles")
 
 # Media files (Uploaded templates, data sources, generated documents)
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = _resolve_path_setting("MEDIA_ROOT", "media")
+
+DEFAULT_FILE_STORAGE_BACKEND = (
+    os.getenv("DEFAULT_FILE_STORAGE", "django.core.files.storage.FileSystemStorage").strip()
+    or "django.core.files.storage.FileSystemStorage"
+)
+_raw_storage_options = os.getenv("DEFAULT_FILE_STORAGE_OPTIONS", "").strip()
+DEFAULT_FILE_STORAGE_OPTIONS: dict = {}
+if _raw_storage_options:
+    try:
+        parsed_options = json.loads(_raw_storage_options)
+        if not isinstance(parsed_options, dict):
+            raise ImproperlyConfigured("DEFAULT_FILE_STORAGE_OPTIONS must be a JSON object.")
+        DEFAULT_FILE_STORAGE_OPTIONS = parsed_options
+    except json.JSONDecodeError as exc:
+        raise ImproperlyConfigured("DEFAULT_FILE_STORAGE_OPTIONS contains invalid JSON.") from exc
+
+_default_storage_config: dict = {"BACKEND": DEFAULT_FILE_STORAGE_BACKEND}
+if DEFAULT_FILE_STORAGE_OPTIONS:
+    _default_storage_config["OPTIONS"] = DEFAULT_FILE_STORAGE_OPTIONS
+
+STORAGES = {
+    "default": _default_storage_config,
+    "staticfiles": {
+        "BACKEND": (
+            "django.contrib.staticfiles.storage.StaticFilesStorage"
+            if DEBUG
+            else "whitenoise.storage.CompressedStaticFilesStorage"
+        ),
+    },
+}
 
 # Default primary key field type
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
@@ -242,25 +285,75 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("DATA_UPLOAD_MAX_MEMORY_SIZE", str(3
 FILE_UPLOAD_MAX_MEMORY_SIZE = int(os.getenv("FILE_UPLOAD_MAX_MEMORY_SIZE", str(10 * 1024 * 1024)))
 
 # Browser, Cookie, and Transport Security Headers
-SESSION_COOKIE_HTTPONLY = True
-CSRF_COOKIE_HTTPONLY = True
-SESSION_COOKIE_SAMESITE = "Lax"
-CSRF_COOKIE_SAMESITE = "Lax"
+SESSION_COOKIE_HTTPONLY = _env_bool("SESSION_COOKIE_HTTPONLY", default=True)
+CSRF_COOKIE_HTTPONLY = _env_bool("CSRF_COOKIE_HTTPONLY", default=True)
+SESSION_COOKIE_SAMESITE = os.getenv("SESSION_COOKIE_SAMESITE", "Lax").strip() or "Lax"
+CSRF_COOKIE_SAMESITE = os.getenv("CSRF_COOKIE_SAMESITE", "Lax").strip() or "Lax"
+SESSION_COOKIE_AGE = int(os.getenv("SESSION_COOKIE_AGE", "28800"))
+SESSION_EXPIRE_AT_BROWSER_CLOSE = _env_bool("SESSION_EXPIRE_AT_BROWSER_CLOSE", default=False)
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
+USE_X_FORWARDED_HOST = _env_bool("USE_X_FORWARDED_HOST", default=False)
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=True)
     CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=True)
     SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=True)
+    SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
     SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
     SECURE_HSTS_PRELOAD = _env_bool("SECURE_HSTS_PRELOAD", default=False)
     if _env_bool("USE_X_FORWARDED_PROTO", default=False):
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+# Structured logging without SQL or credential exposure in production
+LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO" if not DEBUG else "WARNING").upper()
+FLOWDOW_LOG_FORMAT = os.getenv("FLOWDOW_LOG_FORMAT", "standard").strip().lower()
+_active_log_formatter = "json" if FLOWDOW_LOG_FORMAT == "json" else "standard"
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "standard": {
+            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
+        },
+        "json": {
+            "()": "apps.core.logging.JsonLogFormatter",
+        },
+    },
+    "handlers": {
+        "console": {
+            "class": "logging.StreamHandler",
+            "formatter": _active_log_formatter,
+        },
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        "django": {
+            "handlers": ["console"],
+            "level": LOG_LEVEL,
+            "propagate": False,
+        },
+        "django.db.backends": {
+            "handlers": ["console"],
+            "level": "WARNING",
+            "propagate": False,
+        },
+        "django.security": {
+            "handlers": ["console"],
+            "level": "INFO",
+            "propagate": False,
+        },
+    },
+}
+
 # Flowdow Application Settings
 FLOWDOW_ORGANIZATION_NAME = os.getenv("FLOWDOW_ORGANIZATION_NAME", "Flowdow Workspace")
 FLOWDOW_DEFAULT_PAGE_SIZE = int(os.getenv("FLOWDOW_DEFAULT_PAGE_SIZE", "25"))
+FLOWDOW_MAX_PAGE_SIZE = int(os.getenv("FLOWDOW_MAX_PAGE_SIZE", "200"))

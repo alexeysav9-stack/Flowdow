@@ -4,6 +4,7 @@ import logging
 from typing import Any
 
 from django.db import connection
+from django.db.models import Count, Q
 
 from apps.core.permissions import can_view_audit_logs, scope_generation_batches
 
@@ -31,8 +32,12 @@ class DashboardService:
         if user is not None:
             batch_qs = scope_generation_batches(batch_qs, user)
 
-        total_batches = batch_qs.count()
-        completed_batches = batch_qs.filter(status="COMPLETED").count()
+        batch_stats = batch_qs.aggregate(
+            total_batches=Count("id"),
+            completed_batches=Count("id", filter=Q(status="COMPLETED")),
+        )
+        total_batches = batch_stats["total_batches"] or 0
+        completed_batches = batch_stats["completed_batches"] or 0
         recent_batches = list(batch_qs.select_related("template").order_by("-created_at")[:5])
 
         if user is None or can_view_audit_logs(user):

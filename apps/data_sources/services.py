@@ -1,27 +1,34 @@
 """Services for parsing, validating, and managing CSV and XLSX data sources."""
 
+import codecs
 import csv
 import datetime
 import io
+import itertools
 import logging
 import os
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import openpyxl
 from django.contrib.auth import get_user_model
-from django.core.paginator import Page, Paginator
+from django.core.files.base import File
+from django.core.paginator import Page
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.services import AuditService
 from apps.core.archive_security import get_actual_stream_size, validate_xlsx_archive
+from apps.core.pagination import paginate_queryset
 from apps.core.permissions import (
     DataSourcePermissionMixin,
     can_delete_data_source,
     can_manage_data_sources,
     require_permission,
 )
+from apps.core.storage import delete_storage_file, get_storage_ref, open_for_processing
 from apps.data_sources.constants import (
     ALLOWED_DATA_EXTENSIONS,
     CSV_CANDIDATE_DELIMITERS,
@@ -124,11 +131,13 @@ class DataSourceSecurityValidator:
 
 
 class CsvImportService:
-    """Service for parsing CSV streams with UTF-8 / BOM support and delimiter autodetection."""
+    """Service for streaming CSV parsing with UTF-8 / BOM / cp1251 support and delimiter autodetection."""
+
+    STREAM_CHUNK_SIZE = 64 * 1024
 
     @classmethod
     def detect_encoding_and_decode(cls, raw_bytes: bytes) -> str:
-        """Decodes bytes to text supporting UTF-8 and UTF-8 with BOM."""
+        """Decodes bytes to text supporting UTF-8, UTF-8 with BOM, and CP1251."""
         try:
             return raw_bytes.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -138,6 +147,40 @@ class CsvImportService:
                 raise DataSourceValidationError(
                     _("Не удалось распознать кодировку CSV. Требуется UTF-8 или UTF-8 с BOM.")
                 ) from err
+
+    @classmethod
+    def detect_stream_encoding(cls, binary_stream: Any) -> str:
+        """Detects UTF-8-SIG vs CP1251 across bounded 64 KiB chunks without loading the whole file."""
+        stream = getattr(binary_stream, "file", binary_stream)
+        for encoding in ("utf-8-sig", "cp1251"):
+            if hasattr(stream, "seek"):
+                stream.seek(0)
+            decoder = codecs.getincrementaldecoder(encoding)("strict")
+            has_content = False
+            try:
+                while True:
+                    chunk = stream.read(cls.STREAM_CHUNK_SIZE)
+                    if not chunk:
+                        tail = decoder.decode(b"", final=True)
+                        if tail.strip():
+                            has_content = True
+                        break
+                    text_part = decoder.decode(chunk, final=False)
+                    if text_part.strip():
+                        has_content = True
+                if not has_content:
+                    raise DataSourceValidationError(_("Файл CSV пуст или не содержит данных."))
+                if hasattr(stream, "seek"):
+                    stream.seek(0)
+                return encoding
+            except UnicodeDecodeError:
+                continue
+
+        if hasattr(stream, "seek"):
+            stream.seek(0)
+        raise DataSourceValidationError(
+            _("Не удалось распознать кодировку CSV. Требуется UTF-8 или UTF-8 с BOM.")
+        )
 
     @classmethod
     def detect_delimiter(cls, text_sample: str) -> str:
@@ -159,21 +202,70 @@ class CsvImportService:
             return ","
 
     @classmethod
-    def parse_stream(
-        cls,
-        text_stream: io.StringIO | io.TextIOBase,
-        max_rows: int = MAX_DATA_SOURCE_ROWS,
-    ) -> tuple[list[str], list[dict[str, Any]]]:
-        """Parses CSV text stream into a list of unique headers and record dictionaries."""
-        content = text_stream.read()
-        if not content or not content.strip():
+    def _build_csv_reader(cls, text_stream: io.StringIO | io.TextIOBase) -> Any:
+        """Detects delimiter on a small head sample without reading the entire text stream."""
+        head_lines: list[str] = []
+        non_empty_count = 0
+        total_chars = 0
+
+        if hasattr(text_stream, "seekable") and text_stream.seekable():
+            initial_pos = text_stream.tell() if hasattr(text_stream, "tell") else 0
+            while non_empty_count < 10 and total_chars < cls.STREAM_CHUNK_SIZE:
+                line = text_stream.readline()
+                if not line:
+                    break
+                total_chars += len(line)
+                if line.strip():
+                    head_lines.append(line)
+                    non_empty_count += 1
+            if not head_lines:
+                while True:
+                    line = text_stream.readline()
+                    if not line:
+                        break
+                    if line.strip():
+                        head_lines.append(line)
+                        break
+            if not head_lines:
+                raise DataSourceValidationError(_("Файл CSV пуст или не содержит данных."))
+            text_stream.seek(initial_pos)
+            delimiter = cls.detect_delimiter("".join(head_lines))
+            return csv.reader(text_stream, delimiter=delimiter)
+
+        while non_empty_count < 10 and total_chars < cls.STREAM_CHUNK_SIZE:
+            line = text_stream.readline()
+            if not line:
+                break
+            head_lines.append(line)
+            total_chars += len(line)
+            if line.strip():
+                non_empty_count += 1
+
+        if not any(line.strip() for line in head_lines):
+            while True:
+                line = text_stream.readline()
+                if not line:
+                    break
+                head_lines.append(line)
+                if line.strip():
+                    break
+
+        if not any(line.strip() for line in head_lines):
             raise DataSourceValidationError(_("Файл CSV пуст или не содержит данных."))
 
-        delimiter = cls.detect_delimiter(content)
-        stream = io.StringIO(content)
-        reader = csv.reader(stream, delimiter=delimiter)
+        delimiter = cls.detect_delimiter("".join(line for line in head_lines if line.strip()))
+        return csv.reader(itertools.chain(head_lines, text_stream), delimiter=delimiter)
 
-        # 1. Extract headers (skip leading blank lines)
+    @classmethod
+    def _prepare_stream_reader(
+        cls,
+        text_stream: io.StringIO | io.TextIOBase,
+        max_rows: int | None = None,
+    ) -> tuple[list[str], Iterator[dict[str, Any]]]:
+        """Validates CSV headers cleanly and returns (headers, lazy_row_iterator)."""
+        effective_max_rows = MAX_DATA_SOURCE_ROWS if max_rows is None else max_rows
+        reader = cls._build_csv_reader(text_stream)
+
         raw_headers: list[str] | None = None
         for row in reader:
             if any(cell.strip() for cell in row):
@@ -183,7 +275,6 @@ class CsvImportService:
         if raw_headers is None:
             raise DataSourceValidationError(_("Файл CSV не содержит строк с данными."))
 
-        # Trim trailing empty header columns
         raw_headers_list = [str(c).strip() for c in raw_headers]
         while raw_headers_list and not raw_headers_list[-1]:
             raw_headers_list.pop()
@@ -197,7 +288,6 @@ class CsvImportService:
                 % {"count": len(raw_headers_list), "max": MAX_DATA_SOURCE_COLUMNS}
             )
 
-        # Check for empty column names
         for idx, h in enumerate(raw_headers_list, start=1):
             if not h:
                 raise DataSourceValidationError(
@@ -205,7 +295,6 @@ class CsvImportService:
                     % {"idx": idx}
                 )
 
-        # Check for duplicate column names
         counter = Counter(raw_headers_list)
         duplicates = [col for col, count in counter.items() if count > 1]
         if duplicates:
@@ -217,41 +306,92 @@ class CsvImportService:
         headers = raw_headers_list
         header_len = len(headers)
 
-        # 2. Extract data rows
-        rows: list[dict[str, Any]] = []
-        for row_idx, row in enumerate(reader, start=1):
-            # Check if row is completely blank
-            if not any(str(cell).strip() for cell in row):
-                continue
+        def _iter_rows() -> Iterator[dict[str, Any]]:
+            emitted_rows = 0
+            for row_idx, row in enumerate(reader, start=1):
+                if not any(str(cell).strip() for cell in row):
+                    continue
 
-            if len(rows) >= max_rows:
-                raise DataSourceValidationError(
-                    _("Файл превышает допустимый лимит строк (максимум %(max)d).")
-                    % {"max": max_rows}
-                )
-
-            # Check if row has more cells than headers with non-empty values
-            if len(row) > header_len:
-                extra_cells = [str(c).strip() for c in row[header_len:] if str(c).strip()]
-                if extra_cells:
+                if emitted_rows >= effective_max_rows:
                     raise DataSourceValidationError(
-                        _("Строка %(row)d содержит %(actual)d колонок при ожидаемых %(expected)d.")
-                        % {"row": row_idx, "actual": len(row), "expected": header_len}
+                        _("Файл превышает допустимый лимит строк (максимум %(max)d).")
+                        % {"max": effective_max_rows}
                     )
 
-            row_dict: dict[str, Any] = {}
-            for col_idx, col_name in enumerate(headers):
-                if col_idx < len(row):
-                    row_dict[col_name] = str(row[col_idx]).strip()
-                else:
-                    row_dict[col_name] = ""
-            rows.append(row_dict)
+                if len(row) > header_len:
+                    extra_cells = [str(c).strip() for c in row[header_len:] if str(c).strip()]
+                    if extra_cells:
+                        raise DataSourceValidationError(
+                            _(
+                                "Строка %(row)d содержит %(actual)d колонок при ожидаемых %(expected)d."
+                            )
+                            % {"row": row_idx, "actual": len(row), "expected": header_len}
+                        )
 
+                row_dict = {
+                    col_name: (str(row[col_idx]).strip() if col_idx < len(row) else "")
+                    for col_idx, col_name in enumerate(headers)
+                }
+                emitted_rows += 1
+                yield row_dict
+
+        return headers, _iter_rows()
+
+    @classmethod
+    @contextmanager
+    def _open_binary_handle(cls, binary_stream_or_path: Any) -> Iterator[Any]:
+        """Yields a seekable binary stream for CSV paths or uploaded file objects."""
+        if isinstance(binary_stream_or_path, (str, os.PathLike)):
+            with open(binary_stream_or_path, "rb") as file_handle:
+                yield file_handle
+            return
+        raw_stream = getattr(binary_stream_or_path, "file", binary_stream_or_path)
+        if hasattr(raw_stream, "seek"):
+            raw_stream.seek(0)
+        try:
+            yield raw_stream
+        finally:
+            if hasattr(raw_stream, "seek"):
+                try:
+                    raw_stream.seek(0)
+                except Exception:
+                    pass
+
+    @classmethod
+    @contextmanager
+    def open_row_iterator(
+        cls,
+        binary_stream_or_path: Any,
+        max_rows: int | None = None,
+    ) -> Iterator[tuple[list[str], Iterator[dict[str, Any]]]]:
+        """Streams rows from a binary CSV file path or stream without duplicating it in RAM."""
+        with cls._open_binary_handle(binary_stream_or_path) as raw_stream:
+            encoding = cls.detect_stream_encoding(raw_stream)
+            if hasattr(raw_stream, "seek"):
+                raw_stream.seek(0)
+            text_wrapper = io.TextIOWrapper(raw_stream, encoding=encoding, newline="")
+            try:
+                headers, row_iter = cls._prepare_stream_reader(text_wrapper, max_rows=max_rows)
+                yield headers, row_iter
+            finally:
+                try:
+                    text_wrapper.detach()
+                except Exception:
+                    pass
+
+    @classmethod
+    def parse_stream(
+        cls,
+        text_stream: io.StringIO | io.TextIOBase,
+        max_rows: int | None = None,
+    ) -> tuple[list[str], list[dict[str, Any]]]:
+        """Parses CSV text stream into a list of unique headers and record dictionaries."""
+        headers, row_iter = cls._prepare_stream_reader(text_stream, max_rows=max_rows)
+        rows = list(row_iter)
         if not rows:
             raise DataSourceValidationError(
                 _("Файл CSV содержит заголовки, но не содержит строк данных.")
             )
-
         return headers, rows
 
 
@@ -262,31 +402,51 @@ class XlsxImportService:
     def get_sheet_names(cls, file_obj_or_path: Any) -> list[str]:
         """Returns the list of worksheet names from the workbook after archive/XML validation."""
         DataSourceSecurityValidator._validate_xlsx_archive(file_obj_or_path)
-        wb = openpyxl.load_workbook(file_obj_or_path, read_only=True)
+        source = getattr(file_obj_or_path, "file", file_obj_or_path)
+        if hasattr(source, "seek"):
+            source.seek(0)
+        wb = openpyxl.load_workbook(source, read_only=True)
         try:
             return list(wb.sheetnames)
         finally:
             wb.close()
+            if hasattr(source, "seek"):
+                source.seek(0)
 
     @classmethod
-    def parse_file(
+    @contextmanager
+    def open_row_iterator(
         cls,
         file_obj_or_path: Any,
         sheet_name: str | None = None,
-        max_rows: int = MAX_DATA_SOURCE_ROWS,
-    ) -> tuple[list[str], list[dict[str, Any]], str]:
-        """Parses an XLSX file using openpyxl in streaming mode after archive/XML validation.
+        max_rows: int | None = None,
+        validate_archive: bool = True,
+    ) -> Iterator[tuple[list[str], str, Iterator[dict[str, Any]]]]:
+        """Opens an XLSX workbook in read_only mode and yields (headers, sheet, row_iterator)."""
+        effective_max_rows = MAX_DATA_SOURCE_ROWS if max_rows is None else max_rows
+        if validate_archive:
+            DataSourceSecurityValidator._validate_xlsx_archive(file_obj_or_path)
 
-        Returns (headers, rows, sheet_name_used).
-        """
-        DataSourceSecurityValidator._validate_xlsx_archive(file_obj_or_path)
-        wb = openpyxl.load_workbook(file_obj_or_path, read_only=True, data_only=True)
+        source = getattr(file_obj_or_path, "file", file_obj_or_path)
+        if hasattr(source, "seek"):
+            source.seek(0)
+        wb = openpyxl.load_workbook(source, read_only=True, data_only=True)
         try:
             available_sheets = wb.sheetnames
             if not available_sheets:
                 raise DataSourceValidationError(_("Книга Excel не содержит ни одного листа."))
 
-            if sheet_name and sheet_name in available_sheets:
+            if sheet_name is not None and sheet_name != "":
+                if sheet_name not in available_sheets:
+                    raise DataSourceValidationError(
+                        _(
+                            "Лист «%(sheet)s» не найден в книге Excel. Доступные листы: %(available)s."
+                        )
+                        % {
+                            "sheet": sheet_name,
+                            "available": ", ".join(available_sheets),
+                        }
+                    )
                 active_sheet = wb[sheet_name]
                 used_sheet = sheet_name
             else:
@@ -295,7 +455,6 @@ class XlsxImportService:
 
             row_iterator = active_sheet.iter_rows(values_only=True)
 
-            # Find first non-empty row as header
             raw_header_row: tuple[Any, ...] | None = None
             for row in row_iterator:
                 if any(cell is not None and str(cell).strip() != "" for cell in row):
@@ -307,7 +466,6 @@ class XlsxImportService:
                     _("Лист «%(sheet)s» пуст или не содержит данных.") % {"sheet": used_sheet}
                 )
 
-            # Trim trailing empty header columns
             raw_cells = list(raw_header_row)
             while raw_cells and (raw_cells[-1] is None or str(raw_cells[-1]).strip() == ""):
                 raw_cells.pop()
@@ -325,7 +483,6 @@ class XlsxImportService:
 
             headers = [cls._format_cell_value(cell) for cell in raw_cells]
 
-            # Validate header names
             for idx, h in enumerate(headers, start=1):
                 if not h:
                     raise DataSourceValidationError(
@@ -342,34 +499,60 @@ class XlsxImportService:
                     % {"sheet": used_sheet, "cols": formatted_dups}
                 )
 
-            rows: list[dict[str, Any]] = []
+            def _iter_rows() -> Iterator[dict[str, Any]]:
+                emitted_rows = 0
+                for row in row_iterator:
+                    if not any(cell is not None and str(cell).strip() != "" for cell in row):
+                        continue
 
-            for row in row_iterator:
-                # Skip empty row
-                if not any(cell is not None and str(cell).strip() != "" for cell in row):
-                    continue
+                    if emitted_rows >= effective_max_rows:
+                        raise DataSourceValidationError(
+                            _("Превышен допустимый лимит строк на листе (максимум %(max)d).")
+                            % {"max": effective_max_rows}
+                        )
 
-                if len(rows) >= max_rows:
-                    raise DataSourceValidationError(
-                        _("Превышен допустимый лимит строк на листе (максимум %(max)d).")
-                        % {"max": max_rows}
-                    )
+                    row_dict = {
+                        col_name: cls._format_cell_value(
+                            row[col_idx] if col_idx < len(row) else None
+                        )
+                        for col_idx, col_name in enumerate(headers)
+                    }
+                    emitted_rows += 1
+                    yield row_dict
 
-                row_dict: dict[str, Any] = {}
-                for col_idx, col_name in enumerate(headers):
-                    val = row[col_idx] if col_idx < len(row) else None
-                    row_dict[col_name] = cls._format_cell_value(val)
-                rows.append(row_dict)
+            yield headers, used_sheet, _iter_rows()
+        finally:
+            wb.close()
+            if hasattr(source, "seek"):
+                try:
+                    source.seek(0)
+                except Exception:
+                    pass
 
+    @classmethod
+    def parse_file(
+        cls,
+        file_obj_or_path: Any,
+        sheet_name: str | None = None,
+        max_rows: int | None = None,
+    ) -> tuple[list[str], list[dict[str, Any]], str]:
+        """Parses an XLSX file using openpyxl in streaming mode after archive/XML validation.
+
+        Returns (headers, rows, sheet_name_used).
+        """
+        with cls.open_row_iterator(
+            file_obj_or_path,
+            sheet_name=sheet_name,
+            max_rows=max_rows,
+            validate_archive=True,
+        ) as (headers, used_sheet, row_iter):
+            rows = list(row_iter)
             if not rows:
                 raise DataSourceValidationError(
                     _("Лист «%(sheet)s» содержит заголовки, но не содержит строк данных.")
                     % {"sheet": used_sheet}
                 )
-
             return headers, rows, used_sheet
-        finally:
-            wb.close()
 
     @classmethod
     def _format_cell_value(cls, val: Any) -> str:
@@ -408,6 +591,136 @@ class DataSourceParserService:
 class DataSourceService:
     """Orchestrates ingestion, persistence, retrieval, and deletion of DataSources."""
 
+    BULK_INSERT_CHUNK_SIZE = 500
+
+    @classmethod
+    def _log_import_failure(
+        cls,
+        name: str,
+        user: Any | None,
+        error_detail: str,
+    ) -> None:
+        AuditService.log(
+            action="DATA_SOURCE_IMPORT_FAILED",
+            resource_type="DataSource",
+            resource_id="",
+            user=user,
+            details={"name": name, "error": error_detail},
+        )
+
+    @classmethod
+    @contextmanager
+    def _open_stored_stream(
+        cls,
+        file_field: Any,
+        detected_format: str,
+        sheet_name: str | None = None,
+    ) -> Iterator[tuple[list[str], str, Iterator[dict[str, Any]]]]:
+        """Opens a stored CSV or XLSX file through Django Storage API for streaming ingestion."""
+        with open_for_processing(file_field, suffix=f".{detected_format}") as readable_source:
+            if detected_format == DataSourceFormat.CSV:
+                with CsvImportService.open_row_iterator(readable_source) as (headers, row_iter):
+                    yield headers, "", row_iter
+            else:
+                with XlsxImportService.open_row_iterator(
+                    readable_source,
+                    sheet_name=sheet_name,
+                    validate_archive=False,
+                ) as (headers, used_sheet, row_iter):
+                    yield headers, used_sheet, row_iter
+
+    @classmethod
+    def _stream_insert_records(
+        cls,
+        *,
+        name: str,
+        uploaded_file: Any,
+        detected_format: str,
+        user: Any | None,
+        sheet_name: str | None,
+        description: str,
+    ) -> DataSource:
+        """Persists DataSource file once via Storage and streams DataRecords in bounded batches."""
+        created_file_ref: tuple[Any, str] = (None, "")
+        try:
+            with transaction.atomic():
+                if hasattr(uploaded_file, "seek"):
+                    uploaded_file.seek(0)
+
+                upload_filename = os.path.basename(getattr(uploaded_file, "name", "") or "dataset")
+                file_to_save = (
+                    uploaded_file
+                    if isinstance(uploaded_file, File)
+                    else File(uploaded_file, name=upload_filename)
+                )
+
+                data_source = DataSource(
+                    name=name,
+                    format=detected_format,
+                    status=DataSourceStatus.READY,
+                    sheet_name=sheet_name or "",
+                    headers=[],
+                    row_count=0,
+                    column_count=0,
+                    description=description,
+                    error_message="",
+                    uploaded_by=user
+                    if (user and getattr(user, "is_authenticated", False))
+                    else None,
+                )
+                data_source.file.save(upload_filename, file_to_save, save=False)
+                created_file_ref = get_storage_ref(data_source.file)
+                data_source.save()
+
+                with cls._open_stored_stream(
+                    data_source.file, detected_format, sheet_name=sheet_name
+                ) as (headers, used_sheet, row_iter):
+                    first_row = next(row_iter, None)
+                    if first_row is None:
+                        if detected_format == DataSourceFormat.CSV:
+                            raise DataSourceValidationError(
+                                _("Файл CSV содержит заголовки, но не содержит строк данных.")
+                            )
+                        raise DataSourceValidationError(
+                            _("Лист «%(sheet)s» содержит заголовки, но не содержит строк данных.")
+                            % {"sheet": used_sheet}
+                        )
+
+                    chunk: list[DataRecord] = []
+                    total_rows = 0
+                    for idx, row_data in enumerate(itertools.chain([first_row], row_iter), start=1):
+                        chunk.append(
+                            DataRecord(
+                                data_source=data_source,
+                                row_number=idx,
+                                data=row_data,
+                            )
+                        )
+                        total_rows = idx
+                        if len(chunk) >= cls.BULK_INSERT_CHUNK_SIZE:
+                            DataRecord.objects.bulk_create(chunk)
+                            chunk.clear()
+
+                    if chunk:
+                        DataRecord.objects.bulk_create(chunk)
+                        chunk.clear()
+
+                resolved_sheet = used_sheet or (sheet_name or "")
+                DataSource.objects.filter(pk=data_source.pk).update(
+                    headers=headers,
+                    column_count=len(headers),
+                    row_count=total_rows,
+                    sheet_name=resolved_sheet,
+                )
+                data_source.headers = headers
+                data_source.column_count = len(headers)
+                data_source.row_count = total_rows
+                data_source.sheet_name = resolved_sheet
+                return data_source
+        except Exception:
+            delete_storage_file(*created_file_ref)
+            raise
+
     @classmethod
     def create_data_source(
         cls,
@@ -417,7 +730,7 @@ class DataSourceService:
         sheet_name: str | None = None,
         description: str = "",
     ) -> DataSource:
-        """Validates, parses, and persists a DataSource along with its DataRecords."""
+        """Validates, streams, and atomically persists a DataSource along with batched DataRecords."""
         if user is not None:
             require_permission(
                 can_manage_data_sources(user),
@@ -425,108 +738,42 @@ class DataSourceService:
             )
         detected_format = DataSourceSecurityValidator.validate_file(uploaded_file)
 
-        # 1. Create model instance in PENDING status
-        with transaction.atomic():
-            data_source = DataSource.objects.create(
-                name=name,
-                file=uploaded_file,
-                format=detected_format,
-                status=DataSourceStatus.PROCESSING,
-                sheet_name=sheet_name or "",
-                description=description,
-                uploaded_by=user if (user and getattr(user, "is_authenticated", False)) else None,
-            )
-
-        # 2. Parse file content
         try:
-            if detected_format == DataSourceFormat.CSV:
-                uploaded_file.seek(0)
-                raw_bytes = uploaded_file.read()
-                decoded_text = CsvImportService.detect_encoding_and_decode(raw_bytes)
-                text_stream = io.StringIO(decoded_text)
-                headers, rows = CsvImportService.parse_stream(text_stream)
-                used_sheet = ""
-            else:
-                uploaded_file.seek(0)
-                headers, rows, used_sheet = XlsxImportService.parse_file(
-                    uploaded_file, sheet_name=sheet_name
-                )
-
-            # 3. Persist records and update status inside transaction
-            with transaction.atomic():
-                records_to_create = [
-                    DataRecord(
-                        data_source=data_source,
-                        row_number=idx,
-                        data=row_data,
-                    )
-                    for idx, row_data in enumerate(rows, start=1)
-                ]
-                DataRecord.objects.bulk_create(records_to_create, batch_size=1000)
-
-                data_source.headers = headers
-                data_source.row_count = len(records_to_create)
-                data_source.column_count = len(headers)
-                data_source.sheet_name = used_sheet or data_source.sheet_name
-                data_source.status = DataSourceStatus.READY
-                data_source.error_message = ""
-                data_source.save(
-                    update_fields=[
-                        "headers",
-                        "row_count",
-                        "column_count",
-                        "sheet_name",
-                        "status",
-                        "error_message",
-                        "updated_at",
-                    ]
-                )
-
-            AuditService.log(
-                action="DATA_SOURCE_IMPORTED",
-                resource_type="DataSource",
-                resource_id=str(data_source.id),
+            data_source = cls._stream_insert_records(
+                name=name,
+                uploaded_file=uploaded_file,
+                detected_format=detected_format,
                 user=user,
-                details={
-                    "name": data_source.name,
-                    "format": data_source.format,
-                    "rows": data_source.row_count,
-                    "columns": data_source.column_count,
-                    "sheet": data_source.sheet_name,
-                },
+                sheet_name=sheet_name,
+                description=description,
             )
-            return data_source
-
         except DataSourceValidationError as err:
-            data_source.status = DataSourceStatus.ERROR
-            data_source.error_message = str(err)
-            data_source.save(update_fields=["status", "error_message", "updated_at"])
-
-            AuditService.log(
-                action="DATA_SOURCE_IMPORT_FAILED",
-                resource_type="DataSource",
-                resource_id=str(data_source.id),
-                user=user,
-                details={"name": data_source.name, "error": str(err)},
-            )
+            cls._log_import_failure(name, user, str(err))
+            raise
+        except DataSourceImportError:
             raise
         except Exception as err:
-            logger.exception("Unexpected failure importing data source #%s", data_source.id)
+            logger.exception("Unexpected failure importing data source %r", name)
+            cls._log_import_failure(name, user, type(err).__name__)
             safe_error = _(
                 "Не удалось обработать файл набора данных. Проверьте корректность структуры файла."
             )
-            data_source.status = DataSourceStatus.ERROR
-            data_source.error_message = str(safe_error)
-            data_source.save(update_fields=["status", "error_message", "updated_at"])
-
-            AuditService.log(
-                action="DATA_SOURCE_IMPORT_FAILED",
-                resource_type="DataSource",
-                resource_id=str(data_source.id),
-                user=user,
-                details={"name": data_source.name, "error": type(err).__name__},
-            )
             raise DataSourceImportError(safe_error) from err
+
+        AuditService.log(
+            action="DATA_SOURCE_IMPORTED",
+            resource_type="DataSource",
+            resource_id=str(data_source.id),
+            user=user,
+            details={
+                "name": data_source.name,
+                "format": data_source.format,
+                "rows": data_source.row_count,
+                "columns": data_source.column_count,
+                "sheet": data_source.sheet_name,
+            },
+        )
+        return data_source
 
     @classmethod
     def delete_data_source(cls, data_source_id: int, user: Any | None = None) -> bool:
@@ -541,12 +788,7 @@ class DataSourceService:
                 _("У вас нет прав на удаление данного источника данных."),
             )
 
-        file_path = None
-        if data_source.file:
-            try:
-                file_path = data_source.file.path
-            except Exception:
-                file_path = None
+        file_ref = get_storage_ref(data_source.file)
 
         name = data_source.name
         rows = data_source.row_count
@@ -554,11 +796,7 @@ class DataSourceService:
         with transaction.atomic():
             data_source.delete()
 
-        if file_path and os.path.exists(file_path):
-            try:
-                os.remove(file_path)
-            except OSError:
-                pass
+        delete_storage_file(*file_ref)
 
         AuditService.log(
             action="DATA_SOURCE_DELETED",
@@ -574,12 +812,16 @@ class DataSourceService:
         cls,
         data_source: DataSource,
         page_number: int = 1,
-        page_size: int = 25,
+        page_size: int | None = None,
     ) -> Page:
         """Returns paginated DataRecord query for previewing tabular records."""
         queryset = data_source.records.all().order_by("row_number")
-        paginator = Paginator(queryset, page_size)
-        return paginator.get_page(page_number)
+        return paginate_queryset(
+            queryset,
+            page_number=page_number,
+            page_size=page_size,
+            setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE",
+        )
 
     @classmethod
     def get_preview_records(

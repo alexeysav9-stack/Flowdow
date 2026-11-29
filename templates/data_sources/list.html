@@ -24,7 +24,7 @@
       <span>{% trans "Табличные наборы данных" %}</span>
     </div>
     <div>
-      <span class="badge bg-light text-dark border">{{ data_sources|length }} {% trans "источников" %}</span>
+      <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "источников" %}</span>
     </div>
   </div>
 
@@ -151,5 +151,6 @@
       </tbody>
     </table>
   </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
 {% endblock %}

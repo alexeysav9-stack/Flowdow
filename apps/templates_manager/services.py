@@ -8,6 +8,7 @@ from typing import Any
 import docxtpl
 from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.core.files.base import File
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 
@@ -15,6 +16,7 @@ from apps.accounts.models import User
 from apps.audit.services import AuditService
 from apps.core.archive_security import get_actual_stream_size, validate_docx_archive
 from apps.core.permissions import can_manage_documents, require_permission
+from apps.core.storage import delete_storage_file, get_storage_ref
 from apps.core.template_security import (
     TemplateError,
     TemplateSecurityError,
@@ -128,8 +130,13 @@ class TemplateService:
     @classmethod
     def get_next_version(cls, document_type: DocumentType) -> int:
         """Determines the next version number for a document type."""
-        latest = Template.objects.filter(document_type=document_type).order_by("-version").first()
-        return (latest.version + 1) if latest else 1
+        latest_version = (
+            Template.objects.filter(document_type=document_type)
+            .order_by("-version")
+            .values_list("version", flat=True)
+            .first()
+        )
+        return (latest_version + 1) if latest_version else 1
 
     @classmethod
     def create_template_version(
@@ -144,7 +151,9 @@ class TemplateService:
     ) -> Template:
         """Validates, inspects, and creates a new versioned template.
 
-        Guarantees that old template files are never overwritten.
+        Locks the parent DocumentType row inside a transaction so concurrent uploads
+        cannot compute duplicate version numbers or leave multiple active templates,
+        and cleans up Storage objects if the database insert fails.
         """
         if file_obj is None and "uploaded_file" in kwargs:
             file_obj = kwargs["uploaded_file"]
@@ -159,91 +168,121 @@ class TemplateService:
             name, _ext = os.path.splitext(clean_name)
             name = name.replace("_", " ").title()
 
-        # 1. Inspect and extract variables (validates security inside)
+        # 1. Inspect and extract variables before acquiring row locks
         detected_vars = TemplateInspectionService.inspect_file(file_obj, filename=original_name)
 
-        with transaction.atomic():
-            next_version = cls.get_next_version(document_type)
+        created_file_ref: tuple[Any, str] = (None, "")
+        try:
+            with transaction.atomic():
+                locked_doc_type = DocumentType.objects.select_for_update().get(pk=document_type.pk)
+                next_version = cls.get_next_version(locked_doc_type)
 
-            # If newly created template is active, archive previous active versions
-            if status == TemplateStatus.ACTIVE:
-                Template.objects.filter(
-                    document_type=document_type, status=TemplateStatus.ACTIVE
-                ).update(status=TemplateStatus.ARCHIVED)
+                # If newly created template is active, archive previous active versions
+                if status == TemplateStatus.ACTIVE:
+                    Template.objects.filter(
+                        document_type=locked_doc_type, status=TemplateStatus.ACTIVE
+                    ).update(status=TemplateStatus.ARCHIVED)
 
-            template = Template.objects.create(
-                document_type=document_type,
-                name=name,
-                file=file_obj,
-                version=next_version,
-                status=status,
-                description=description,
-                detected_variables=detected_vars,
-            )
+                if hasattr(file_obj, "seek"):
+                    file_obj.seek(0)
 
-            AuditService.log(
-                action="TEMPLATE_UPLOADED",
-                resource_type="Template",
-                resource_id=str(template.id),
-                user=user,
-                details={
-                    "document_type_id": document_type.id,
-                    "document_type_name": document_type.name,
-                    "version": template.version,
-                    "variables_count": len(detected_vars),
-                    "variables": detected_vars,
-                },
-            )
+                upload_filename = os.path.basename(original_name) or "template.docx"
+                file_to_save = (
+                    file_obj if isinstance(file_obj, File) else File(file_obj, name=upload_filename)
+                )
 
-            return template
+                template = Template(
+                    document_type=locked_doc_type,
+                    name=name,
+                    version=next_version,
+                    status=status,
+                    description=description,
+                    detected_variables=detected_vars,
+                )
+                # Persist file to Storage and record its ref BEFORE DB INSERT so any IntegrityError cleans it up.
+                template.file.save(upload_filename, file_to_save, save=False)
+                created_file_ref = get_storage_ref(template.file)
+                template.save()
+
+                AuditService.log(
+                    action="TEMPLATE_UPLOADED",
+                    resource_type="Template",
+                    resource_id=str(template.id),
+                    user=user,
+                    details={
+                        "document_type_id": locked_doc_type.id,
+                        "document_type_name": locked_doc_type.name,
+                        "version": template.version,
+                        "variables_count": len(detected_vars),
+                        "variables": detected_vars,
+                    },
+                )
+
+                return template
+        except Exception:
+            delete_storage_file(*created_file_ref)
+            raise
 
     @classmethod
     def activate_template(cls, template: Template, user: User | None = None) -> Template:
-        """Activates template and archives any other active versions for the document type."""
+        """Activates template and archives any other active versions under row-level lock."""
         if user is not None:
             require_permission(
                 can_manage_documents(user),
                 _("У вашей роли недостаточно прав для активации шаблонов."),
             )
         with transaction.atomic():
-            Template.objects.filter(
-                document_type=template.document_type, status=TemplateStatus.ACTIVE
-            ).exclude(id=template.id).update(status=TemplateStatus.ARCHIVED)
+            DocumentType.objects.select_for_update().get(pk=template.document_type_id)
+            locked_template = Template.objects.select_for_update().get(pk=template.pk)
 
-            template.status = TemplateStatus.ACTIVE
-            template.save(update_fields=["status", "updated_at"])
+            Template.objects.filter(
+                document_type_id=locked_template.document_type_id,
+                status=TemplateStatus.ACTIVE,
+            ).exclude(id=locked_template.id).update(status=TemplateStatus.ARCHIVED)
+
+            locked_template.status = TemplateStatus.ACTIVE
+            locked_template.save(update_fields=["status", "updated_at"])
+
+            template.status = locked_template.status
+            template.updated_at = locked_template.updated_at
 
             AuditService.log(
                 action="TEMPLATE_ACTIVATED",
                 resource_type="Template",
-                resource_id=str(template.id),
+                resource_id=str(locked_template.id),
                 user=user,
                 details={
-                    "document_type_id": template.document_type_id,
-                    "version": template.version,
+                    "document_type_id": locked_template.document_type_id,
+                    "version": locked_template.version,
                 },
             )
-            return template
+            return locked_template
 
     @classmethod
     def archive_template(cls, template: Template, user: User | None = None) -> Template:
-        """Transitions template to archived status."""
+        """Transitions template to archived status under consistent row-level lock."""
         if user is not None:
             require_permission(
                 can_manage_documents(user),
                 _("У вашей роли недостаточно прав для архивации шаблонов."),
             )
-        template.status = TemplateStatus.ARCHIVED
-        template.save(update_fields=["status", "updated_at"])
+        with transaction.atomic():
+            DocumentType.objects.select_for_update().get(pk=template.document_type_id)
+            locked_template = Template.objects.select_for_update().get(pk=template.pk)
+            locked_template.status = TemplateStatus.ARCHIVED
+            locked_template.save(update_fields=["status", "updated_at"])
 
-        AuditService.log(
-            action="TEMPLATE_ARCHIVED",
-            resource_type="Template",
-            resource_id=str(template.id),
-            user=user,
-            details={
-                "document_type_id": template.document_type_id,
-                "version": template.version,
-            },
-        )
-        return template
+            template.status = locked_template.status
+            template.updated_at = locked_template.updated_at
+
+            AuditService.log(
+                action="TEMPLATE_ARCHIVED",
+                resource_type="Template",
+                resource_id=str(locked_template.id),
+                user=user,
+                details={
+                    "document_type_id": locked_template.document_type_id,
+                    "version": locked_template.version,
+                },
+            )
+            return locked_template
