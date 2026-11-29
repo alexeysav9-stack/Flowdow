@@ -10,6 +10,8 @@
 
 Designed for HR, legal, sales, finance, and operations teams, Flowdow empowers non-technical users to visually map variables, validate datasets, and generate individual or bulk document packages without writing code.
 
+![Flowdow Dashboard](docs/screenshots/dashboard.png)
+
 ---
 
 ## ⚡ Quick Start (Ready-to-Use Full Stack)
@@ -77,6 +79,35 @@ See [`examples/README.md`](examples/README.md) for detailed step-by-step guideli
   - **Audit Log UI & Export (`/audit/`):** Paginated, filterable compliance log for `ADMIN` and `MANAGER` with JSON detail inspection and formula-safe UTF-8 BOM CSV export.
   - **Workspace Settings & Health (`/settings/`):** Organization profile, formatting defaults, retention settings, and live System Health summary.
 - **Multilingual UI (RU / EN) & Air-Gapped Ready:** Seamless language switching with locally vendored Bootstrap 5.3 & Bootstrap Icons (zero external CDN requests).
+
+---
+
+## 📸 Screenshots
+
+### 1. Template Version Control & Variable Extraction
+Upload `.docx` templates per document type, keep version history (`draft`, `active`, `archived`), and inspect automatically detected Jinja2 placeholders.
+
+![Template Version Control and Variable Extraction](docs/screenshots/template-detail.png)
+
+### 2. Tabular Data Source Import (CSV / XLSX)
+Parse spreadsheets into structured rows with column detection, encoding/delimiter handling, and paginated record previews.
+
+![Data Source Preview](docs/screenshots/data-source.png)
+
+### 3. Visual Field Mapping & Pre-Flight Validation
+Map template variables to dataset columns, assign default fallback values, and bind built-in system variables (`current_date`, etc.) with pre-flight validation.
+
+![Field Mapping Configuration](docs/screenshots/mapping-detail.png)
+
+### 4. Batch Document Generation & ZIP Packaging
+Generate personalized `.docx` files across all dataset rows with per-row status tracking and one-click ZIP archive download.
+
+![Batch Generation Results](docs/screenshots/generation-batch.png)
+
+### 5. Compliance Audit Trail & CSV Export
+Filterable activity log tracking logins, template uploads, data imports, mapping changes, and generation batches with JSON details and CSV export.
+
+![Audit Trail](docs/screenshots/audit-log.png)
 
 ---
 
@@ -285,6 +316,7 @@ Flowdow/
 │   ├── generation/            # Single & batch document generation
 │   └── audit/                 # System audit trails, web UI & CSV export
 ├── examples/                  # Ready-to-use sample templates & datasets (RU / EN)
+├── docs/                      # Documentation media & README screenshots
 ├── locale/                    # Gettext translation catalogs (RU / EN)
 ├── static/                    # CSS, JS, and locally vendored Bootstrap 5.3 + Icons
 ├── templates/                 # Bootstrap 5 server-rendered HTML templates
