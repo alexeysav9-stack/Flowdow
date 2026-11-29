@@ -29,6 +29,7 @@ No prior Docker, Python, or terminal experience required:
    - **Automatic Local Mode (when Docker is unsupported or unavailable):** On older Windows builds, Windows Server, 32-bit Windows, VMs without nested virtualization, or if Docker/WSL cannot start or UAC is declined, the script automatically switches to standalone **Local Mode (Python 3.12 + SQLite)** — installing Python 3.12 if needed, setting up `.venv`, running migrations, creating the admin user, and starting Flowdow locally with zero manual steps.
    - **Stop Flowdow anytime:** Double-click **[`stop_windows.bat`](stop_windows.bat)**.
    - **Optional flags:** `start_windows.bat -Mode local` (skip Docker completely), `start_windows.bat -Mode docker`, `start_windows.bat -Lang en`.
+   - **Manual IDE + Docker launch (no scripts):** See [Windows 10 / 11 (VS Code / IDE + Docker Desktop)](#windows-10--11) below.
    - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, the script lets you either reboot or launch immediately in Local Mode without rebooting.
 
 ### Linux & macOS (Docker Compose)
@@ -108,15 +109,33 @@ Flowdow processes Word `.docx` documents using `docxtpl`. Simple Jinja2 placehol
 
 ### Windows 10 / 11
 - **Automatic (Recommended):** Run [`start_windows.bat`](start_windows.bat).
-- **Manual (PowerShell / CMD):**
-  1. Install and start **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** (WSL 2 backend enabled; hardware virtualization VT-x / AMD-V enabled in BIOS/UEFI).
-  2. In PowerShell (`Copy-Item .env.example .env`) or CMD (`copy .env.example .env`), create `.env`.
-  3. Run:
+- **Manual via VS Code / IDE + Docker Desktop (No Scripts):**
+  1. Launch **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** and wait until it shows **Engine running** (WSL 2 backend enabled; hardware virtualization VT-x / AMD-V enabled in BIOS/UEFI).
+  2. Open the `Flowdow` folder in **VS Code** (or any IDE) and open the integrated terminal (`Ctrl + ~` in VS Code).
+  3. Create `.env` from [`.env.example`](.env.example):
+     - **PowerShell:** `Copy-Item .env.example .env`
+     - **CMD:** `copy .env.example .env`
+     - **Linux / macOS / Git Bash:** `cp .env.example .env`
+     *(If `.env` already exists from a local SQLite run, make sure `DB_ENGINE=django.db.backends.postgresql`. If port `8000` or `5432` is already occupied, add `APP_PORT=8001` and/or `HOST_DB_PORT=5433` in `.env`.)*
+  4. Build and start the stack (`db` + `web`, migrations run automatically):
      ```powershell
      docker compose up -d --build
+     ```
+     *(Or right-click [`docker-compose.yml`](docker-compose.yml) in VS Code with the Docker / Container Tools extension and select **Compose Up**.)*
+  5. Verify startup logs or healthcheck, then create an administrator account (first run only):
+     ```powershell
+     docker compose logs -f web
+     # Wait for "Starting development server at http://0.0.0.0:8000/" (Ctrl+C to exit logs)
      docker compose exec web python manage.py createsuperuser
      ```
-- If port `8000` or `5432` is already occupied on your machine, set `APP_PORT=8001` and/or `HOST_DB_PORT=5433` in `.env` (done automatically by `start_windows.bat`).
+  6. Open **http://localhost:8000** (healthcheck: `http://localhost:8000/health/`).
+  7. **Daily management commands:**
+     ```powershell
+     docker compose up -d              # Start again without rebuilding
+     docker compose down               # Stop containers (data persists in volumes)
+     docker compose ps                 # Check container status
+     docker compose logs --tail=50 web db
+     ```
 
 ### macOS (Apple Silicon & Intel)
 1. Install **[Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/)** (or `brew install --cask docker`) and launch Docker Desktop until it reports *Engine running*.
