@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: ${DB_USER:-flowdow}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-flowdow_secure_password}
     ports:
-      - "${DB_PORT:-5432}:5432"
+      - "127.0.0.1:${HOST_DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -32,7 +32,7 @@ services:
       - DB_HOST=db
       - DB_PORT=5432
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     volumes:
       - .:/app
       - media_data:/app/media

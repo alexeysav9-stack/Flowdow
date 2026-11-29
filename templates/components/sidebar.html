@@ -74,11 +74,11 @@
       </div>
       <div class="flex-grow-1 overflow-hidden" style="line-height: 1.2;">
         <div class="text-white text-truncate fw-medium small">{{ user.get_full_name|default:user.username }}</div>
-        <div class="text-muted text-truncate" style="font-size: 0.75rem;">{{ user.get_role_display|default:user.role }}</div>
+        <div class="fd-user-role text-truncate">{{ user.get_role_display|default:user.role }}</div>
       </div>
       <form method="post" action="{% url 'accounts:logout' %}">
         {% csrf_token %}
-        <button type="submit" class="btn btn-link text-secondary p-0" title="{% trans 'Выйти' %}">
+        <button type="submit" class="btn btn-link fd-logout-btn p-0" title="{% trans 'Выйти' %}">
           <i class="bi bi-box-arrow-right"></i>
         </button>
       </form>
