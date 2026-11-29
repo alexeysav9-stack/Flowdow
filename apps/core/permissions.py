@@ -53,6 +53,11 @@ def can_manage_organization_settings(user: Any) -> bool:
     return is_admin(user)
 
 
+def can_manage_users(user: Any) -> bool:
+    """Only ADMIN (or superuser) may view or manage user accounts and roles."""
+    return is_admin(user)
+
+
 def can_view_audit_logs(user: Any) -> bool:
     """Only ADMIN and MANAGER may inspect organization audit entries."""
     return is_admin_or_manager(user)
@@ -179,6 +184,7 @@ def build_user_permissions_context(user: Any) -> dict[str, bool]:
         "is_admin_or_manager": is_admin_or_manager(user),
         "is_operational": is_operational_user(user),
         "can_manage_settings": can_manage_organization_settings(user),
+        "can_manage_users": can_manage_users(user),
         "can_view_audit_logs": can_view_audit_logs(user),
         "can_manage_documents": can_manage_documents(user),
         "can_download_templates": can_download_templates(user),
@@ -231,6 +237,15 @@ class AdminRequiredMixin(RoleRequiredMixin):
     allowed_roles = ADMIN_ROLES
     permission_denied_message = _(
         "Доступ к настройкам организации разрешён только администраторам."
+    )
+
+
+class AuditLogPermissionMixin(RoleRequiredMixin):
+    """View mixin allowing access exclusively to ADMIN and MANAGER roles."""
+
+    allowed_roles = MANAGER_OR_ADMIN_ROLES
+    permission_denied_message = _(
+        "Доступ к журналу аудита разрешён только администраторам и менеджерам."
     )
 
 

@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Журнал аудита" %} — Flowdow{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold mb-1 text-dark">{% trans "Журнал аудита" %}</h4>
+    <p class="text-muted small mb-0">{% trans "История событий безопасности, изменений настроек, пользователей и операций с документами." %}</p>
+  </div>
+  <a href="{% url 'audit:export' %}{% if export_query %}?{{ export_query }}{% endif %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+    <i class="bi bi-filetype-csv"></i>
+    <span>{% trans "Экспорт в CSV" %}</span>
+  </a>
+</div>
+
+<div class="fd-card mb-4">
+  <div class="p-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск" %}</label>
+        {{ filter_form.q }}
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Действие" %}</label>
+        <select name="action" class="form-select form-select-sm">
+          <option value="">{% trans "Все действия" %}</option>
+          {% for action_name in action_choices %}
+            <option value="{{ action_name }}" {% if filters.action == action_name %}selected{% endif %}>{{ action_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Ресурс" %}</label>
+        <select name="resource_type" class="form-select form-select-sm">
+          <option value="">{% trans "Все ресурсы" %}</option>
+          {% for res_name in resource_choices %}
+            <option value="{{ res_name }}" {% if filters.resource_type == res_name %}selected{% endif %}>{{ res_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Пользователь" %}</label>
+        <select name="actor" class="form-select form-select-sm">
+          <option value="">{% trans "Все" %}</option>
+          <option value="system" {% if filters.actor_id == 'system' %}selected{% endif %}>{% trans "Система" %}</option>
+          {% for actor in user_choices %}
+            <option value="{{ actor.id }}" {% if filters.actor_id == actor.id|stringformat:"s" %}selected{% endif %}>
+              {{ actor.username }}
+            </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <div class="row g-2">
+          <div class="col-6">
+            <label class="form-label small fw-semibold text-muted mb-1">{% trans "С даты" %}</label>
+            {{ filter_form.date_from }}
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-semibold text-muted mb-1">{% trans "По дату" %}</label>
+            {{ filter_form.date_to }}
+          </div>
+        </div>
+      </div>
+      <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+        {% if filters.search or filters.action or filters.resource_type or filters.actor_id or filters.date_from or filters.date_to %}
+          <a href="{% url 'audit:list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-x-lg me-1"></i>{% trans "Сбросить" %}
+          </a>
+        {% endif %}
+        <button type="submit" class="btn btn-primary btn-sm px-3">
+          <i class="bi bi-funnel me-1"></i>{% trans "Применить фильтры" %}
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="fd-card">
+  <div class="fd-card-header">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-shield-check text-success"></i>
+      <span>{% trans "Записи журнала аудита" %}</span>
+    </div>
+    <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "событий" %}</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead>
+        <tr>
+          <th>{% trans "Дата и время" %}</th>
+          <th>{% trans "Пользователь" %}</th>
+          <th>{% trans "Действие" %}</th>
+          <th>{% trans "Ресурс" %}</th>
+          <th>{% trans "IP-адрес" %}</th>
+          <th class="text-end">{% trans "Детали" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td class="text-muted font-monospace text-nowrap">{{ entry.created_at|date:"d.m.Y H:i:s" }}</td>
+            <td>
+              {% if entry.user %}
+                <div class="fw-semibold text-dark">{{ entry.user.get_full_name|default:entry.user.username }}</div>
+                <div class="text-muted font-monospace" style="font-size: 0.78rem;">@{{ entry.user.username }}</div>
+              {% else %}
+                <span class="badge bg-light text-secondary border">{% trans "Система" %}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if "DEACTIVATED" in entry.action or "DELETE" in entry.action or "FAILED" in entry.action %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle font-monospace">{{ entry.action }}</span>
+              {% elif "CREATED" in entry.action or "ACTIVATED" in entry.action or "LOGIN" in entry.action %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle font-monospace">{{ entry.action }}</span>
+              {% elif "UPDATED" in entry.action or "PASSWORD" in entry.action %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">{{ entry.action }}</span>
+              {% else %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle font-monospace">{{ entry.action }}</span>
+              {% endif %}
+            </td>
+            <td>
+              <span class="fw-medium text-dark">{{ entry.resource_type }}</span>
+              {% if entry.resource_id %}
+                <span class="text-muted font-monospace">#{{ entry.resource_id }}</span>
+              {% endif %}
+            </td>
+            <td class="text-muted font-monospace">{{ entry.ip_address|default:"—" }}</td>
+            <td class="text-end">
+              {% if entry.details_pretty %}
+                <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#auditDetailsModal{{ entry.pk }}" title="{% trans 'Показать детали' %}">
+                  <i class="bi bi-braces me-1"></i>{% trans "JSON" %}
+                </button>
+
+                <div class="modal fade text-start" id="auditDetailsModal{{ entry.pk }}" tabindex="-1" aria-hidden="true">
+                  <div class="modal-dialog modal-dialog-centered">
+                    <div class="modal-content">
+                      <div class="modal-header">
+                        <h6 class="modal-title fw-semibold font-monospace">{{ entry.action }} &bull; #{{ entry.id }}</h6>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                      </div>
+                      <div class="modal-body">
+                        <div class="small text-muted mb-2">
+                          {{ entry.created_at|date:"d.m.Y H:i:s" }} &bull;
+                          {% if entry.user %}{{ entry.user.username }}{% else %}{% trans "Система" %}{% endif %}
+                          {% if entry.ip_address %} &bull; {{ entry.ip_address }}{% endif %}
+                        </div>
+                        <pre class="bg-light border rounded p-3 mb-0 small font-monospace" style="max-height: 320px; overflow-y: auto;">{{ entry.details_pretty }}</pre>
+                      </div>
+                      <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{% trans "Закрыть" %}</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <i class="bi bi-shield-check d-block fs-1 mb-2 text-secondary"></i>
+              <p class="mb-0">{% trans "События аудита по выбранным фильтрам не найдены." %}</p>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}
+

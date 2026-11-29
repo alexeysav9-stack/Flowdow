@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Пользователи и роли" %} — Flowdow{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+  <div>
+    <h4 class="fw-bold mb-1 text-dark">{% trans "Пользователи и роли" %}</h4>
+    <p class="text-muted small mb-0">{% trans "Управление учётными записями сотрудников и уровнем доступа в организации." %}</p>
+  </div>
+  <a href="{% url 'accounts:user_create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+    <i class="bi bi-person-plus"></i>
+    <span>{% trans "Добавить пользователя" %}</span>
+  </a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-xl-3">
+    <div class="fd-stat-card d-flex align-items-center gap-3">
+      <div class="fd-stat-icon bg-primary-subtle text-primary">
+        <i class="bi bi-people"></i>
+      </div>
+      <div>
+        <div class="fd-stat-number">{{ summary.total }}</div>
+        <div class="fd-stat-label">{% trans "Всего пользователей" %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="fd-stat-card d-flex align-items-center gap-3">
+      <div class="fd-stat-icon bg-success-subtle text-success">
+        <i class="bi bi-person-check"></i>
+      </div>
+      <div>
+        <div class="fd-stat-number">{{ summary.active }}</div>
+        <div class="fd-stat-label">{% trans "Активных" %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="fd-stat-card d-flex align-items-center gap-3">
+      <div class="fd-stat-icon bg-info-subtle text-info">
+        <i class="bi bi-shield-lock"></i>
+      </div>
+      <div>
+        <div class="fd-stat-number">{{ summary.admins }}</div>
+        <div class="fd-stat-label">{% trans "Администраторов" %}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-xl-3">
+    <div class="fd-stat-card d-flex align-items-center gap-3">
+      <div class="fd-stat-icon bg-secondary-subtle text-secondary">
+        <i class="bi bi-person-slash"></i>
+      </div>
+      <div>
+        <div class="fd-stat-number">{{ summary.inactive }}</div>
+        <div class="fd-stat-label">{% trans "Заблокированных" %}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="fd-card mb-4">
+  <div class="p-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск" %}</label>
+        <input type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Логин, ФИО, email или должность...' %}">
+      </div>
+      <div class="col-md-3">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Роль" %}</label>
+        <select name="role" class="form-select form-select-sm">
+          <option value="">{% trans "Все роли" %}</option>
+          {% for role_code, role_label in role_choices %}
+            <option value="{{ role_code }}" {% if selected_role == role_code %}selected{% endif %}>{{ role_label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <label class="form-label small fw-semibold text-muted mb-1">{% trans "Статус" %}</label>
+        <select name="status" class="form-select form-select-sm">
+          <option value="">{% trans "Все" %}</option>
+          <option value="active" {% if selected_status == 'active' %}selected{% endif %}>{% trans "Активные" %}</option>
+          <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>{% trans "Заблокированные" %}</option>
+        </select>
+      </div>
+      <div class="col-md-2 d-flex gap-2">
+        <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+          <i class="bi bi-search me-1"></i>{% trans "Найти" %}
+        </button>
+        {% if search_query or selected_role or selected_status %}
+          <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить фильтры' %}">
+            <i class="bi bi-x-lg"></i>
+          </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="fd-card">
+  <div class="fd-card-header">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-people text-primary"></i>
+      <span>{% trans "Учётные записи сотрудников" %}</span>
+    </div>
+    <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "записей" %}</span>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>{% trans "Пользователь" %}</th>
+          <th>{% trans "Должность и контакты" %}</th>
+          <th>{% trans "Роль" %}</th>
+          <th>{% trans "Статус" %}</th>
+          <th>{% trans "Последний вход" %}</th>
+          <th class="text-end">{% trans "Действия" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for managed_user in users %}
+          <tr>
+            <td>
+              <div class="d-flex align-items-center gap-2">
+                <div class="rounded-circle bg-light border text-secondary d-flex align-items-center justify-content-center flex-shrink-0" style="width: 36px; height: 36px;">
+                  <i class="bi bi-person"></i>
+                </div>
+                <div>
+                  <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
+                    <span>{{ managed_user.get_full_name|default:managed_user.username }}</span>
+                    {% if managed_user.pk == request.user.pk %}
+                      <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{% trans "Вы" %}</span>
+                    {% endif %}
+                    {% if managed_user.is_superuser %}
+                      <span class="badge bg-dark text-white">Superuser</span>
+                    {% endif %}
+                  </div>
+                  <div class="text-muted small font-monospace">@{{ managed_user.username }}</div>
+                </div>
+              </div>
+            </td>
+            <td class="small">
+              <div>{{ managed_user.job_title|default:"—" }}</div>
+              <div class="text-muted">
+                {{ managed_user.email|default:"—" }}{% if managed_user.phone %} &bull; {{ managed_user.phone }}{% endif %}
+              </div>
+            </td>
+            <td>
+              {% if managed_user.role == "ADMIN" %}
+                <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ managed_user.get_role_display }}</span>
+              {% elif managed_user.role == "MANAGER" %}
+                <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">{{ managed_user.get_role_display }}</span>
+              {% elif managed_user.role == "OPERATOR" %}
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">{{ managed_user.get_role_display }}</span>
+              {% else %}
+                <span class="badge bg-light text-dark border">{{ managed_user.get_role_display }}</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if managed_user.is_active %}
+                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                  <i class="bi bi-check-circle-fill me-1"></i>{% trans "Активен" %}
+                </span>
+              {% else %}
+                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                  <i class="bi bi-slash-circle me-1"></i>{% trans "Заблокирован" %}
+                </span>
+              {% endif %}
+            </td>
+            <td class="text-muted small">
+              {% if managed_user.last_login %}
+                {{ managed_user.last_login|date:"d.m.Y H:i" }}
+              {% else %}
+                {% trans "Не входил" %}
+              {% endif %}
+            </td>
+            <td class="text-end">
+              {% if not managed_user.is_superuser or request.user.is_superuser %}
+                <div class="btn-group btn-group-sm">
+                  <a href="{% url 'accounts:user_edit' managed_user.pk %}" class="btn btn-outline-secondary" title="{% trans 'Редактировать' %}">
+                    <i class="bi bi-pencil"></i>
+                  </a>
+                  <a href="{% url 'accounts:user_password_reset' managed_user.pk %}" class="btn btn-outline-secondary" title="{% trans 'Сбросить пароль' %}">
+                    <i class="bi bi-key"></i>
+                  </a>
+                  {% if managed_user.pk != request.user.pk %}
+                    <button type="button" class="btn {% if managed_user.is_active %}btn-outline-danger{% else %}btn-outline-success{% endif %}" data-bs-toggle="modal" data-bs-target="#toggleUserModal{{ managed_user.pk }}" title="{% if managed_user.is_active %}{% trans 'Заблокировать' %}{% else %}{% trans 'Активировать' %}{% endif %}">
+                      <i class="bi {% if managed_user.is_active %}bi-person-slash{% else %}bi-person-check{% endif %}"></i>
+                    </button>
+                  {% endif %}
+                </div>
+
+                {% if managed_user.pk != request.user.pk %}
+                  <div class="modal fade text-start" id="toggleUserModal{{ managed_user.pk }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                      <div class="modal-content">
+                        <div class="modal-header">
+                          <h5 class="modal-title {% if managed_user.is_active %}text-danger{% else %}text-success{% endif %}">
+                            {% if managed_user.is_active %}
+                              <i class="bi bi-person-slash me-2"></i>{% trans "Блокировка пользователя" %}
+                            {% else %}
+                              <i class="bi bi-person-check me-2"></i>{% trans "Активация пользователя" %}
+                            {% endif %}
+                          </h5>
+                          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                          {% if managed_user.is_active %}
+                            <p class="mb-0">{% trans "Заблокировать вход в систему для пользователя" %} <strong>{{ managed_user.username }}</strong>?</p>
+                          {% else %}
+                            <p class="mb-0">{% trans "Восстановить доступ в систему для пользователя" %} <strong>{{ managed_user.username }}</strong>?</p>
+                          {% endif %}
+                        </div>
+                        <div class="modal-footer">
+                          <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{% trans "Отмена" %}</button>
+                          <form method="post" action="{% url 'accounts:user_toggle_active' managed_user.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            <button type="submit" class="btn btn-sm {% if managed_user.is_active %}btn-danger{% else %}btn-success{% endif %}">
+                              {% if managed_user.is_active %}{% trans "Заблокировать" %}{% else %}{% trans "Активировать" %}{% endif %}
+                            </button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                {% endif %}
+              {% else %}
+                <span class="text-muted small">{% trans "Только суперпользователь" %}</span>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <i class="bi bi-people d-block fs-1 mb-2 text-secondary"></i>
+              <p class="mb-0">{% trans "Пользователи по заданному фильтру не найдены." %}</p>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
+</div>
+{% endblock %}
+

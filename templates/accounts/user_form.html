@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% if is_edit %}{% trans "Редактирование пользователя" %}{% else %}{% trans "Новый пользователь" %}{% endif %} — Flowdow{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{% url 'accounts:user_list' %}" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1">
+    <i class="bi bi-arrow-left"></i> {% trans "Назад к списку пользователей" %}
+  </a>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="fd-card">
+      <div class="fd-card-header">
+        <span>
+          <i class="bi {% if is_edit %}bi-person-gear{% else %}bi-person-plus{% endif %} me-2 text-primary"></i>
+          {% if is_edit %}
+            {% trans "Редактирование учётной записи" %}: <span class="font-monospace">@{{ target_user.username }}</span>
+          {% else %}
+            {% trans "Создание учётной записи" %}
+          {% endif %}
+        </span>
+        {% if is_edit %}
+          <a href="{% url 'accounts:user_password_reset' target_user.pk %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-key me-1"></i>{% trans "Сбросить пароль" %}
+          </a>
+        {% endif %}
+      </div>
+
+      <div class="p-4">
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger py-2 small">
+            {% for error in form.non_field_errors %}
+              <div>{{ error }}</div>
+            {% endfor %}
+          </div>
+        {% endif %}
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="row g-3">
+            {% if not is_edit %}
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">{% trans "Логин (username)" %} *</label>
+                {{ form.username }}
+                {% for error in form.username.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Email" %} *</label>
+              {{ form.email }}
+              {% for error in form.email.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Роль в системе" %} *</label>
+              {{ form.role }}
+              {% for error in form.role.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Имя" %}</label>
+              {{ form.first_name }}
+              {% for error in form.first_name.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Фамилия" %}</label>
+              {{ form.last_name }}
+              {% for error in form.last_name.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Должность" %}</label>
+              {{ form.job_title }}
+              {% for error in form.job_title.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">{% trans "Телефон" %}</label>
+              {{ form.phone }}
+              {% for error in form.phone.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            {% if not is_edit %}
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">{% trans "Пароль" %} *</label>
+                {{ form.password1 }}
+                {% for error in form.password1.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold">{% trans "Подтверждение пароля" %} *</label>
+                {{ form.password2 }}
+                {% for error in form.password2.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+
+            <div class="col-12">
+              <div class="form-check form-switch">
+                {{ form.is_active }}
+                <label class="form-check-label small fw-semibold" for="{{ form.is_active.id_for_label }}">
+                  {% trans "Учётная запись активна (вход разрешён)" %}
+                </label>
+              </div>
+              {% for error in form.is_active.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
+            <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-check2 me-1"></i>
+              {% if is_edit %}{% trans "Сохранить изменения" %}{% else %}{% trans "Создать пользователя" %}{% endif %}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="fd-card">
+      <div class="fd-card-header">
+        <span><i class="bi bi-shield-check me-2 text-primary"></i>{% trans "Справка по ролям" %}</span>
+      </div>
+      <div class="p-3 small text-muted">
+        <div class="mb-3">
+          <div class="fw-semibold text-dark">{% trans "Администратор" %}</div>
+          <div>{% trans "Полный доступ ко всем операциям, пользователям, журналу аудита и настройкам организации." %}</div>
+        </div>
+        <div class="mb-3">
+          <div class="fw-semibold text-dark">{% trans "Менеджер" %}</div>
+          <div>{% trans "Видит все таблицы, схемы сопоставления и генерации в организации, а также журнал аудита." %}</div>
+        </div>
+        <div class="mb-3">
+          <div class="fw-semibold text-dark">{% trans "Оператор" %}</div>
+          <div>{% trans "Управляет шаблонами и работает только со своими источниками данных, маппингами и генерациями." %}</div>
+        </div>
+        <div>
+          <div class="fw-semibold text-dark">{% trans "Наблюдатель" %}</div>
+          <div>{% trans "Только просмотр типов документов и перечня шаблонов без доступа к данным и генерации." %}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

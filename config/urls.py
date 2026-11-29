@@ -16,6 +16,7 @@ urlpatterns = [
     path("data-sources/", include("apps.data_sources.urls")),
     path("mapping/", include("apps.mapping.urls")),
     path("generation/", include("apps.generation.urls")),
+    path("audit/", include("apps.audit.urls")),
 ]
 
 if settings.DEBUG:

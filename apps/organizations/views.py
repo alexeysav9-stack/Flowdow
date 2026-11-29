@@ -3,32 +3,50 @@
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext_lazy as _
 from django.views import View
 
-from apps.audit.services import AuditService
+from apps.accounts.services import UserService
+from apps.core.logging import get_client_ip
 from apps.core.permissions import AdminRequiredMixin
+from apps.core.services import HealthCheckService
 from apps.organizations.forms import OrganizationForm, OrganizationSettingsForm
+from apps.organizations.models import Organization
 from apps.organizations.services import OrganizationService
 
 
 class OrganizationSettingsView(AdminRequiredMixin, View):
     """Configuration view for organization identity and formatting settings (ADMIN only)."""
 
-    def get(self, request: HttpRequest) -> HttpResponse:
-        org = OrganizationService.get_or_create_default()
-        org_form = OrganizationForm(instance=org)
-        settings_form = OrganizationSettingsForm(instance=org.settings)
-
+    def _render_settings(
+        self,
+        request: HttpRequest,
+        *,
+        org: Organization,
+        org_form: OrganizationForm,
+        settings_form: OrganizationSettingsForm,
+    ) -> HttpResponse:
         return render(
             request,
             "organizations/settings.html",
             {
-                "title": "Organization Settings",
+                "title": _("Настройки организации"),
                 "active_nav": "settings",
                 "org_form": org_form,
                 "settings_form": settings_form,
                 "org": org,
+                "system_health": HealthCheckService.check_health(),
+                "user_summary": UserService.get_role_summary(),
             },
+        )
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        org = OrganizationService.get_or_create_default()
+        return self._render_settings(
+            request,
+            org=org,
+            org_form=OrganizationForm(instance=org),
+            settings_form=OrganizationSettingsForm(instance=org.settings),
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -41,27 +59,14 @@ class OrganizationSettingsView(AdminRequiredMixin, View):
                 org_form=org_form,
                 settings_form=settings_form,
                 user=request.user,
+                ip_address=get_client_ip(request),
             )
-
-            AuditService.log(
-                action="SETTINGS_UPDATED",
-                user=request.user,
-                resource_type="Organization",
-                resource_id=str(org.id),
-                details={"organization_name": org.name},
-                ip_address=request.META.get("REMOTE_ADDR"),
-            )
-            messages.success(request, "Organization settings updated successfully.")
+            messages.success(request, _("Настройки организации успешно обновлены."))
             return redirect("organizations:settings")
 
-        return render(
+        return self._render_settings(
             request,
-            "organizations/settings.html",
-            {
-                "title": "Organization Settings",
-                "active_nav": "settings",
-                "org_form": org_form,
-                "settings_form": settings_form,
-                "org": org,
-            },
+            org=org,
+            org_form=org_form,
+            settings_form=settings_form,
         )

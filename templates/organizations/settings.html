@@ -77,6 +77,49 @@
   </div>
 
   <div class="col-lg-4">
+    <div class="fd-card mb-4">
+      <div class="fd-card-header">
+        <span><i class="bi bi-activity me-2 text-primary"></i>{% trans "Состояние системы" %}</span>
+        {% if system_health.status == "healthy" %}
+          <span class="badge bg-success-subtle text-success border border-success-subtle">{% trans "Исправна" %}</span>
+        {% else %}
+          <span class="badge bg-danger-subtle text-danger border border-danger-subtle">{% trans "Ошибка" %}</span>
+        {% endif %}
+      </div>
+      <div class="p-3 small">
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="text-muted">{% trans "База данных" %}</span>
+          {% if system_health.database.healthy %}
+            <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>{% trans "Подключена" %}</span>
+          {% else %}
+            <span class="text-danger fw-semibold"><i class="bi bi-x-circle-fill me-1"></i>{% trans "Недоступна" %}</span>
+          {% endif %}
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <span class="text-muted">{% trans "Активных пользователей" %}</span>
+          <span class="fw-semibold text-dark">{{ user_summary.active }} / {{ user_summary.total }}</span>
+        </div>
+        <div class="d-flex justify-content-between align-items-center py-2">
+          <span class="text-muted">{% trans "Роли (Адм / Мен / Опер / Набл)" %}</span>
+          <span class="font-monospace text-dark">{{ user_summary.admins }} / {{ user_summary.managers }} / {{ user_summary.operators }} / {{ user_summary.viewers }}</span>
+        </div>
+
+        <div class="d-grid gap-2 mt-3 pt-2 border-top">
+          <a href="{% url 'accounts:user_list' %}" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-people me-1"></i>{% trans "Управление пользователями" %}
+          </a>
+          <a href="{% url 'audit:list' %}" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-shield-check me-1"></i>{% trans "Открыть журнал аудита" %}
+          </a>
+          {% if user.is_superuser %}
+            <a href="{% url 'admin:index' %}" class="btn btn-sm btn-outline-dark">
+              <i class="bi bi-terminal me-1"></i>Django Admin
+            </a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
     <div class="fd-card">
       <div class="fd-card-header">
         <span><i class="bi bi-info-circle me-2 text-secondary"></i>{% trans "Single-Tenant режим" %}</span>

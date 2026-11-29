@@ -64,10 +64,31 @@
             <i class="bi bi-person"></i> {% trans "Мой профиль" %}
           </a>
         </li>
+        {% if user_permissions.can_manage_users %}
+        <li>
+          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'accounts:user_list' %}">
+            <i class="bi bi-people"></i> {% trans "Пользователи и роли" %}
+          </a>
+        </li>
+        {% endif %}
+        {% if user_permissions.can_view_audit_logs %}
+        <li>
+          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'audit:list' %}">
+            <i class="bi bi-shield-check"></i> {% trans "Журнал аудита" %}
+          </a>
+        </li>
+        {% endif %}
         {% if user_permissions.can_manage_settings %}
         <li>
           <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'organizations:settings' %}">
             <i class="bi bi-gear"></i> {% trans "Настройки организации" %}
+          </a>
+        </li>
+        {% endif %}
+        {% if user.is_superuser %}
+        <li>
+          <a class="dropdown-item d-flex align-items-center gap-2 text-muted" href="{% url 'admin:index' %}">
+            <i class="bi bi-terminal"></i> Django Admin
           </a>
         </li>
         {% endif %}

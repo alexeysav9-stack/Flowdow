@@ -2009,3 +2009,313 @@ msgstr "No DOCX templates uploaded yet."
 #: templates/templates_manager/list.html:108
 msgid "Выбрать тип документа для загрузки шаблона"
 msgstr "Select Document Type to Upload Template"
+
+
+# Admin UI & Audit Log translations
+msgid "У вашей роли недостаточно прав для выполнения этого действия."
+msgstr "Your role does not have permission to perform this action."
+
+msgid "Доступ к настройкам организации разрешён только администраторам."
+msgstr "Access to organization settings is restricted to administrators."
+
+msgid "Доступ к журналу аудита разрешён только администраторам и менеджерам."
+msgstr "Access to the audit log is restricted to administrators and managers."
+
+msgid "У вашей роли недостаточно прав для работы с источниками данных."
+msgstr "Your role does not have permission to access data sources."
+
+msgid "У вашей роли недостаточно прав для работы со схемами сопоставления."
+msgstr "Your role does not have permission to access mapping configurations."
+
+msgid "У вашей роли недостаточно прав для работы с генерацией документов."
+msgstr "Your role does not have permission to access document generation."
+
+msgid "Доступ к управлению пользователями разрешён только администраторам."
+msgstr "Access to user management is restricted to administrators."
+
+msgid "Изменять учётную запись суперпользователя может только суперпользователь."
+msgstr "Only a superuser can modify a superuser account."
+
+msgid "Пользователи и роли"
+msgstr "Users & Roles"
+
+msgid "Новый пользователь"
+msgstr "New User"
+
+#, python-format
+msgid "Пользователь «%(username)s» успешно создан."
+msgstr "User '%(username)s' successfully created."
+
+msgid "Редактирование пользователя"
+msgstr "Edit User"
+
+#, python-format
+msgid "Данные пользователя «%(username)s» обновлены."
+msgstr "User '%(username)s' details updated."
+
+#, python-format
+msgid "Пользователь «%(username)s» активирован."
+msgstr "User '%(username)s' activated."
+
+#, python-format
+msgid "Пользователь «%(username)s» заблокирован."
+msgstr "User '%(username)s' deactivated."
+
+msgid "Сброс пароля"
+msgstr "Reset Password"
+
+#, python-format
+msgid "Пароль пользователя «%(username)s» успешно изменён."
+msgstr "Password for user '%(username)s' successfully updated."
+
+msgid "Новый пароль"
+msgstr "New Password"
+
+msgid "Подтверждение нового пароля"
+msgstr "Confirm New Password"
+
+msgid "Управлять пользователями может только администратор."
+msgstr "Only an administrator can manage users."
+
+msgid "Нельзя деактивировать собственную учётную запись."
+msgstr "You cannot deactivate your own account."
+
+msgid "Нельзя понизить собственную роль администратора."
+msgstr "You cannot demote your own administrator role."
+
+msgid "В системе должен оставаться хотя бы один активный администратор."
+msgstr "At least one active administrator must remain in the system."
+
+msgid "Указана недопустимая роль пользователя."
+msgstr "Invalid user role specified."
+
+msgid "Действие, ресурс, пользователь, IP..."
+msgstr "Action, resource, user, IP..."
+
+msgid "Экспорт журнала аудита разрешён только администраторам и менеджерам."
+msgstr "Exporting the audit log is restricted to administrators and managers."
+
+msgid "Управление учётными записями сотрудников и уровнем доступа в организации."
+msgstr "Manage employee accounts and access levels across the organization."
+
+msgid "Добавить пользователя"
+msgstr "Add User"
+
+msgid "Всего пользователей"
+msgstr "Total Users"
+
+msgid "Активных"
+msgstr "Active"
+
+msgid "Администраторов"
+msgstr "Administrators"
+
+msgid "Заблокированных"
+msgstr "Blocked"
+
+msgid "Поиск"
+msgstr "Search"
+
+msgid "Логин, ФИО, email или должность..."
+msgstr "Username, name, email, or job title..."
+
+msgid "Роль"
+msgstr "Role"
+
+msgid "Все роли"
+msgstr "All Roles"
+
+msgid "Все"
+msgstr "All"
+
+msgid "Активные"
+msgstr "Active"
+
+msgid "Заблокированные"
+msgstr "Blocked"
+
+msgid "Найти"
+msgstr "Find"
+
+msgid "Сбросить фильтры"
+msgstr "Reset Filters"
+
+msgid "Учётные записи сотрудников"
+msgstr "Employee Accounts"
+
+msgid "записей"
+msgstr "records"
+
+msgid "Пользователь"
+msgstr "User"
+
+msgid "Должность и контакты"
+msgstr "Job Title & Contacts"
+
+msgid "Последний вход"
+msgstr "Last Login"
+
+msgid "Вы"
+msgstr "You"
+
+msgid "Заблокирован"
+msgstr "Blocked"
+
+msgid "Не входил"
+msgstr "Never"
+
+msgid "Редактировать"
+msgstr "Edit"
+
+msgid "Сбросить пароль"
+msgstr "Reset Password"
+
+msgid "Заблокировать"
+msgstr "Deactivate"
+
+msgid "Блокировка пользователя"
+msgstr "Deactivate User"
+
+msgid "Активация пользователя"
+msgstr "Activate User"
+
+msgid "Заблокировать вход в систему для пользователя"
+msgstr "Disable system sign-in for user"
+
+msgid "Восстановить доступ в систему для пользователя"
+msgstr "Restore system access for user"
+
+msgid "Только суперпользователь"
+msgstr "Superuser only"
+
+msgid "Пользователи по заданному фильтру не найдены."
+msgstr "No users match the selected filters."
+
+msgid "Назад к списку пользователей"
+msgstr "Back to Users List"
+
+msgid "Редактирование учётной записи"
+msgstr "Edit Account"
+
+msgid "Создание учётной записи"
+msgstr "Create Account"
+
+msgid "Логин (username)"
+msgstr "Username"
+
+msgid "Роль в системе"
+msgstr "System Role"
+
+msgid "Подтверждение пароля"
+msgstr "Confirm Password"
+
+msgid "Учётная запись активна (вход разрешён)"
+msgstr "Account is active (sign-in enabled)"
+
+msgid "Создать пользователя"
+msgstr "Create User"
+
+msgid "Справка по ролям"
+msgstr "Role Reference"
+
+msgid "Полный доступ ко всем операциям, пользователям, журналу аудита и настройкам организации."
+msgstr "Full access to all operations, user accounts, audit log, and organization settings."
+
+msgid "Видит все таблицы, схемы сопоставления и генерации в организации, а также журнал аудита."
+msgstr "Accesses all datasets, mapping configurations, and generations across the organization, plus the audit log."
+
+msgid "Управляет шаблонами и работает только со своими источниками данных, маппингами и генерациями."
+msgstr "Manages templates and accesses only their own data sources, mappings, and generations."
+
+msgid "Только просмотр типов документов и перечня шаблонов без доступа к данным и генерации."
+msgstr "Read-only access to document types and template listings without data or generation access."
+
+msgid "Сброс пароля пользователя"
+msgstr "Reset User Password"
+
+msgid "Задайте новый пароль для учётной записи"
+msgstr "Set a new password for account"
+
+msgid "Обновить пароль"
+msgstr "Update Password"
+
+msgid "История событий безопасности, изменений настроек, пользователей и операций с документами."
+msgstr "History of security events, settings updates, user changes, and document operations."
+
+msgid "Экспорт в CSV"
+msgstr "Export CSV"
+
+msgid "Все действия"
+msgstr "All Actions"
+
+msgid "Ресурс"
+msgstr "Resource"
+
+msgid "Все ресурсы"
+msgstr "All Resources"
+
+msgid "С даты"
+msgstr "From Date"
+
+msgid "По дату"
+msgstr "To Date"
+
+msgid "Сбросить"
+msgstr "Reset"
+
+msgid "Применить фильтры"
+msgstr "Apply Filters"
+
+msgid "Записи журнала аудита"
+msgstr "Audit Log Entries"
+
+msgid "событий"
+msgstr "events"
+
+msgid "IP-адрес"
+msgstr "IP Address"
+
+msgid "Детали"
+msgstr "Details"
+
+msgid "Показать детали"
+msgstr "Show Details"
+
+msgid "JSON"
+msgstr "JSON"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "События аудита по выбранным фильтрам не найдены."
+msgstr "No audit events match the selected filters."
+
+msgid "Администрирование"
+msgstr "Administration"
+
+msgid "Состояние системы"
+msgstr "System Health"
+
+msgid "Исправна"
+msgstr "Healthy"
+
+msgid "База данных"
+msgstr "Database"
+
+msgid "Подключена"
+msgstr "Connected"
+
+msgid "Недоступна"
+msgstr "Unavailable"
+
+msgid "Активных пользователей"
+msgstr "Active Users"
+
+msgid "Роли (Адм / Мен / Опер / Набл)"
+msgstr "Roles (Adm / Mgr / Opr / Vwr)"
+
+msgid "Управление пользователями"
+msgstr "Manage Users"
+
+msgid "Открыть журнал аудита"
+msgstr "Open Audit Log"

@@ -6,11 +6,12 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth.views import LoginView
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from apps.accounts.forms import LoginForm, UserProfileForm
 from apps.accounts.services import UserService
-from apps.audit.services import AuditService
+from apps.core.logging import get_client_ip
 
 
 class UserLoginView(LoginView):
@@ -22,15 +23,11 @@ class UserLoginView(LoginView):
 
     def form_valid(self, form: LoginForm) -> HttpResponse:
         response = super().form_valid(form)
-        AuditService.log(
-            action="USER_LOGIN",
-            user=self.request.user,
-            resource_type="User",
-            resource_id=str(self.request.user.id),
-            details={"username": self.request.user.username},
-            ip_address=self.request.META.get("REMOTE_ADDR"),
+        UserService.record_login(self.request.user, ip_address=get_client_ip(self.request))
+        messages.success(
+            self.request,
+            _("Добро пожаловать, %(username)s!") % {"username": self.request.user.username},
         )
-        messages.success(self.request, f"Welcome back, {self.request.user.username}!")
         return response
 
 
@@ -41,15 +38,9 @@ class UserLogoutView(View):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         if request.user.is_authenticated:
-            AuditService.log(
-                action="USER_LOGOUT",
-                user=request.user,
-                resource_type="User",
-                resource_id=str(request.user.id),
-                ip_address=request.META.get("REMOTE_ADDR"),
-            )
+            UserService.record_logout(request.user, ip_address=get_client_ip(request))
             logout(request)
-        messages.info(request, "You have been safely logged out.")
+        messages.info(request, _("Вы успешно вышли из системы."))
         return redirect("accounts:login")
 
 
@@ -61,11 +52,7 @@ class UserProfileView(LoginRequiredMixin, View):
         return render(
             request,
             "accounts/profile.html",
-            {
-                "title": "My Profile",
-                "form": form,
-                "active_nav": "profile",
-            },
+            {"title": _("Мой профиль"), "form": form, "active_nav": "profile"},
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
@@ -78,24 +65,15 @@ class UserProfileView(LoginRequiredMixin, View):
                 email=form.cleaned_data.get("email"),
                 job_title=form.cleaned_data.get("job_title"),
                 phone=form.cleaned_data.get("phone"),
+                updated_fields=form.changed_data,
+                ip_address=get_client_ip(request),
+                record_audit=True,
             )
-            AuditService.log(
-                action="PROFILE_UPDATED",
-                user=request.user,
-                resource_type="User",
-                resource_id=str(request.user.id),
-                details={"updated_fields": list(form.changed_data)},
-                ip_address=request.META.get("REMOTE_ADDR"),
-            )
-            messages.success(request, "Your profile has been updated successfully.")
+            messages.success(request, _("Профиль успешно обновлён."))
             return redirect("accounts:profile")
 
         return render(
             request,
             "accounts/profile.html",
-            {
-                "title": "My Profile",
-                "form": form,
-                "active_nav": "profile",
-            },
+            {"title": _("Мой профиль"), "form": form, "active_nav": "profile"},
         )

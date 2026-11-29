@@ -42,14 +42,28 @@
     </a>
     {% endif %}
 
-    {% if user_permissions.can_manage_settings %}
+    {% if user_permissions.can_manage_users or user_permissions.can_view_audit_logs or user_permissions.can_manage_settings %}
     <div class="text-uppercase small fw-bold px-3 mt-4 mb-2" style="font-size: 0.72rem; color: #64748b; letter-spacing: 0.05em;">
-      {% trans "Конфигурация" %}
+      {% trans "Администрирование" %}
     </div>
+    {% if user_permissions.can_manage_users %}
+    <a href="{% url 'accounts:user_list' %}" class="fd-nav-item {% if active_nav == 'users' %}active{% endif %}">
+      <i class="bi bi-people"></i>
+      <span>{% trans "Пользователи и роли" %}</span>
+    </a>
+    {% endif %}
+    {% if user_permissions.can_view_audit_logs %}
+    <a href="{% url 'audit:list' %}" class="fd-nav-item {% if active_nav == 'audit' %}active{% endif %}">
+      <i class="bi bi-shield-check"></i>
+      <span>{% trans "Журнал аудита" %}</span>
+    </a>
+    {% endif %}
+    {% if user_permissions.can_manage_settings %}
     <a href="{% url 'organizations:settings' %}" class="fd-nav-item {% if active_nav == 'settings' %}active{% endif %}">
       <i class="bi bi-gear"></i>
-      <span>{% trans "Настройки" %}</span>
+      <span>{% trans "Настройки организации" %}</span>
     </a>
+    {% endif %}
     {% endif %}
   </nav>
 
