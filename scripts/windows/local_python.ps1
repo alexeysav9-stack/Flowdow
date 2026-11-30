@@ -188,15 +188,15 @@ function Ensure-Python312 {
     $installerPath = Join-Path $env:TEMP $installerName
 
     Write-Host (Msg "info_downloading_python" @($pyVer, $arch, $downloadUrl))
-    Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath
+    Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath -Label (Msg "prog_downloading")
 
     Write-Host (Msg "info_running_python_installer")
-    $proc = Start-Process -FilePath $installerPath -ArgumentList @(
+    $procRes = Invoke-ProcessWithProgress -FilePath $installerPath -Arguments @(
         "/quiet", "InstallAllUsers=0", "PrependPath=1", "Include_pip=1", "Include_launcher=0", "Include_test=0"
-    ) -Wait -PassThru
+    ) -Label (Msg "prog_python_install")
 
-    if ($proc.ExitCode -notin @(0, 3010)) {
-        throw (Msg "err_python_installer_failed" @($proc.ExitCode))
+    if ($procRes.ExitCode -notin @(0, 3010)) {
+        throw (Msg "err_python_installer_failed" @($procRes.ExitCode))
     }
 
     Refresh-SessionPath
@@ -204,7 +204,7 @@ function Ensure-Python312 {
     if ($null -eq $found) {
         throw (Msg "err_python_still_missing")
     }
-    if ($proc.ExitCode -eq 3010) {
+    if ($procRes.ExitCode -eq 3010) {
         Write-Warn (Msg "warn_python_reboot_note")
     }
 
@@ -264,7 +264,7 @@ function Ensure-LocalEnvironmentAndDeps {
     }
 
     if ($needCreateVenv) {
-        $mkRes = Invoke-NativeQuiet -FilePath $BasePython -Arguments @("-m", "venv", $venvDir)
+        $mkRes = Invoke-ProcessWithProgress -FilePath $BasePython -Arguments @("-m", "venv", $venvDir) -Label (Msg "prog_venv_create") -CaptureOutput
         if ($mkRes.ExitCode -ne 0 -or (-not (Test-Path $venvPython))) {
             throw (Msg "err_venv_create" @($mkRes.Output))
         }
@@ -523,16 +523,18 @@ function Start-LocalFlowdowServer {
     Write-Step (Msg "step_wait_healthy")
     $healthUrl = "http://127.0.0.1:$appPort/health/"
     $timeoutSec = 60
-    $deadline = ([DateTime]::UtcNow).AddSeconds($timeoutSec)
+    $startedAt = [DateTime]::UtcNow
+    $deadline = $startedAt.AddSeconds($timeoutSec)
 
     while ([DateTime]::UtcNow -lt $deadline) {
         if (Test-FlowdowHealthEndpoint -Port $appPort) {
-            Write-Host ""
+            $doneSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+            Complete-InlineProgress -Label (Msg "prog_health_wait") -Detail "${doneSec}s"
             Write-Ok (Msg "ok_app_healthy" @($healthUrl))
             return $appPort
         }
         if ($proc.HasExited) {
-            Write-Host ""
+            Clear-InlineProgress
             $errText = ""
             if (Test-Path $script:ServerErrLog) {
                 $errText = [System.IO.File]::ReadAllText($script:ServerErrLog, [System.Text.Encoding]::UTF8)
@@ -541,11 +543,13 @@ function Start-LocalFlowdowServer {
             Remove-Item -Path $PidFile -Force -ErrorAction SilentlyContinue
             throw (Msg "err_local_server_exited" @($proc.ExitCode, $errText.Trim()))
         }
-        Start-Sleep -Seconds 1
-        Write-Host "." -NoNewline
+        $elapsedSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+        $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
+        Show-InlineProgress -Label (Msg "prog_health_wait") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
+        Start-Sleep -Milliseconds 500
     }
 
-    Write-Host ""
+    Clear-InlineProgress
     try {
         if (-not $proc.HasExited) {
             Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue

@@ -212,21 +212,21 @@ function Install-DockerDesktop {
         $installerPath = Join-Path $env:TEMP "DockerDesktopInstaller.exe"
 
         Write-Host (Msg "info_downloading_docker" @($arch, $downloadUrl))
-        Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath
+        Invoke-DownloadWithRetry -Uri $downloadUrl -OutFile $installerPath -Label (Msg "prog_downloading")
 
         Write-Host (Msg "info_running_docker_installer")
         try {
-            $proc = Start-Process -FilePath $installerPath -ArgumentList "install", "--accept-license" -Verb RunAs -Wait -PassThru
+            $procRes = Invoke-ProcessWithProgress -FilePath $installerPath -Arguments @("install", "--accept-license") -Label (Msg "prog_docker_install") -RunAs
         }
         catch {
             throw (Msg "warn_uac_cancelled")
         }
 
-        if ($proc.ExitCode -eq 3010) {
+        if ($procRes.ExitCode -eq 3010) {
             return "REBOOT_REQUIRED"
         }
-        if ($proc.ExitCode -ne 0) {
-            throw (Msg "err_docker_installer_code" @($proc.ExitCode))
+        if ($procRes.ExitCode -ne 0) {
+            throw (Msg "err_docker_installer_code" @($procRes.ExitCode))
         }
         Write-Ok (Msg "ok_docker_installed")
     }
@@ -279,21 +279,23 @@ function Ensure-DockerReady {
 
         while (-not (Test-DockerDaemon)) {
             $now = [DateTime]::UtcNow
-            $elapsedSec = ($now - $startedAt).TotalSeconds
+            $elapsedSec = [int][math]::Floor(($now - $startedAt).TotalSeconds)
             if ($elapsedSec -ge 45 -and (-not (Test-DockerProcessesAlive -LaunchedProcess $launchedProc))) {
-                Write-Host ""
+                Clear-InlineProgress
                 throw (Msg "err_docker_early_exit")
             }
             if ($now -ge $deadline) {
+                Clear-InlineProgress
                 $wslStatus = Invoke-NativeQuiet -FilePath "wsl.exe" -Arguments @("--status")
                 Write-Log "WSL status on timeout: $($wslStatus.Output)"
-                Write-Host ""
                 throw (Msg "err_docker_timeout" @($timeoutSec))
             }
-            Start-Sleep -Seconds 3
-            Write-Host "." -NoNewline
+            $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
+            Show-InlineProgress -Label (Msg "prog_docker_start") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
+            Start-Sleep -Seconds 2
         }
-        Write-Host ""
+        $doneSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+        Complete-InlineProgress -Label (Msg "prog_docker_start") -Detail "${doneSec}s"
     }
 
     [void](Ensure-LinuxContainersMode)
@@ -367,27 +369,31 @@ function Wait-ForDockerAppHealthy {
     Write-Step (Msg "step_wait_healthy")
     $healthUrl = "http://127.0.0.1:$AppPort/health/"
     $timeoutSec = 240
-    $deadline = ([DateTime]::UtcNow).AddSeconds($timeoutSec)
+    $startedAt = [DateTime]::UtcNow
+    $deadline = $startedAt.AddSeconds($timeoutSec)
 
     while ([DateTime]::UtcNow -lt $deadline) {
         if (Test-FlowdowHealthEndpoint -Port $AppPort) {
-            Write-Host ""
+            $doneSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+            Complete-InlineProgress -Label (Msg "prog_health_wait") -Detail "${doneSec}s"
             Write-Ok (Msg "ok_app_healthy" @($healthUrl))
             return
         }
         $state = Invoke-NativeQuiet -FilePath "docker" -Arguments @("inspect", "-f", "{{.State.Status}}", "flowdow-web")
         if ($state.ExitCode -eq 0 -and $state.Output -eq "exited") {
-            Write-Host ""
+            Clear-InlineProgress
             $logs = Invoke-NativeQuiet -FilePath "docker" -Arguments @("compose", "logs", "--tail=40", "web", "db")
             Write-Log $logs.Output
             Write-Host $logs.Output
             throw (Msg "err_container_exited" @($LogFile))
         }
-        Start-Sleep -Seconds 3
-        Write-Host "." -NoNewline
+        $elapsedSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+        $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
+        Show-InlineProgress -Label (Msg "prog_health_wait") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
+        Start-Sleep -Seconds 2
     }
 
-    Write-Host ""
+    Clear-InlineProgress
     $tailLogs = Invoke-NativeQuiet -FilePath "docker" -Arguments @("compose", "logs", "--tail=40", "web", "db")
     Write-Log $tailLogs.Output
     Write-Host $tailLogs.Output
@@ -461,4 +467,3 @@ function Stop-DockerContainers {
     }
     return $false
 }
-

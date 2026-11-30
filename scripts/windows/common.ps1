@@ -21,6 +21,96 @@ function Restore-ProcessEnvVars {
     }
 }
 
+$script:LastProgressLen = 0
+$script:LastProgressTick = [DateTime]::MinValue
+
+function Clear-InlineProgress {
+    if ($script:LastProgressLen -le 0) { return }
+    try {
+        if (-not [Console]::IsOutputRedirected) {
+            $blank = " " * $script:LastProgressLen
+            Write-Host "`r$blank`r" -NoNewline
+        }
+    }
+    catch {
+    }
+    $script:LastProgressLen = 0
+}
+
+function Show-InlineProgress {
+    param(
+        [string]$Label,
+        [int]$Percent = -1,
+        [string]$Detail = "",
+        [switch]$Force
+    )
+    try {
+        if ([Console]::IsOutputRedirected) { return }
+    }
+    catch {
+        return
+    }
+
+    $now = [DateTime]::UtcNow
+    if (-not $Force -and (($now - $script:LastProgressTick).TotalMilliseconds -lt 200)) {
+        return
+    }
+    $script:LastProgressTick = $now
+
+    $barWidth = 24
+    if ($Percent -ge 0) {
+        $clamped = [math]::Max(0, [math]::Min(100, $Percent))
+        $filled = [int][math]::Floor(($clamped * $barWidth) / 100)
+        $empty = $barWidth - $filled
+        $bar = ("#" * $filled) + ("-" * $empty)
+        $pctText = "{0,3}%" -f $clamped
+        $text = if ($Detail) { "  [$bar] $pctText $Label ($Detail)" } else { "  [$bar] $pctText $Label" }
+    }
+    else {
+        $step = [int]([math]::Floor($now.Ticks / 2500000) % $barWidth)
+        $chars = New-Object char[] $barWidth
+        for ($i = 0; $i -lt $barWidth; $i++) { $chars[$i] = '-' }
+        for ($j = 0; $j -lt 5; $j++) {
+            $chars[($step + $j) % $barWidth] = '='
+        }
+        $bar = -join $chars
+        $text = if ($Detail) { "  [$bar] $Label ($Detail)" } else { "  [$bar] $Label" }
+    }
+
+    $maxWidth = 79
+    try {
+        if ([Console]::WindowWidth -gt 20) {
+            $maxWidth = [Console]::WindowWidth - 1
+        }
+    }
+    catch {
+    }
+    if ($text.Length -gt $maxWidth) {
+        $text = $text.Substring(0, $maxWidth)
+    }
+
+    $padCount = [math]::Max(0, $script:LastProgressLen - $text.Length)
+    $padded = $text + (" " * $padCount)
+    Write-Host "`r$padded" -NoNewline -ForegroundColor DarkCyan
+    $script:LastProgressLen = $text.Length
+}
+
+function Complete-InlineProgress {
+    param(
+        [string]$Label,
+        [string]$Detail = ""
+    )
+    Show-InlineProgress -Label $Label -Percent 100 -Detail $Detail -Force
+    try {
+        if (-not [Console]::IsOutputRedirected -and $script:LastProgressLen -gt 0) {
+            Write-Host ""
+        }
+    }
+    catch {
+    }
+    $script:LastProgressLen = 0
+}
+
 function Write-Log {
     param([string]$Message)
     try {
@@ -33,6 +123,7 @@ function Write-Log {
 
 function Write-Step {
     param([string]$Message)
+    Clear-InlineProgress
     Write-Log "STEP: $Message"
     Write-Host ""
     Write-Host "==> $Message" -ForegroundColor Cyan
@@ -40,18 +131,21 @@ function Write-Step {
 
 function Write-Ok {
     param([string]$Message)
+    Clear-InlineProgress
     Write-Log "OK: $Message"
     Write-Host "[OK] $Message" -ForegroundColor Green
 }
 
 function Write-Warn {
     param([string]$Message)
+    Clear-InlineProgress
     Write-Log "WARN: $Message"
     Write-Host "[!] $Message" -ForegroundColor Yellow
 }
 
 function Write-Err {
     param([string]$Message)
+    Clear-InlineProgress
     Write-Log "ERROR: $Message"
     Write-Host "[ERROR] $Message" -ForegroundColor Red
 }
@@ -78,24 +172,69 @@ function Resolve-FullPathNo83 {
     return ([System.IO.Path]::GetFullPath($PathValue)).TrimEnd('\', '/')
 }
 
+function Format-Megabytes {
+    param([long]$Bytes)
+    return [string]::Format([System.Globalization.CultureInfo]::InvariantCulture, "{0:0.0}", ($Bytes / 1MB))
+}
+
 function Invoke-DownloadWithRetry {
     param(
         [string]$Uri,
         [string]$OutFile,
+        [string]$Label = "Downloading",
         [int]$Attempts = 2
     )
     for ($i = 1; $i -le $Attempts; $i++) {
-        $wc = $null
+        $resp = $null
+        $inStream = $null
+        $outStream = $null
         try {
             if (Test-Path $OutFile) {
                 Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
             }
-            $wc = New-Object System.Net.WebClient
-            $wc.Headers.Add("User-Agent", "Mozilla/5.0 (Windows NT; FlowdowSetup)")
-            $wc.DownloadFile($Uri, $OutFile)
+            $req = [System.Net.HttpWebRequest]::Create($Uri)
+            $req.Method = "GET"
+            $req.UserAgent = "Mozilla/5.0 (Windows NT; FlowdowSetup)"
+            $req.AllowAutoRedirect = $true
+            $req.MaximumAutomaticRedirections = 10
+            $req.Timeout = 15000
+            $req.ReadWriteTimeout = 30000
+
+            $resp = $req.GetResponse()
+            $totalBytes = [long]$resp.ContentLength
+            $inStream = $resp.GetResponseStream()
+            $outStream = [System.IO.File]::Create($OutFile)
+
+            $buffer = New-Object byte[] 65536
+            [long]$received = 0
+            while ($true) {
+                $read = $inStream.Read($buffer, 0, $buffer.Length)
+                if ($read -le 0) { break }
+                $outStream.Write($buffer, 0, $read)
+                $received += $read
+                $dlMb = Format-Megabytes -Bytes $received
+                if ($totalBytes -gt 0) {
+                    $pct = [int][math]::Floor(($received * 100) / $totalBytes)
+                    $totMb = Format-Megabytes -Bytes $totalBytes
+                    Show-InlineProgress -Label $Label -Percent $pct -Detail "$dlMb / $totMb MB"
+                }
+                else {
+                    Show-InlineProgress -Label $Label -Detail "$dlMb MB"
+                }
+            }
+            $outStream.Flush()
+            $finalMb = Format-Megabytes -Bytes $received
+            if ($totalBytes -gt 0) {
+                $totMb = Format-Megabytes -Bytes $totalBytes
+                Complete-InlineProgress -Label $Label -Detail "$finalMb / $totMb MB"
+            }
+            else {
+                Complete-InlineProgress -Label $Label -Detail "$finalMb MB"
+            }
             return
         }
         catch {
+            Clear-InlineProgress
             Write-Log "Download attempt $i failed for ${Uri}: $($_.Exception.Message)"
             if (Test-Path $OutFile) {
                 Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
@@ -104,8 +243,84 @@ function Invoke-DownloadWithRetry {
             Start-Sleep -Seconds 3
         }
         finally {
-            if ($null -ne $wc) { $wc.Dispose() }
+            if ($null -ne $outStream) { try { $outStream.Dispose() } catch {} }
+            if ($null -ne $inStream) { try { $inStream.Dispose() } catch {} }
+            if ($null -ne $resp) { try { $resp.Close() } catch {} }
         }
+    }
+}
+
+function Invoke-ProcessWithProgress {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments = @(),
+        [string]$Label,
+        [switch]$RunAs,
+        [switch]$CaptureOutput
+    )
+    $outTmp = $null
+    $errTmp = $null
+    $spArgs = @{
+        FilePath = $FilePath
+        PassThru = $true
+    }
+    if ($null -ne $Arguments -and $Arguments.Count -gt 0) {
+        $spArgs["ArgumentList"] = $Arguments
+    }
+    if ($RunAs) {
+        $spArgs["Verb"] = "RunAs"
+    }
+    elseif ($CaptureOutput) {
+        $stamp = [Guid]::NewGuid().ToString("N").Substring(0, 8)
+        $outTmp = Join-Path $env:TEMP "flowdow_proc_${stamp}.out.log"
+        $errTmp = Join-Path $env:TEMP "flowdow_proc_${stamp}.err.log"
+        $spArgs["WindowStyle"] = "Hidden"
+        $spArgs["RedirectStandardOutput"] = $outTmp
+        $spArgs["RedirectStandardError"] = $errTmp
+    }
+
+    try {
+        $proc = Start-Process @spArgs
+        $startedAt = [DateTime]::UtcNow
+        while ($null -ne $proc -and (-not $proc.HasExited)) {
+            $sec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+            Show-InlineProgress -Label $Label -Detail "${sec}s"
+            Start-Sleep -Milliseconds 250
+        }
+        if ($null -ne $proc) {
+            $proc.WaitForExit()
+            $exitCode = if ($null -eq $proc.ExitCode) { 0 } else { [int]$proc.ExitCode }
+        }
+        else {
+            $exitCode = 0
+        }
+        $totalSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+        if ($exitCode -eq 0) {
+            Complete-InlineProgress -Label $Label -Detail "${totalSec}s"
+        }
+        else {
+            Clear-InlineProgress
+        }
+
+        $captured = ""
+        if ($CaptureOutput) {
+            $parts = @()
+            if ($outTmp -and (Test-Path $outTmp)) {
+                $parts += ([System.IO.File]::ReadAllText($outTmp, [System.Text.Encoding]::UTF8)).Trim()
+            }
+            if ($errTmp -and (Test-Path $errTmp)) {
+                $parts += ([System.IO.File]::ReadAllText($errTmp, [System.Text.Encoding]::UTF8)).Trim()
+            }
+            $captured = (($parts | Where-Object { $_ }) -join "`n").Trim()
+        }
+        return [PSCustomObject]@{
+            ExitCode = $exitCode
+            Output   = $captured
+        }
+    }
+    finally {
+        if ($outTmp -and (Test-Path $outTmp)) { Remove-Item -Path $outTmp -Force -ErrorAction SilentlyContinue }
+        if ($errTmp -and (Test-Path $errTmp)) { Remove-Item -Path $errTmp -Force -ErrorAction SilentlyContinue }
     }
 }
 

@@ -126,7 +126,13 @@
     "err_hint_1": "  1. Проверьте подключение к интернету (при первом запуске скачиваются пакеты/образы).",
     "err_hint_2": "  2. Если в системе включён строгий антивирус или прокси, проверьте доступ к python.org / pypi.org.",
     "err_hint_3": "  3. Вы можете принудительно выбрать режим: start_windows.bat -Mode local (или -Mode docker).",
-    "err_hint_4": "  4. Полный журнал сохранён в: {0}"
+    "err_hint_4": "  4. Полный журнал сохранён в: {0}",
+    "prog_downloading": "Загрузка файла",
+    "prog_docker_install": "Установка Docker Desktop",
+    "prog_docker_start": "Запуск Docker Engine",
+    "prog_health_wait": "Ожидание готовности сервера",
+    "prog_python_install": "Установка Python 3.12",
+    "prog_venv_create": "Создание окружения .venv"
   },
   "en": {
     "banner_title": "  Flowdow - Windows Setup and Launcher",
@@ -255,7 +261,13 @@
     "err_hint_1": "  1. Check your internet connection (first run downloads packages or container images).",
     "err_hint_2": "  2. If a corporate proxy or antivirus blocks downloads, verify access to python.org and pypi.org.",
     "err_hint_3": "  3. You can force a specific mode: start_windows.bat -Mode local (or -Mode docker).",
-    "err_hint_4": "  4. Full setup log saved to: {0}"
+    "err_hint_4": "  4. Full setup log saved to: {0}",
+    "prog_downloading": "Downloading",
+    "prog_docker_install": "Installing Docker Desktop",
+    "prog_docker_start": "Starting Docker Engine",
+    "prog_health_wait": "Waiting for server",
+    "prog_python_install": "Installing Python 3.12",
+    "prog_venv_create": "Creating .venv"
   }
 }
 

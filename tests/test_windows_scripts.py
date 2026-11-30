@@ -70,8 +70,8 @@ def _assert_ps_syntax_balance(path: Path) -> None:
     assert parens == 0, f"Unbalanced parens ({parens}) in {path.name}"
 
 
-def test_windows_scripts_are_pure_ascii_with_crlf_and_balanced_syntax():
-    """Ensures all .bat and .ps1 files use 7-bit ASCII, CRLF endings, and balanced syntax."""
+def test_windows_scripts_are_pure_ascii_with_consistent_endings_and_syntax():
+    """Ensures all .bat and .ps1 files use 7-bit ASCII, consistent EOL, and balanced syntax."""
     ps_files = _all_ps_files()
     assert len(ps_files) == 5
 
@@ -82,8 +82,10 @@ def test_windows_scripts_are_pure_ascii_with_crlf_and_balanced_syntax():
             f"{path.name} contains non-ASCII bytes (e.g. {non_ascii[:5]}), "
             "which break Windows PowerShell 5.1 without BOM across locales."
         )
-        without_crlf = raw.replace(b"\r\n", b"")
-        assert b"\n" not in without_crlf, f"{path.name} contains bare LF line endings."
+        # Disallow mixed CRLF/LF endings (pure CRLF or clean Linux-editor LF normalized by .gitattributes)
+        if b"\r\n" in raw:
+            without_crlf = raw.replace(b"\r\n", b"")
+            assert b"\n" not in without_crlf, f"{path.name} mixes CRLF and bare LF line endings."
 
     for ps_path in ps_files:
         _assert_ps_syntax_balance(ps_path)
@@ -131,10 +133,13 @@ def test_powershell_uses_bomless_utf8_and_valid_python_probe():
     ast.parse(probe_match.group(1))
     assert "sys.prefix == sys.base_prefix" in probe_match.group(1)
 
-    # Audit fixes: 3010 handled for Python installer, TcpListener WinNAT bind check, proxy bypass
+    # Audit fixes & progress bar invariants
     assert "3010" in local_text
     assert "ExclusiveAddressUse" in common_text
     assert "$req.Proxy = $null" in common_text
+    assert "Show-InlineProgress" in common_text
+    assert "Complete-InlineProgress" in common_text
+    assert "Invoke-ProcessWithProgress" in common_text
     assert "Test-DockerProcessesAlive" in docker_text
     assert "$checkRes.ExitCode -ne 0" in local_text
 

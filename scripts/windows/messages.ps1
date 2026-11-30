@@ -126,6 +126,12 @@ $script:FallbackMessages = @{
     err_hint_2                    = "  2. Check proxy/antivirus access to python.org and pypi.org."
     err_hint_3                    = "  3. Force a mode explicitly: start_windows.bat -Mode local (or -Mode docker)."
     err_hint_4                    = "  4. Full setup log saved to: {0}"
+    prog_downloading              = "Downloading"
+    prog_docker_install           = "Installing Docker Desktop"
+    prog_docker_start             = "Starting Docker Engine"
+    prog_health_wait              = "Waiting for server"
+    prog_python_install           = "Installing Python 3.12"
+    prog_venv_create              = "Creating .venv"
 }
 
 function Load-Messages {
@@ -174,4 +180,3 @@ function Msg {
     }
     return $template
 }
-
