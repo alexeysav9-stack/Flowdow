@@ -61,6 +61,7 @@ htmlcov/
 
 # Local Windows launcher runtime state
 .flowdow/
+.flowdow-compose-v1.yml
 
 
 

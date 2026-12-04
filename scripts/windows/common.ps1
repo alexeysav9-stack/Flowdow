@@ -1,5 +1,5 @@
 $script:TrackedEnvKeys = @(
-    "PYTHONUTF8", "PYTHONIOENCODING", "DJANGO_SETTINGS_MODULE",
+    "PYTHONUTF8", "PYTHONIOENCODING", "PYTHONUNBUFFERED", "DJANGO_SETTINGS_MODULE",
     "DEBUG", "SECRET_KEY", "ALLOWED_HOSTS",
     "DB_ENGINE", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT",
     "MEDIA_ROOT", "STATIC_ROOT", "FLOWDOW_ADMIN_PAYLOAD_B64"
@@ -19,6 +19,43 @@ function Restore-ProcessEnvVars {
     foreach ($key in $Saved.Keys) {
         [Environment]::SetEnvironmentVariable($key, $Saved[$key], "Process")
     }
+}
+
+function Test-IsAdmin {
+    try {
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        $principal = New-Object System.Security.Principal.WindowsPrincipal($identity)
+        return $principal.IsInRole([System.Security.Principal.WindowsBuiltInRole]::Administrator)
+    }
+    catch {
+        return $false
+    }
+}
+
+function Test-CommandExists {
+    param([string]$Name)
+    if ([string]::IsNullOrWhiteSpace($Name)) { return $false }
+    return ($null -ne (Get-Command $Name -ErrorAction SilentlyContinue))
+}
+
+function Get-FileVersion {
+    param([string]$PathValue)
+    if ([string]::IsNullOrWhiteSpace($PathValue)) { return $null }
+    try {
+        if (-not (Test-Path -LiteralPath $PathValue)) { return $null }
+        $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($PathValue)
+        if ($null -eq $info) { return $null }
+        foreach ($raw in @($info.ProductVersion, $info.FileVersion)) {
+            if ([string]::IsNullOrWhiteSpace($raw)) { continue }
+            $parts = @(([string]$raw) -split "[+\s]")
+            $clean = ([string]$parts[0]).Trim()
+            $parsed = New-Object System.Version(0, 0)
+            if ([Version]::TryParse($clean, [ref]$parsed)) { return $parsed }
+        }
+    }
+    catch {
+    }
+    return $null
 }
 
 $script:LastProgressLen = 0
@@ -280,19 +317,41 @@ function Invoke-ProcessWithProgress {
     }
 
     try {
-        $proc = Start-Process @spArgs
+        $proc = $null
+        try {
+            $proc = Start-Process @spArgs
+        }
+        catch {
+            Write-Log "Start-Process failed for $FilePath (runAs=$RunAs): $($_.Exception.Message)"
+            if ($RunAs) { throw }
+            return [PSCustomObject]@{ ExitCode = 1; Output = $_.Exception.Message }
+        }
         $startedAt = [DateTime]::UtcNow
-        while ($null -ne $proc -and (-not $proc.HasExited)) {
+        $monitoringLost = $false
+        while ($null -ne $proc) {
+            $hasExited = $true
+            try {
+                $hasExited = $proc.HasExited
+            }
+            catch {
+                $monitoringLost = $true
+                break
+            }
+            if ($hasExited) { break }
             $sec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
             Show-InlineProgress -Label $Label -Detail "${sec}s"
             Start-Sleep -Milliseconds 250
         }
+        $exitCode = 0
         if ($null -ne $proc) {
-            $proc.WaitForExit()
-            $exitCode = if ($null -eq $proc.ExitCode) { 0 } else { [int]$proc.ExitCode }
-        }
-        else {
-            $exitCode = 0
+            try {
+                if (-not $monitoringLost) { $proc.WaitForExit() }
+                if ($null -ne $proc.ExitCode) { $exitCode = [int]$proc.ExitCode }
+            }
+            catch {
+                Write-Log "Could not read exit code for $FilePath (runAs=$RunAs): $($_.Exception.Message)"
+                $exitCode = 0
+            }
         }
         $totalSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
         if ($exitCode -eq 0) {

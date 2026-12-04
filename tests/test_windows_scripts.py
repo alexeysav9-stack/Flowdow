@@ -114,6 +114,49 @@ def test_windows_messages_catalog_complete_and_valid():
     assert not missing_fallback, f"Missing fallback keys in messages.ps1: {missing_fallback}"
 
 
+def test_windows_setup_handles_outdated_docker_and_standard_users():
+    """Verifies outdated-Docker detection, Compose v1 compatibility and admin-free Local Mode."""
+    docker_text = (PS_MODULES_DIR / "docker.ps1").read_text(encoding="ascii")
+    common_text = (PS_MODULES_DIR / "common.ps1").read_text(encoding="ascii")
+    setup_text = PS_SCRIPT.read_text(encoding="ascii")
+    local_text = (PS_MODULES_DIR / "local_python.ps1").read_text(encoding="ascii")
+    start_bat = START_BAT.read_text(encoding="ascii")
+
+    # Docker version/health diagnostics and legacy Compose fallback
+    assert "MinDockerDesktopVersion" in docker_text
+    assert "Get-DockerReadiness" in docker_text
+    assert "Test-DockerAccessDenied" in docker_text
+    assert "Find-DockerComposeExe" in docker_text
+    assert "Get-ComposeInvocation" in docker_text
+    assert "New-ComposeV1CompatFile" in docker_text
+    assert "Invoke-ComposeQuiet" in docker_text
+    assert "warn_docker_outdated" in docker_text
+
+    # Admin detection and no-elevation Local Mode
+    assert "function Test-IsAdmin" in common_text
+    assert "info_no_admin" in setup_text
+    assert "info_local_mode_no_admin" in setup_text
+    assert "AllowUpgrade:$isAdmin" in setup_text
+    assert "warn_local_server_retry" in local_text
+
+    # Batch launcher offers a Local Mode retry and stop stays quiet
+    assert "Retry now in Local Mode" in start_bat
+    assert "-Mode local" in start_bat
+    stop_bat = STOP_BAT.read_text(encoding="ascii")
+    assert "-Stop -NoPause" in stop_bat
+
+
+def test_windows_messages_fallback_and_catalog_cover_each_other():
+    """Ensures the embedded fallback and RU/EN catalog contain the same key set."""
+    catalog = json.loads(MESSAGES_FILE.read_text(encoding="utf-8"))
+    messages_ps = (PS_MODULES_DIR / "messages.ps1").read_text(encoding="ascii")
+    fallback_keys = set(re.findall(r"^\s{4}([a-z0-9_]+)\s*=", messages_ps, flags=re.MULTILINE))
+    assert fallback_keys, "Expected fallback message keys"
+    for lang in ("ru", "en"):
+        missing = sorted(fallback_keys - set(catalog[lang].keys()))
+        assert not missing, f"Fallback keys missing from '{lang}' catalog: {missing}"
+
+
 def test_powershell_uses_bomless_utf8_and_valid_python_probe():
     """Verifies BOM-less UTF8, valid embedded Python probe, and audit fix invariants."""
     entry_text = PS_SCRIPT.read_text(encoding="ascii")

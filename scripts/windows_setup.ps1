@@ -66,6 +66,33 @@ function Stop-FlowdowServers {
     }
 }
 
+function Get-DockerStateReason {
+    param([string]$State)
+    switch ($State) {
+        "NO_ADMIN" { return (Msg "reason_no_admin") }
+        "NO_CLI" { return (Msg "reason_docker_not_installed") }
+        "NOT_INSTALLED" { return (Msg "reason_docker_not_installed") }
+        "INSTALL_FAILED" { return (Msg "reason_docker_install_failed") }
+        "OUTDATED" { return (Msg "reason_docker_outdated") }
+        "NO_COMPOSE" { return (Msg "reason_docker_no_compose") }
+        "NOT_RUNNING" { return (Msg "reason_docker_not_running") }
+        "ACCESS_DENIED" { return (Msg "reason_docker_access_denied") }
+        "REBOOT_REQUIRED" { return (Msg "reason_docker_reboot") }
+        default { return $State }
+    }
+}
+
+function Stop-ProjectDockerLeftovers {
+    try {
+        if (Test-DockerDaemon) {
+            [void](Stop-DockerContainers)
+        }
+    }
+    catch {
+        Write-Log "Docker cleanup after a failed start was skipped: $($_.Exception.Message)"
+    }
+}
+
 try {
     $env:PYTHONUTF8 = "1"
     $env:PYTHONIOENCODING = "utf-8"
@@ -109,6 +136,11 @@ try {
 
     Write-Step (Msg "step_select_mode")
     $selectedMode = $null
+    $isAdmin = Test-IsAdmin
+    Write-Log "Running with administrator rights: $isAdmin"
+    if (-not $isAdmin) {
+        Write-Host (Msg "info_no_admin")
+    }
 
     if ($Mode -eq "local") {
         Write-Host (Msg "info_mode_forced_local")
@@ -121,11 +153,14 @@ try {
                 throw (Msg "err_missing_file" @($reqDocker, $ProjectRoot))
             }
         }
-        $dockerState = Ensure-DockerReady -AllowInstall
+        $dockerState = Ensure-DockerReady -AllowInstall -AllowUpgrade
         if ($dockerState -eq "REBOOT_REQUIRED") {
             Write-Warn (Msg "warn_docker_reboot_required")
             Write-Host (Msg "info_reboot_and_restart") -ForegroundColor Yellow
             exit 0
+        }
+        if ($dockerState -ne "OK") {
+            throw (Msg "err_docker_forced_unavailable" @((Get-DockerStateReason $dockerState)))
         }
         $selectedMode = "docker"
     }
@@ -150,6 +185,8 @@ try {
             }
         }
 
+        $dockerFilesPresent = ((Test-Path (Join-Path $ProjectRoot "docker-compose.yml")) -and (Test-Path (Join-Path $ProjectRoot "Dockerfile")))
+
         if ($dockerWebRunning) {
             $selectedMode = "docker"
         }
@@ -157,60 +194,56 @@ try {
             Write-Ok (Msg "info_existing_local_mode")
             $selectedMode = "local"
         }
-        elseif (-not ((Test-Path (Join-Path $ProjectRoot "docker-compose.yml")) -and (Test-Path (Join-Path $ProjectRoot "Dockerfile")))) {
+        elseif (-not $dockerFilesPresent) {
             $selectedMode = "local"
         }
         else {
-            $dockerInstalled = ($null -ne (Find-DockerDesktopExe)) -or ($null -ne (Get-Command docker -ErrorAction SilentlyContinue))
-            $support = Test-DockerSupport -SysInfo $sysInfo
-
-            if (Test-DockerDaemon) {
+            $readiness = Get-DockerReadiness
+            $dockerUsable = ($readiness.DaemonRunning -and $null -ne $readiness.Compose)
+            if ($dockerUsable) {
+                if ($readiness.Outdated) {
+                    $versionText = if ($null -ne $readiness.DesktopVersion) { $readiness.DesktopVersion.ToString() } else { "unknown" }
+                    Write-Warn (Msg "warn_docker_outdated" @($versionText, (Get-MinDockerDesktopVersion).ToString()))
+                }
                 $selectedMode = "docker"
             }
-            elseif ($dockerInstalled) {
-                try {
-                    $dockerState = Ensure-DockerReady
+            else {
+                $support = Test-DockerSupport -SysInfo $sysInfo
+                if (-not $support.Supported) {
+                    Write-Warn (Msg "warn_docker_unsupported" @($support.Reason))
+                    Write-Warn (Msg "warn_switching_to_local")
+                    $selectedMode = "local"
+                }
+                else {
+                    $dockerInstalled = ($readiness.CliPresent -or $readiness.DesktopPresent)
+                    if ($dockerInstalled) {
+                        Write-Host (Msg "info_docker_checking_existing")
+                        $dockerState = Ensure-DockerReady -AllowUpgrade:$isAdmin
+                    }
+                    elseif ($isAdmin) {
+                        Write-Host (Msg "info_docker_supported" @($sysInfo.Caption))
+                        $dockerState = Ensure-DockerReady -AllowInstall -AllowUpgrade
+                    }
+                    else {
+                        Write-Host (Msg "info_local_mode_no_admin")
+                        $dockerState = "NO_ADMIN"
+                    }
+
                     if ($dockerState -eq "OK") {
                         $selectedMode = "docker"
                     }
-                }
-                catch {
-                    Write-Warn (Msg "warn_docker_failed_fallback" @($_.Exception.Message))
-                    $selectedMode = "local"
-                }
-            }
-            elseif (-not $support.Supported) {
-                Write-Warn (Msg "warn_docker_unsupported" @($support.Reason))
-                Write-Warn (Msg "warn_switching_to_local")
-                $selectedMode = "local"
-            }
-            else {
-                Write-Host (Msg "info_docker_supported" @($sysInfo.Caption))
-                try {
-                    $dockerState = Ensure-DockerReady -AllowInstall
-                    if ($dockerState -eq "REBOOT_REQUIRED") {
+                    elseif ($dockerState -eq "REBOOT_REQUIRED") {
                         Write-Warn (Msg "warn_docker_reboot_required")
-                        if (-not $NoPause -and (-not [Console]::IsInputRedirected)) {
-                            $choice = Read-Host (Msg "prompt_reboot_or_local")
-                            if ($choice -match "^[Ll1]") {
-                                $selectedMode = "local"
-                            }
-                            else {
-                                Write-Host (Msg "info_reboot_and_restart") -ForegroundColor Yellow
-                                exit 0
-                            }
-                        }
-                        else {
-                            $selectedMode = "local"
-                        }
+                        Write-Host (Msg "info_reboot_not_needed_for_local") -ForegroundColor Yellow
+                        Stop-ProjectDockerLeftovers
+                        $selectedMode = "local"
                     }
                     else {
-                        $selectedMode = "docker"
+                        Write-Warn (Msg "warn_docker_unavailable_fallback" @((Get-DockerStateReason $dockerState)))
+                        Write-Warn (Msg "warn_switching_to_local")
+                        Stop-ProjectDockerLeftovers
+                        $selectedMode = "local"
                     }
-                }
-                catch {
-                    Write-Warn (Msg "warn_docker_failed_fallback" @($_.Exception.Message))
-                    $selectedMode = "local"
                 }
             }
         }
@@ -226,6 +259,7 @@ try {
                 throw
             }
             Write-Warn (Msg "warn_docker_failed_fallback" @($_.Exception.Message))
+            Stop-ProjectDockerLeftovers
             $selectedMode = "local"
         }
     }
@@ -267,6 +301,9 @@ try {
     else {
         Write-Host (Msg "summary_stop_local")
         Write-Host (Msg "summary_server_log" @($script:ServerErrLog))
+        if (-not $isAdmin) {
+            Write-Host (Msg "info_local_no_admin_summary")
+        }
     }
     Write-Host (Msg "summary_log" @($LogFile))
     Write-Host ""
@@ -288,6 +325,7 @@ catch {
     Write-Host (Msg "err_hint_2")
     Write-Host (Msg "err_hint_3")
     Write-Host (Msg "err_hint_4" @($LogFile))
+    Write-Host (Msg "err_hint_5")
     exit 1
 }
 finally {

@@ -225,7 +225,15 @@ function Remove-BrokenVenv {
             Remove-Item -Path $VenvDir -Recurse -Force -ErrorAction Stop
         }
         catch {
-            throw (Msg "err_venv_locked")
+            $leaf = Split-Path $VenvDir -Leaf
+            $backupLeaf = $leaf + ".broken." + (Get-Date -Format "yyyyMMddHHmmss")
+            try {
+                Rename-Item -LiteralPath $VenvDir -NewName $backupLeaf -ErrorAction Stop
+            }
+            catch {
+                throw (Msg "err_venv_locked")
+            }
+            Write-Warn (Msg "warn_venv_renamed" @($backupLeaf))
         }
     }
     if (Test-Path $VenvDir) {
@@ -307,7 +315,7 @@ function Ensure-LocalEnvironmentAndDeps {
         $packages += "psycopg[binary]>=3.2.0"
     }
 
-    $pipArgs = @("-m", "pip", "install", "--prefer-binary", "--disable-pip-version-check")
+    $pipArgs = @("-m", "pip", "install", "--prefer-binary", "--disable-pip-version-check", "--no-input", "--retries", "5", "--timeout", "60")
     $wheelhouse = Join-Path $ProjectRoot "wheelhouse"
     if (Test-Path $wheelhouse) {
         $pipArgs += @("--find-links", $wheelhouse)
@@ -315,11 +323,16 @@ function Ensure-LocalEnvironmentAndDeps {
     $pipArgs += $packages
 
     $pipCode = 1
-    for ($attempt = 1; $attempt -le 2; $attempt++) {
-        $pipCode = Invoke-NativeStreaming -FilePath $venvPython -Arguments $pipArgs
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+        $currentArgs = @()
+        $currentArgs += $pipArgs
+        if ($attempt -gt 1) {
+            $currentArgs += @("--no-cache-dir")
+        }
+        $pipCode = Invoke-NativeStreaming -FilePath $venvPython -Arguments $currentArgs
         if ($pipCode -eq 0) { break }
         Write-Log "pip install attempt $attempt exited with code $pipCode"
-        if ($attempt -lt 2) { Start-Sleep -Seconds 3 }
+        if ($attempt -lt 3) { Start-Sleep -Seconds 3 }
     }
     Write-Log "pip install exited with code $pipCode"
 
@@ -342,7 +355,7 @@ function Ensure-AdminAccount {
     $bootstrapLocal = Join-Path $ProjectRoot "scripts\admin_bootstrap.py"
 
     if ($RuntimeMode -eq "docker") {
-        $checkRes = Invoke-NativeQuiet -FilePath "docker" -Arguments @("compose", "exec", "-T", "web", "python", "scripts/admin_bootstrap.py", "--check")
+        $checkRes = Invoke-ComposeQuiet -Arguments @("exec", "-T", "web", "python", "scripts/admin_bootstrap.py", "--check")
     }
     else {
         $checkRes = Invoke-NativeQuiet -FilePath $PythonExe -Arguments @($bootstrapLocal, "--check")
@@ -414,13 +427,19 @@ function Ensure-AdminAccount {
         $prevEnvPayload = $env:FLOWDOW_ADMIN_PAYLOAD_B64
         try {
             if ($RuntimeMode -eq "docker") {
-                $resOut = (& docker compose exec -T -e "FLOWDOW_ADMIN_PAYLOAD_B64=$b64Payload" web python scripts/admin_bootstrap.py --create 2>&1) | Out-String
+                $createRes = Invoke-ComposeQuiet -Arguments @(
+                    "exec", "-T", "-e", "FLOWDOW_ADMIN_PAYLOAD_B64=$b64Payload",
+                    "web", "python", "scripts/admin_bootstrap.py", "--create"
+                )
+                $resOut = [string]$createRes.Output
+                $resCode = [int]$createRes.ExitCode
             }
             else {
                 $env:FLOWDOW_ADMIN_PAYLOAD_B64 = $b64Payload
                 $resOut = (& $PythonExe $bootstrapLocal --create 2>&1) | Out-String
+                $resCode = $LASTEXITCODE
+                if ($null -eq $resCode) { $resCode = 0 }
             }
-            $resCode = $LASTEXITCODE
         }
         finally {
             if ($null -eq $prevEnvPayload) {
@@ -500,67 +519,102 @@ function Start-LocalFlowdowServer {
         $appPort = $freePort
     }
 
-    try {
-        [System.IO.File]::WriteAllText($script:ServerOutLog, "", $Utf8NoBom)
-        [System.IO.File]::WriteAllText($script:ServerErrLog, "", $Utf8NoBom)
-    }
-    catch {
-        $script:ServerOutLog = Join-Path $StateDir "server.$PID.out.log"
-        $script:ServerErrLog = Join-Path $StateDir "server.$PID.err.log"
-    }
-
-    $proc = Start-Process -FilePath $VenvPython `
-        -ArgumentList @("manage.py", "runserver", "127.0.0.1:$appPort", "--noreload") `
-        -WorkingDirectory $ProjectRoot `
-        -WindowStyle Hidden `
-        -RedirectStandardOutput $script:ServerOutLog `
-        -RedirectStandardError $script:ServerErrLog `
-        -PassThru
-
-    [System.IO.File]::WriteAllText($PidFile, [string]$proc.Id, $Utf8NoBom)
-    [System.IO.File]::WriteAllText($ModeFile, "local", $Utf8NoBom)
-
-    Write-Step (Msg "step_wait_healthy")
+    $env:PYTHONUNBUFFERED = "1"
     $healthUrl = "http://127.0.0.1:$appPort/health/"
-    $timeoutSec = 60
-    $startedAt = [DateTime]::UtcNow
-    $deadline = $startedAt.AddSeconds($timeoutSec)
+    $timeoutSec = 120
+    $maxAttempts = 2
+    $lastError = "Local server did not start."
 
-    while ([DateTime]::UtcNow -lt $deadline) {
-        if (Test-FlowdowHealthEndpoint -Port $appPort) {
-            $doneSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
-            Complete-InlineProgress -Label (Msg "prog_health_wait") -Detail "${doneSec}s"
-            Write-Ok (Msg "ok_app_healthy" @($healthUrl))
-            return $appPort
-        }
-        if ($proc.HasExited) {
-            Clear-InlineProgress
-            $errText = ""
-            if (Test-Path $script:ServerErrLog) {
-                $errText = [System.IO.File]::ReadAllText($script:ServerErrLog, [System.Text.Encoding]::UTF8)
+    for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+        if ($attempt -gt 1) {
+            Write-Warn (Msg "warn_local_server_retry" @($attempt - 1))
+            Start-Sleep -Seconds 2
+            if (Test-PortListening -Port $appPort) {
+                $freePort = Find-FreePort -StartPort 8001 -EndPort 8030
+                Write-Warn (Msg "warn_web_port_busy" @($appPort, $freePort))
+                Set-EnvValue -EnvPath $EnvPath -Key "APP_PORT" -Value "$freePort"
+                $appPort = $freePort
+                $healthUrl = "http://127.0.0.1:$appPort/health/"
             }
-            Write-Log "Local server exit $($proc.ExitCode): $errText"
-            Remove-Item -Path $PidFile -Force -ErrorAction SilentlyContinue
-            throw (Msg "err_local_server_exited" @($proc.ExitCode, $errText.Trim()))
         }
-        $elapsedSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
-        $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
-        Show-InlineProgress -Label (Msg "prog_health_wait") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
-        Start-Sleep -Milliseconds 500
+
+        try {
+            [System.IO.File]::WriteAllText($script:ServerOutLog, "", $Utf8NoBom)
+            [System.IO.File]::WriteAllText($script:ServerErrLog, "", $Utf8NoBom)
+        }
+        catch {
+            $script:ServerOutLog = Join-Path $StateDir "server.$PID.out.log"
+            $script:ServerErrLog = Join-Path $StateDir "server.$PID.err.log"
+        }
+
+        $proc = Start-Process -FilePath $VenvPython `
+            -ArgumentList @("manage.py", "runserver", "127.0.0.1:$appPort", "--noreload") `
+            -WorkingDirectory $ProjectRoot `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $script:ServerOutLog `
+            -RedirectStandardError $script:ServerErrLog `
+            -PassThru
+
+        [System.IO.File]::WriteAllText($PidFile, [string]$proc.Id, $Utf8NoBom)
+        [System.IO.File]::WriteAllText($ModeFile, "local", $Utf8NoBom)
+
+        Write-Step (Msg "step_wait_healthy")
+        $startedAt = [DateTime]::UtcNow
+        $deadline = $startedAt.AddSeconds($timeoutSec)
+        $exitedEarly = $false
+
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if (Test-FlowdowHealthEndpoint -Port $appPort) {
+                $doneSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+                Complete-InlineProgress -Label (Msg "prog_health_wait") -Detail "${doneSec}s"
+                Write-Ok (Msg "ok_app_healthy" @($healthUrl))
+                return $appPort
+            }
+            $hasExited = $false
+            try {
+                $hasExited = $proc.HasExited
+            }
+            catch {
+            }
+            if ($hasExited) {
+                Clear-InlineProgress
+                $errText = ""
+                if (Test-Path $script:ServerErrLog) {
+                    $errText = [System.IO.File]::ReadAllText($script:ServerErrLog, [System.Text.Encoding]::UTF8)
+                }
+                $exitCode = 0
+                try { $exitCode = [int]$proc.ExitCode } catch {}
+                Write-Log "Local server exit ${exitCode}: $errText"
+                $lastError = Msg "err_local_server_exited" @($exitCode, $errText.Trim())
+                $exitedEarly = $true
+                break
+            }
+            $elapsedSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+            $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
+            Show-InlineProgress -Label (Msg "prog_health_wait") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
+            Start-Sleep -Milliseconds 500
+        }
+
+        Clear-InlineProgress
+        try {
+            $stillRunning = $false
+            try { $stillRunning = (-not $proc.HasExited) } catch {}
+            if ($stillRunning) {
+                Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+            }
+        }
+        catch {
+        }
+        Remove-Item -Path $PidFile -Force -ErrorAction SilentlyContinue
+
+        if (-not $exitedEarly) {
+            if (Test-Path $script:ServerErrLog) {
+                $errTail = [System.IO.File]::ReadAllText($script:ServerErrLog, [System.Text.Encoding]::UTF8)
+                Write-Log "Local server timeout stderr: $errTail"
+            }
+            $lastError = Msg "err_app_timeout" @($healthUrl, $timeoutSec)
+        }
     }
 
-    Clear-InlineProgress
-    try {
-        if (-not $proc.HasExited) {
-            Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
-        }
-    }
-    catch {
-    }
-    Remove-Item -Path $PidFile -Force -ErrorAction SilentlyContinue
-    if (Test-Path $script:ServerErrLog) {
-        $errTail = [System.IO.File]::ReadAllText($script:ServerErrLog, [System.Text.Encoding]::UTF8)
-        Write-Log "Local server timeout stderr: $errTail"
-    }
-    throw (Msg "err_app_timeout" @($healthUrl, $timeoutSec))
+    throw $lastError
 }

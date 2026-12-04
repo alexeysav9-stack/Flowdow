@@ -27,12 +27,15 @@ No prior Docker, Python, or terminal experience required:
    git clone https://github.com/alexeysav9-stack/Flowdow.git
    ```
 2. Double-click **[`start_windows.bat`](start_windows.bat)** in the extracted folder.
-   - **Docker mode (when supported):** On 64-bit Windows 10/11 (build 19044+) with hardware virtualization, [`scripts/windows_setup.ps1`](scripts/windows_setup.ps1) checks/installs **WSL 2** and **Docker Desktop**, starts **PostgreSQL + Flowdow**, applies migrations, prompts to create an administrator account, and opens your browser.
-   - **Automatic Local Mode (when Docker is unsupported or unavailable):** On older Windows builds, Windows Server, 32-bit Windows, VMs without nested virtualization, or if Docker/WSL cannot start or UAC is declined, the script automatically switches to standalone **Local Mode (Python 3.12 + SQLite)** — installing Python 3.12 if needed, setting up `.venv`, running migrations, creating the admin user, and starting Flowdow locally with zero manual steps.
+   - **Docker mode (when Docker is healthy):** On 64-bit Windows 10/11 (build 19044+) with hardware virtualization, [`scripts/windows_setup.ps1`](scripts/windows_setup.ps1) detects the installed Docker Desktop, checks its version, Compose (v2 or legacy v1) and engine state, upgrades Docker when administrator rights are available, starts **PostgreSQL + Flowdow**, applies migrations, prompts to create an administrator account, and opens your browser.
+   - **Outdated or broken Docker:** If Docker Desktop is too old, Compose is missing, the engine cannot start, or the current user is not allowed to use Docker, the script reports the exact reason and automatically retries in Local Mode instead of failing.
+   - **Automatic Local Mode (always available):** On older Windows builds, Windows Server, 32-bit Windows, VMs without nested virtualization, unavailable WSL 2, or if UAC is declined, the script switches to standalone **Local Mode (Python 3.12 + SQLite)** — installing Python per-user, setting up `.venv`, running migrations, creating the admin user, and starting Flowdow locally with zero manual steps.
+   - **No administrator password?** Local Mode installs everything for the current user and needs **no administrator rights**. Run `start_windows.bat -Mode local` to skip Docker entirely; the script will not request elevation in that mode.
+   - **First run failed?** `start_windows.bat` offers an automatic retry in Local Mode, which works independently of Docker and admin rights.
    - **Stop Flowdow anytime:** Double-click **[`stop_windows.bat`](stop_windows.bat)**.
-   - **Optional flags:** `start_windows.bat -Mode local` (skip Docker completely), `start_windows.bat -Mode docker`, `start_windows.bat -Lang en`.
+   - **Optional flags:** `start_windows.bat -Mode local` (skip Docker completely), `start_windows.bat -Mode docker` (require Docker), `start_windows.bat -Lang en`, `start_windows.bat -NoBrowser`.
    - **Manual IDE + Docker launch (no scripts):** See [Windows 10 / 11 (VS Code / IDE + Docker Desktop)](#windows-10--11) below.
-   - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, the script lets you either reboot or launch immediately in Local Mode without rebooting.
+   - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, the script continues in Local Mode without rebooting; the reboot is only needed before using Docker mode again.
 
 ### Linux & macOS (Docker Compose)
 
