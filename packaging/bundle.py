@@ -64,6 +64,7 @@ EXCLUDED_FILE_NAMES: frozenset[str] = frozenset(
         "docker-compose.yml",
         "docker-compose.prod.yml",
         "requirements.prod.txt",
+        "Flowdow-GUI.bat",
         "start_windows.bat",
         "stop_windows.bat",
         "ARCHITECTURE.md",

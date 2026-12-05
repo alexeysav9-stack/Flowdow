@@ -20,14 +20,15 @@ Pre-built sample files are provided in [`examples/`](examples/).
 
 ### Windows (Desktop / LAN GUI Installer & One-Click Scripts)
 
-#### Option 1 — Offline Desktop & LAN GUI App (`Flowdow-Setup.exe` / GUI Launcher)
-No Docker, terminal window, or manual `.env` editing required:
+#### Option 1 — One-Click GUI Launcher (`Flowdow-GUI.bat` or `Flowdow-Setup.exe`)
+No Docker, terminal commands, or manual `.env` editing required:
 
-1. Download **`Flowdow-Setup.exe`** from GitHub Releases (built by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user without administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow`.
-2. Launch **Flowdow** from the Desktop or Start Menu (`pythonw.exe -m launcher.gui`, no console window):
-   - **This PC Only (`desktop`):** runs privately on `127.0.0.1` (Waitress + WhiteNoise + isolated SQLite WAL database in `%LOCALAPPDATA%\Flowdow`) with zero administrator prompts and one-click ZIP backup/restore.
-   - **Organization LAN Server (`lan`):** shares `http://<LAN-IP>:<port>` with team PCs, protects remote `/setup/` initialization with a one-time `.setup_token`, configures the `FlowdowServer` Windows background service (`Automatic` startup + crash recovery) and Windows Firewall rule (`Private, Domain` TCP port) via a single UAC prompt, and optionally connects to an external **PostgreSQL** server in **Service & DB...** settings.
-3. For manual pre-release acceptance steps on clean Windows 10/11 VMs, see [`docs/WINDOWS_ACCEPTANCE_CHECKLIST.md`](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md).
+- **From this repository folder (instant double-click):** double-click **[`Flowdow-GUI.bat`](Flowdow-GUI.bat)** — on the first run it sets up `.venv` with GUI dependencies automatically (installing Python 3.12 via `winget` if needed) and on every launch opens the **Flowdow Control Center** with system tray and no terminal window.
+- **Standalone offline installer (`Flowdow-Setup.exe`):** download from GitHub Releases (built by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user without administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow` and adds Desktop / Start Menu shortcuts (`pythonw.exe -m launcher.gui`).
+- **Two modes inside the GUI:**
+  - **This PC Only (`desktop`):** runs privately on `127.0.0.1` (Waitress + WhiteNoise + isolated SQLite WAL database in `%LOCALAPPDATA%\Flowdow`) with zero administrator prompts and one-click ZIP backup/restore.
+  - **Organization LAN Server (`lan`):** shares `http://<LAN-IP>:<port>` with team PCs, protects remote `/setup/` initialization with a one-time `.setup_token`, configures the `FlowdowServer` Windows background service (`Automatic` startup + crash recovery) and Windows Firewall rule (`Private, Domain` TCP port) via a single UAC prompt, and optionally connects to an external **PostgreSQL** server in **Service & DB...** settings.
+- For manual pre-release acceptance steps on clean Windows 10/11 VMs, see [`docs/WINDOWS_ACCEPTANCE_CHECKLIST.md`](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md).
 
 #### Option 2 — Repository Script Setup (`start_windows.bat`)
 
@@ -315,6 +316,7 @@ Flowdow uses `pytest` and `ruff`:
 
 ```
 Flowdow/
+├── Flowdow-GUI.bat            # Double-click Windows GUI launcher (desktop/LAN + system tray)
 ├── start_windows.bat          # One-click Windows launcher (Docker or automatic local Python+SQLite)
 ├── stop_windows.bat           # One-click Windows stopper (Docker or local background server)
 ├── launcher/                  # Cross-platform runtime engine, ZIP backup, GUI launcher, tray & Win32 service

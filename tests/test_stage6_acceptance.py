@@ -534,7 +534,14 @@ def test_acceptance_documentation_and_repo_hygiene():
         assert expected in checklist
 
     readme = (BASE_DIR / "README.md").read_text(encoding="utf-8")
+    assert "Flowdow-GUI.bat" in readme
     assert "Flowdow-Setup.exe" in readme
     assert "WINDOWS_ACCEPTANCE_CHECKLIST.md" in readme
     assert "launcher/" in readme and "packaging/" in readme
+
+    gui_bat_bytes = (BASE_DIR / "Flowdow-GUI.bat").read_bytes()
+    assert all(b < 0x80 for b in gui_bat_bytes)
+    gui_bat_text = gui_bat_bytes.decode("ascii")
+    assert "-m launcher.gui" in gui_bat_text
+    assert "pythonw.exe" in gui_bat_text
     assert not (BASE_DIR / "staticfiles").exists()
