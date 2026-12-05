@@ -1,0 +1,140 @@
+name: Build Windows Installer
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Override application version (defaults to pyproject.toml / tag)"
+        required: false
+        default: ""
+      python_embed_version:
+        description: "Python 3.12 Embeddable zip version"
+        required: false
+        default: "3.12.8"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Portable Bundle & Flowdow-Setup.exe
+    runs-on: windows-latest
+
+    env:
+      PYTHON_EMBED_VERSION: ${{ github.event.inputs.python_embed_version || '3.12.8' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.8"
+          architecture: "x64"
+          cache: "pip"
+
+      - name: Resolve release version
+        id: version
+        shell: pwsh
+        run: |
+          $ver = "${{ github.event.inputs.version }}".Trim()
+          if (-not $ver -and "${{ github.ref }}".StartsWith("refs/tags/v")) {
+            $ver = "${{ github.ref_name }}".TrimStart("v")
+          }
+          if (-not $ver) {
+            $ver = python -c "from packaging.bundle import read_project_version; print(read_project_version('.'))"
+          }
+          "app_version=$ver" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Install build & test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev,desktop]"
+
+      - name: Run Windows unit & packaging tests
+        env:
+          DB_ENGINE: django.db.backends.sqlite3
+          SECRET_KEY: ci-windows-test-secret-key-not-for-production-use-50chars
+          DEBUG: "True"
+        run: |
+          pytest tests/test_stage1_backend_runtime.py tests/test_stage2_launcher_runtime.py tests/test_stage3_gui_launcher.py tests/test_stage4_service_firewall_db.py tests/test_stage5_packaging.py tests/test_windows_scripts.py
+
+      - name: Locate CPython base directory for Tcl/Tk runtime
+        id: pybase
+        shell: pwsh
+        run: |
+          $base = python -c "import sys; print(sys.base_prefix)"
+          "tk_root=$base" | Out-File -FilePath $env:GITHUB_OUTPUT -Encoding utf8 -Append
+
+      - name: Build portable bundle (Python Embeddable + deps + collectstatic)
+        run: |
+          python -m packaging.build_bundle `
+            --output-dir build/bundle `
+            --version "${{ steps.version.outputs.app_version }}" `
+            --python-version "${{ env.PYTHON_EMBED_VERSION }}" `
+            --tk-source-root "${{ steps.pybase.outputs.tk_root }}"
+
+      - name: Install Inno Setup 6
+        shell: pwsh
+        run: |
+          $iscc = Get-Command iscc.exe -ErrorAction SilentlyContinue
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+          }
+
+      - name: Compile Flowdow-Setup.exe with Inno Setup
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $iscc = (Get-Command iscc.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $iscc) {
+            $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          }
+          if (-not (Test-Path $iscc)) {
+            throw "Inno Setup compiler (ISCC.exe) not found."
+          }
+          & $iscc `
+            "/DMyAppVersion=${{ steps.version.outputs.app_version }}" `
+            "/DBundleDir=$PWD\build\bundle" `
+            "/DRepoRoot=$PWD" `
+            "/DOutputDir=$PWD\dist" `
+            "packaging\installer\flowdow.iss"
+
+      - name: Create portable ZIP & SHA-256 checksums
+        shell: pwsh
+        run: |
+          $ver = "${{ steps.version.outputs.app_version }}"
+          $zipPath = "dist\Flowdow-$ver-win64-portable.zip"
+          Compress-Archive -Path "build\bundle\*" -DestinationPath $zipPath -Force
+          $installer = "dist\Flowdow-Setup.exe"
+          if (-not (Test-Path $installer)) {
+            throw "Expected installer missing: $installer"
+          }
+          Get-FileHash $installer, $zipPath -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash.ToLower())  $([System.IO.Path]::GetFileName($_.Path))" } |
+            Out-File -FilePath "dist\SHA256SUMS.txt" -Encoding ascii
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: flowdow-windows-${{ steps.version.outputs.app_version }}
+          path: |
+            dist/Flowdow-Setup.exe
+            dist/Flowdow-*-win64-portable.zip
+            dist/SHA256SUMS.txt
+          retention-days: 30
+
+      - name: Publish GitHub Release on tag push
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/Flowdow-Setup.exe
+            dist/Flowdow-*-win64-portable.zip
+            dist/SHA256SUMS.txt
+

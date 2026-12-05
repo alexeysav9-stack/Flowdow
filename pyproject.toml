@@ -7,6 +7,7 @@ requires-python = ">=3.12"
 dependencies = [
     "django>=5.1,<5.2",
     "gunicorn>=23.0,<24.0",
+    "waitress>=3.0,<4.0",
     "whitenoise>=6.8,<7.0",
     "psycopg[binary]>=3.2.0",
     "python-dotenv>=1.0.0",
@@ -16,10 +17,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+gui = [
+    "pillow>=10.0.0",
+    "pystray>=0.19.5",
+]
+windows = [
+    "pywin32>=308; sys_platform == 'win32'",
+]
+desktop = [
+    "pillow>=10.0.0",
+    "pystray>=0.19.5",
+    "pywebview>=5.0",
+    "pywin32>=308; sys_platform == 'win32'",
+]
 dev = [
     "pytest>=8.0.0",
     "pytest-django>=4.9.0",
     "ruff>=0.8.0",
+    "pillow>=10.0.0",
+    "pystray>=0.19.5",
 ]
 
 [tool.ruff]

@@ -2319,3 +2319,81 @@ msgstr "Manage Users"
 
 msgid "Открыть журнал аудита"
 msgstr "Open Audit Log"
+
+msgid "Слишком много неверных попыток ввода токена. Повторите через 5 минут."
+msgstr "Too many invalid setup token attempts. Please try again in 5 minutes."
+
+msgid "Укажите название организации."
+msgstr "Please provide an organization name."
+
+msgid "Укажите имя пользователя администратора."
+msgstr "Please provide an administrator username."
+
+msgid "Первичная настройка уже выполнена."
+msgstr "Initial setup has already been completed."
+
+msgid "Пользователь с таким именем уже существует в базе данных."
+msgstr "A user with that username already exists in the database."
+
+msgid "Не удалось завершить настройку: %(err)s"
+msgstr "Could not complete initial setup: %(err)s"
+
+msgid "Одноразовый токен настройки"
+msgstr "One-time setup token"
+
+msgid "Вставьте токен из файла .setup_token или консоли сервера"
+msgstr "Paste the token from .setup_token file or server console"
+
+msgid "Название организации"
+msgstr "Organization Name"
+
+msgid "Например: ООО «Вектор» или Мой рабочий стол"
+msgstr "Example: Acme Corp or My Workspace"
+
+msgid "Логин администратора"
+msgstr "Administrator Username"
+
+msgid "Email (необязательно)"
+msgstr "Email (optional)"
+
+msgid "Введённые пароли не совпадают."
+msgstr "The two password fields didn't match."
+
+msgid "Мастер первоначальной настройки недоступен."
+msgstr "The initial setup wizard is unavailable."
+
+msgid "Первичная настройка"
+msgstr "Initial Setup"
+
+msgid "Недействительный токен настройки."
+msgstr "Invalid setup token."
+
+msgid "Неверный одноразовый токен настройки."
+msgstr "Incorrect one-time setup token."
+
+msgid "Первичная настройка завершена. Добро пожаловать, %(username)s!"
+msgstr "Initial setup is complete. Welcome, %(username)s!"
+
+msgid "Первичная настройка Flowdow"
+msgstr "Flowdow Initial Setup"
+
+msgid "Сервер ожидает подтверждения прав на первоначальную настройку"
+msgstr "Server is awaiting authorization for initial setup"
+
+msgid "Укажите организацию и создайте учётную запись первого администратора"
+msgstr "Enter your organization name and create the first administrator account"
+
+msgid "Доступ с сетевого адреса ограничен"
+msgstr "Network Access Restricted"
+
+msgid "Первичная настройка разрешена только локально с компьютера-сервера (http://127.0.0.1). Откройте приложение на сервере для завершения инициализации."
+msgstr "Initial setup is only allowed locally from the server computer (http://127.0.0.1). Open the application on the server to finish initialization."
+
+msgid "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)."
+msgstr "To prevent unauthorized takeover on the local network, enter the one-time token from the .setup_token file or server console (or open this page locally on the server)."
+
+msgid "Подтвердить токен"
+msgstr "Verify Token"
+
+msgid "Завершить настройку и войти"
+msgstr "Complete Setup & Sign In"

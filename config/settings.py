@@ -5,22 +5,30 @@ import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
-from django.core.management.utils import get_random_secret_key
-from dotenv import load_dotenv
+
+from config.runtime import (
+    build_logging_config,
+    load_profile_dotenv,
+    parse_env_bool,
+    parse_env_port,
+    resolve_data_dir,
+    resolve_hosts_and_csrf,
+    resolve_lan_remote_setup_mode,
+    resolve_runtime_profile,
+    resolve_secret_key,
+    resolve_sqlite_db_name,
+)
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Load environment variables from .env file
-load_dotenv(BASE_DIR / ".env")
+FLOWDOW_RUNTIME_PROFILE = resolve_runtime_profile()
+FLOWDOW_DATA_DIR = resolve_data_dir(FLOWDOW_RUNTIME_PROFILE, BASE_DIR)
 
+# Load profile-appropriate environment variables without leaking dev .env into desktop/lan
+load_profile_dotenv(FLOWDOW_RUNTIME_PROFILE, BASE_DIR, FLOWDOW_DATA_DIR)
 
-def _env_bool(name: str, default: bool = False) -> bool:
-    """Parses a boolean environment variable safely."""
-    raw = os.getenv(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() in ("true", "1", "yes", "on")
+_env_bool = parse_env_bool
 
 
 def _resolve_path_setting(env_name: str, default_subdir: str) -> Path:
@@ -90,29 +98,24 @@ def validate_production_settings(
 
 
 # Security settings: default DEBUG to False; enable explicitly in local .env/dev environments.
-DEBUG = _env_bool("DEBUG", default=False)
+DEBUG = parse_env_bool("DEBUG", default=False)
 
-_raw_secret_key = os.getenv("SECRET_KEY", "").strip()
-if _raw_secret_key:
-    SECRET_KEY = _raw_secret_key
-elif DEBUG:
-    # Ephemeral development secret avoids shipping any static fallback credential in code.
-    SECRET_KEY = get_random_secret_key()
-else:
-    SECRET_KEY = ""
+SECRET_KEY = resolve_secret_key(
+    profile=FLOWDOW_RUNTIME_PROFILE,
+    debug=DEBUG,
+    data_dir=FLOWDOW_DATA_DIR,
+    explicit_secret=os.getenv("SECRET_KEY", ""),
+    insecure_keys=INSECURE_SECRET_KEYS,
+)
 
-_default_allowed_hosts = "localhost,127.0.0.1" if DEBUG else ""
-ALLOWED_HOSTS = [
-    host.strip()
-    for host in os.getenv("ALLOWED_HOSTS", _default_allowed_hosts).split(",")
-    if host.strip()
-]
-if DEBUG and "testserver" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append("testserver")
-
-CSRF_TRUSTED_ORIGINS = [
-    origin.strip() for origin in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if origin.strip()
-]
+ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS, _default_allowed_hosts = resolve_hosts_and_csrf(
+    profile=FLOWDOW_RUNTIME_PROFILE,
+    debug=DEBUG,
+    raw_allowed_hosts=os.getenv("ALLOWED_HOSTS"),
+    raw_csrf_origins=os.getenv("CSRF_TRUSTED_ORIGINS"),
+    lan_auto_hosts=parse_env_bool("FLOWDOW_LAN_AUTO_HOSTS", default=True),
+    port=parse_env_port(default=8000),
+)
 
 # Application definition
 INSTALLED_APPS = [
@@ -146,6 +149,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.middleware.FirstRunSetupMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -172,9 +176,13 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # Database configuration
-# Defaults to PostgreSQL with environment-driven variables.
-# When DB_ENGINE is explicitly sqlite3 or DB_NAME points to sqlite, use SQLite.
-DB_ENGINE = os.getenv("DB_ENGINE", "django.db.backends.postgresql")
+# Defaults to PostgreSQL in prod, and isolated local-disk SQLite in desktop/lan profiles.
+_default_db_engine = (
+    "django.db.backends.sqlite3"
+    if FLOWDOW_RUNTIME_PROFILE in ("desktop", "lan")
+    else "django.db.backends.postgresql"
+)
+DB_ENGINE = os.getenv("DB_ENGINE", _default_db_engine)
 DB_NAME = os.getenv("DB_NAME", "flowdow")
 DB_USER = os.getenv("DB_USER", "flowdow")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "")
@@ -190,26 +198,35 @@ validate_production_settings(
 )
 
 DB_CONN_MAX_AGE = int(os.getenv("DB_CONN_MAX_AGE", "60"))
+SQLITE_TIMEOUT = max(1, int(os.getenv("SQLITE_TIMEOUT", "15")))
+SQLITE_TRANSACTION_MODE = (
+    os.getenv("SQLITE_TRANSACTION_MODE", "IMMEDIATE").strip().upper() or "IMMEDIATE"
+)
 
 if "sqlite3" in DB_ENGINE:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
-            "NAME": BASE_DIR / (DB_NAME if DB_NAME.endswith(".sqlite3") else f"{DB_NAME}.sqlite3"),
+            "NAME": resolve_sqlite_db_name(DB_NAME, BASE_DIR, FLOWDOW_DATA_DIR),
+            "OPTIONS": {
+                "timeout": SQLITE_TIMEOUT,
+                "transaction_mode": SQLITE_TRANSACTION_MODE,
+            },
         }
     }
 else:
-    DATABASES = {
-        "default": {
-            "ENGINE": "django.db.backends.postgresql",
-            "NAME": DB_NAME,
-            "USER": DB_USER,
-            "PASSWORD": DB_PASSWORD,
-            "HOST": DB_HOST,
-            "PORT": DB_PORT,
-            "CONN_MAX_AGE": DB_CONN_MAX_AGE,
-        }
+    _pg_config: dict = {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": DB_NAME,
+        "USER": DB_USER,
+        "PASSWORD": DB_PASSWORD,
+        "HOST": DB_HOST,
+        "PORT": DB_PORT,
+        "CONN_MAX_AGE": DB_CONN_MAX_AGE,
     }
+    if DB_CONN_MAX_AGE > 0:
+        _pg_config["CONN_HEALTH_CHECKS"] = True
+    DATABASES = {"default": _pg_config}
 
 # Custom User Model (Must be defined before first migration)
 AUTH_USER_MODEL = "accounts.User"
@@ -245,7 +262,12 @@ STATIC_ROOT = _resolve_path_setting("STATIC_ROOT", "staticfiles")
 
 # Media files (Uploaded templates, data sources, generated documents)
 MEDIA_URL = "/media/"
-MEDIA_ROOT = _resolve_path_setting("MEDIA_ROOT", "media")
+if os.getenv("MEDIA_ROOT", "").strip():
+    MEDIA_ROOT = _resolve_path_setting("MEDIA_ROOT", "media")
+elif FLOWDOW_DATA_DIR is not None:
+    MEDIA_ROOT = FLOWDOW_DATA_DIR / "media"
+else:
+    MEDIA_ROOT = BASE_DIR / "media"
 
 DEFAULT_FILE_STORAGE_BACKEND = (
     os.getenv("DEFAULT_FILE_STORAGE", "django.core.files.storage.FileSystemStorage").strip()
@@ -299,61 +321,44 @@ SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 USE_X_FORWARDED_HOST = _env_bool("USE_X_FORWARDED_HOST", default=False)
 
 if not DEBUG:
-    SESSION_COOKIE_SECURE = _env_bool("SESSION_COOKIE_SECURE", default=True)
-    CSRF_COOKIE_SECURE = _env_bool("CSRF_COOKIE_SECURE", default=True)
-    SECURE_SSL_REDIRECT = _env_bool("SECURE_SSL_REDIRECT", default=True)
+    _http_secure_default = FLOWDOW_RUNTIME_PROFILE == "prod"
+    SESSION_COOKIE_SECURE = parse_env_bool("SESSION_COOKIE_SECURE", default=_http_secure_default)
+    CSRF_COOKIE_SECURE = parse_env_bool("CSRF_COOKIE_SECURE", default=_http_secure_default)
+    SECURE_SSL_REDIRECT = parse_env_bool("SECURE_SSL_REDIRECT", default=_http_secure_default)
     SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
-    SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "31536000"))
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = _env_bool("SECURE_HSTS_INCLUDE_SUBDOMAINS", default=True)
-    SECURE_HSTS_PRELOAD = _env_bool("SECURE_HSTS_PRELOAD", default=False)
-    if _env_bool("USE_X_FORWARDED_PROTO", default=False):
+    SECURE_HSTS_SECONDS = int(
+        os.getenv("SECURE_HSTS_SECONDS", "31536000" if _http_secure_default else "0")
+    )
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = parse_env_bool(
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS", default=_http_secure_default
+    )
+    SECURE_HSTS_PRELOAD = parse_env_bool("SECURE_HSTS_PRELOAD", default=False)
+    if not SESSION_COOKIE_SECURE and FLOWDOW_RUNTIME_PROFILE in ("desktop", "lan"):
+        SECURE_CROSS_ORIGIN_OPENER_POLICY = None
+    if parse_env_bool("USE_X_FORWARDED_PROTO", default=False):
         SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Structured logging without SQL or credential exposure in production
-LOG_LEVEL = os.getenv("LOG_LEVEL", "INFO" if not DEBUG else "WARNING").upper()
-FLOWDOW_LOG_FORMAT = os.getenv("FLOWDOW_LOG_FORMAT", "standard").strip().lower()
-_active_log_formatter = "json" if FLOWDOW_LOG_FORMAT == "json" else "standard"
-LOGGING = {
-    "version": 1,
-    "disable_existing_loggers": False,
-    "formatters": {
-        "standard": {
-            "format": "%(asctime)s %(levelname)s %(name)s %(message)s",
-        },
-        "json": {
-            "()": "apps.core.logging.JsonLogFormatter",
-        },
-    },
-    "handlers": {
-        "console": {
-            "class": "logging.StreamHandler",
-            "formatter": _active_log_formatter,
-        },
-    },
-    "root": {
-        "handlers": ["console"],
-        "level": LOG_LEVEL,
-    },
-    "loggers": {
-        "django": {
-            "handlers": ["console"],
-            "level": LOG_LEVEL,
-            "propagate": False,
-        },
-        "django.db.backends": {
-            "handlers": ["console"],
-            "level": "WARNING",
-            "propagate": False,
-        },
-        "django.security": {
-            "handlers": ["console"],
-            "level": "INFO",
-            "propagate": False,
-        },
-    },
-}
+LOGGING = build_logging_config(
+    profile=FLOWDOW_RUNTIME_PROFILE,
+    debug=DEBUG,
+    data_dir=FLOWDOW_DATA_DIR,
+)
 
 # Flowdow Application Settings
 FLOWDOW_ORGANIZATION_NAME = os.getenv("FLOWDOW_ORGANIZATION_NAME", "Flowdow Workspace")
 FLOWDOW_DEFAULT_PAGE_SIZE = int(os.getenv("FLOWDOW_DEFAULT_PAGE_SIZE", "25"))
 FLOWDOW_MAX_PAGE_SIZE = int(os.getenv("FLOWDOW_MAX_PAGE_SIZE", "200"))
+
+# First-Run Web Setup Wizard Settings
+FLOWDOW_ENABLE_WEB_SETUP = parse_env_bool(
+    "FLOWDOW_WEB_SETUP",
+    default=(FLOWDOW_RUNTIME_PROFILE in ("desktop", "lan")),
+)
+FLOWDOW_LAN_REMOTE_SETUP = resolve_lan_remote_setup_mode()
+FLOWDOW_SETUP_TOKEN = os.getenv("FLOWDOW_SETUP_TOKEN", "").strip()
+FLOWDOW_SETUP_TOKEN_FILE = (
+    (FLOWDOW_DATA_DIR / ".setup_token")
+    if FLOWDOW_DATA_DIR is not None
+    else (BASE_DIR / ".flowdow_setup_token")
+)

@@ -17,7 +17,7 @@
 </head>
 <body>
 
-{% if user.is_authenticated %}
+{% if user.is_authenticated and not hide_app_shell %}
   <div class="fd-wrapper">
     <!-- Sidebar Navigation -->
     {% include "components/sidebar.html" %}

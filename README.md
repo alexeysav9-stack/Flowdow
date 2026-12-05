@@ -18,7 +18,18 @@ Designed for HR, legal, sales, finance, and operations teams, Flowdow empowers n
 
 Pre-built sample files are provided in [`examples/`](examples/).
 
-### Windows (One-Click Automatic Setup — Recommended)
+### Windows (Desktop / LAN GUI Installer & One-Click Scripts)
+
+#### Option 1 — Offline Desktop & LAN GUI App (`Flowdow-Setup.exe` / GUI Launcher)
+No Docker, terminal window, or manual `.env` editing required:
+
+1. Download **`Flowdow-Setup.exe`** from GitHub Releases (built by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user without administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow`.
+2. Launch **Flowdow** from the Desktop or Start Menu (`pythonw.exe -m launcher.gui`, no console window):
+   - **This PC Only (`desktop`):** runs privately on `127.0.0.1` (Waitress + WhiteNoise + isolated SQLite WAL database in `%LOCALAPPDATA%\Flowdow`) with zero administrator prompts and one-click ZIP backup/restore.
+   - **Organization LAN Server (`lan`):** shares `http://<LAN-IP>:<port>` with team PCs, protects remote `/setup/` initialization with a one-time `.setup_token`, configures the `FlowdowServer` Windows background service (`Automatic` startup + crash recovery) and Windows Firewall rule (`Private, Domain` TCP port) via a single UAC prompt, and optionally connects to an external **PostgreSQL** server in **Service & DB...** settings.
+3. For manual pre-release acceptance steps on clean Windows 10/11 VMs, see [`docs/WINDOWS_ACCEPTANCE_CHECKLIST.md`](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md).
+
+#### Option 2 — Repository Script Setup (`start_windows.bat`)
 
 No prior Docker, Python, or terminal experience required:
 
@@ -306,6 +317,8 @@ Flowdow uses `pytest` and `ruff`:
 Flowdow/
 ├── start_windows.bat          # One-click Windows launcher (Docker or automatic local Python+SQLite)
 ├── stop_windows.bat           # One-click Windows stopper (Docker or local background server)
+├── launcher/                  # Cross-platform runtime engine, ZIP backup, GUI launcher, tray & Win32 service
+├── packaging/                 # Portable Python 3.12 Embeddable bundle builder & Inno Setup script
 ├── scripts/                   # Platform setup helpers (windows_setup.ps1, windows/, admin_bootstrap.py)
 ├── config/                    # Core project configuration (settings, routing, wsgi, asgi)
 ├── apps/
@@ -339,6 +352,7 @@ Flowdow/
 ## Documentation
 
 - [DEPLOYMENT.md](DEPLOYMENT.md) — Production & Air-Gapped Deployment, Storage, Backup & Restore Guide
+- [docs/WINDOWS_ACCEPTANCE_CHECKLIST.md](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md) — Windows 10 / 11 Offline, Cyrillic Paths, LAN Service & Upgrade Acceptance Checklist
 - [ARCHITECTURE.md](ARCHITECTURE.md) — System Architecture, Boundaries & Layering
 - [PRD.md](PRD.md) — Product Requirements Document
 - [ROADMAP.md](ROADMAP.md) — Development Roadmap & Horizons

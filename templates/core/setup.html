@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Первичная настройка" %} — {{ APP_NAME }}{% endblock %}
+
+{% block auth_content %}
+<div class="fd-auth-card" style="max-width: 500px;">
+  {% get_current_language as CURRENT_LANGUAGE %}
+  <div class="d-flex justify-content-end mb-2">
+    <div class="dropdown">
+      <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown">
+        <i class="bi bi-translate"></i>
+        <span class="small fw-semibold">{% if CURRENT_LANGUAGE == 'ru' %}RU{% else %}EN{% endif %}</span>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+        <li>
+          <form action="{% url 'set_language' %}" method="post">
+            {% csrf_token %}
+            <input name="next" type="hidden" value="{{ request.get_full_path }}">
+            <input name="language" type="hidden" value="ru">
+            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'ru' %}active{% endif %}">
+              <span>RU Русский</span>
+              {% if CURRENT_LANGUAGE == 'ru' %}<i class="bi bi-check ms-2"></i>{% endif %}
+            </button>
+          </form>
+        </li>
+        <li>
+          <form action="{% url 'set_language' %}" method="post">
+            {% csrf_token %}
+            <input name="next" type="hidden" value="{{ request.get_full_path }}">
+            <input name="language" type="hidden" value="en">
+            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'en' %}active{% endif %}">
+              <span>EN English</span>
+              {% if CURRENT_LANGUAGE == 'en' %}<i class="bi bi-check ms-2"></i>{% endif %}
+            </button>
+          </form>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="text-center mb-4">
+    <div class="fd-brand-badge mx-auto mb-3" style="width: 48px; height: 48px; font-size: 1.5rem;">
+      <i class="bi bi-gear-wide-connected"></i>
+    </div>
+    <h4 class="fw-bold mb-1">{% trans "Первичная настройка Flowdow" %}</h4>
+    <p class="text-muted small mb-0">
+      {% if token_required %}
+        {% trans "Сервер ожидает подтверждения прав на первоначальную настройку" %}
+      {% else %}
+        {% trans "Укажите организацию и создайте учётную запись первого администратора" %}
+      {% endif %}
+    </p>
+  </div>
+
+  {% if token_required %}
+    {% if not remote_allowed %}
+      <div class="alert alert-warning py-3 small mb-0" role="alert">
+        <div class="fw-semibold mb-1">
+          <i class="bi bi-shield-lock me-1"></i>
+          {% trans "Доступ с сетевого адреса ограничен" %}
+        </div>
+        <div>
+          {% trans "Первичная настройка разрешена только локально с компьютера-сервера (http://127.0.0.1). Откройте приложение на сервере для завершения инициализации." %}
+        </div>
+      </div>
+    {% else %}
+      <div class="alert alert-info py-2 small mb-3" role="alert">
+        <i class="bi bi-shield-lock me-1"></i>
+        {% trans "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)." %}
+      </div>
+
+      {% if token_form.non_field_errors %}
+        <div class="alert alert-danger py-2 small" role="alert">
+          {% for error in token_form.non_field_errors %}
+            <div>{{ error }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      <form method="post" action="{% url 'core:setup' %}" novalidate>
+        {% csrf_token %}
+        <div class="mb-4">
+          <label for="{{ token_form.setup_token.id_for_label }}" class="form-label small fw-semibold text-muted">
+            {{ token_form.setup_token.label }}
+          </label>
+          {{ token_form.setup_token }}
+          {% for error in token_form.setup_token.errors %}
+            <div class="text-danger small mt-1">{{ error }}</div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+          <i class="bi bi-unlock me-1"></i>
+          {% trans "Подтвердить токен" %}
+        </button>
+      </form>
+    {% endif %}
+  {% else %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger py-2 small" role="alert">
+        {% for error in form.non_field_errors %}
+          <div>{{ error }}</div>
+        {% endfor %}
+      </div>
+    {% endif %}
+
+    <form method="post" action="{% url 'core:setup' %}" novalidate>
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="{{ form.organization_name.id_for_label }}" class="form-label small fw-semibold text-muted">
+          {{ form.organization_name.label }} *
+        </label>
+        {{ form.organization_name }}
+        {% for error in form.organization_name.errors %}
+          <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-3">
+        <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold text-muted">
+          {{ form.username.label }} *
+        </label>
+        {{ form.username }}
+        {% for error in form.username.errors %}
+          <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-3">
+        <label for="{{ form.email.id_for_label }}" class="form-label small fw-semibold text-muted">
+          {{ form.email.label }}
+        </label>
+        {{ form.email }}
+        {% for error in form.email.errors %}
+          <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <div class="mb-3">
+        <label for="{{ form.password1.id_for_label }}" class="form-label small fw-semibold text-muted">
+          {{ form.password1.label }} *
+        </label>
+        {{ form.password1 }}
+        {% for error in form.password1.errors %}
+          <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+        {% if password_help_texts %}
+          <ul class="form-text small text-muted mt-1 mb-0 ps-3">
+            {% for tip in password_help_texts %}
+              <li>{{ tip }}</li>
+            {% endfor %}
+          </ul>
+        {% endif %}
+      </div>
+
+      <div class="mb-4">
+        <label for="{{ form.password2.id_for_label }}" class="form-label small fw-semibold text-muted">
+          {{ form.password2.label }} *
+        </label>
+        {{ form.password2 }}
+        {% for error in form.password2.errors %}
+          <div class="text-danger small mt-1">{{ error }}</div>
+        {% endfor %}
+      </div>
+
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
+        <i class="bi bi-check2-circle me-1"></i>
+        {% trans "Завершить настройку и войти" %}
+      </button>
+    </form>
+  {% endif %}
+
+  <div class="text-center text-muted mt-4 small">
+    {% trans "Self-hosted платформа" %} &bull; v{{ APP_VERSION }}
+  </div>
+</div>
+{% endblock %}
