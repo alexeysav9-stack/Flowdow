@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import json
 import re
 import socket
@@ -427,3 +428,31 @@ def test_cli_entrypoints_and_app_close_behavior_mocked_tk(tmp_path: Path, monkey
         controller.shutdown_on_exit.assert_called_once()
         fake_root.quit.assert_called_once()
         fake_root.destroy.assert_called_once()
+
+
+def test_tk_subclasses_never_shadow_tkinter_internals_and_crash_log(tmp_path: Path, monkeypatch):
+    """Prevents Tk widget attribute collisions (e.g. self._w) and verifies pythonw crash logging."""
+    forbidden_attrs = {"_w", "tk", "master", "children", "widgetName"}
+    for view_name in ("control_view.py", "wizard_view.py", "advanced_dialog.py"):
+        tree = ast.parse((BASE_DIR / "launcher" / "gui" / view_name).read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+                targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+                for target in targets:
+                    if (
+                        isinstance(target, ast.Attribute)
+                        and isinstance(target.value, ast.Name)
+                        and target.value.id == "self"
+                    ):
+                        assert target.attr not in forbidden_attrs, (
+                            f"{view_name} assigns reserved Tkinter attribute self.{target.attr}"
+                        )
+
+    prefs_file = tmp_path / "prefs.json"
+    monkeypatch.setenv("FLOWDOW_LAUNCHER_PREFS", str(prefs_file))
+    with patch("launcher.gui.__main__.launch_gui_app", side_effect=RuntimeError("boom startup")):
+        rc = gui_cli.main([])
+        assert rc == 1
+    crash_log = prefs_file.with_name("launcher_crash.log")
+    assert crash_log.is_file()
+    assert "RuntimeError: boom startup" in crash_log.read_text(encoding="utf-8")

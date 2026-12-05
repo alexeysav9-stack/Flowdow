@@ -63,7 +63,7 @@ class ControlPanelView(tk.Frame):
             "advanced": on_open_advanced or (lambda: None),
             "provision_service": on_provision_service or (lambda: None),
         }
-        self._w: dict[str, Any] = {}
+        self._widgets: dict[str, Any] = {}
         self._build_status_card()
         self._build_action_rows()
         self._build_options_footer()
@@ -81,18 +81,18 @@ class ControlPanelView(tk.Frame):
 
         top_row = tk.Frame(card, bg=THEME["card"])
         top_row.pack(fill="x", pady=(0, 8))
-        self._w["lbl_status"] = tk.Label(
+        self._widgets["lbl_status"] = tk.Label(
             top_row, text="", bg=THEME["card"], fg=THEME["muted"], font=("Segoe UI", 9, "bold")
         )
-        self._w["lbl_status"].pack(side="left", padx=(0, 8))
-        self._w["status_badge"] = tk.Label(
+        self._widgets["lbl_status"].pack(side="left", padx=(0, 8))
+        self._widgets["status_badge"] = tk.Label(
             top_row, text="", font=("Segoe UI", 9, "bold"), padx=10, pady=3
         )
-        self._w["status_badge"].pack(side="left")
-        self._w["btn_switch_mode"] = ttk.Button(
+        self._widgets["status_badge"].pack(side="left")
+        self._widgets["btn_switch_mode"] = ttk.Button(
             top_row, text="", style="Secondary.TButton", command=self._callbacks["switch_mode"]
         )
-        self._w["btn_switch_mode"].pack(side="right")
+        self._widgets["btn_switch_mode"].pack(side="right")
 
         for key, lbl_font, val_font in (
             ("mode", ("Segoe UI", 9), ("Segoe UI", 9, "bold")),
@@ -100,17 +100,17 @@ class ControlPanelView(tk.Frame):
         ):
             row = tk.Frame(card, bg=THEME["card"])
             row.pack(fill="x", pady=(0, 4))
-            self._w[f"lbl_{key}"] = tk.Label(
+            self._widgets[f"lbl_{key}"] = tk.Label(
                 row, text="", bg=THEME["card"], fg=THEME["muted"], font=lbl_font
             )
-            self._w[f"lbl_{key}"].pack(side="left", padx=(0, 6))
-            self._w[f"val_{key}"] = tk.Label(
+            self._widgets[f"lbl_{key}"].pack(side="left", padx=(0, 6))
+            self._widgets[f"val_{key}"] = tk.Label(
                 row, text="—", bg=THEME["card"], fg=THEME["text"], font=val_font
             )
-            self._w[f"val_{key}"].pack(side="left")
+            self._widgets[f"val_{key}"].pack(side="left")
 
         self._build_lan_and_token_boxes(card)
-        self._w["err_box"] = tk.Label(
+        self._widgets["err_box"] = tk.Label(
             card,
             text="",
             bg=THEME["red_bg"],
@@ -123,17 +123,17 @@ class ControlPanelView(tk.Frame):
         )
 
     def _build_lan_and_token_boxes(self, card: tk.Frame) -> None:
-        self._w["lan_box"] = tk.Frame(card, bg=THEME["info_bg"], padx=12, pady=10)
-        self._w["lbl_lan_url"] = tk.Label(
-            self._w["lan_box"],
+        self._widgets["lan_box"] = tk.Frame(card, bg=THEME["info_bg"], padx=12, pady=10)
+        self._widgets["lbl_lan_url"] = tk.Label(
+            self._widgets["lan_box"],
             text="",
             bg=THEME["info_bg"],
             fg=THEME["info_fg"],
             font=("Segoe UI", 9, "bold"),
         )
-        self._w["lbl_lan_url"].pack(anchor="w")
+        self._widgets["lbl_lan_url"].pack(anchor="w")
 
-        lan_row = tk.Frame(self._w["lan_box"], bg=THEME["info_bg"])
+        lan_row = tk.Frame(self._widgets["lan_box"], bg=THEME["info_bg"])
         lan_row.pack(fill="x", pady=(4, 4))
         tk.Entry(
             lan_row,
@@ -145,12 +145,12 @@ class ControlPanelView(tk.Frame):
             relief="solid",
             bd=1,
         ).pack(side="left", fill="x", expand=True, padx=(0, 8), ipady=4)
-        self._w["btn_copy_link"] = ttk.Button(
+        self._widgets["btn_copy_link"] = ttk.Button(
             lan_row, text="", style="Primary.TButton", command=self._callbacks["copy_link"]
         )
-        self._w["btn_copy_link"].pack(side="right")
-        self._w["lan_notice"] = tk.Label(
-            self._w["lan_box"],
+        self._widgets["btn_copy_link"].pack(side="right")
+        self._widgets["lan_notice"] = tk.Label(
+            self._widgets["lan_box"],
             text="",
             bg=THEME["info_bg"],
             fg=THEME["info_fg"],
@@ -158,42 +158,42 @@ class ControlPanelView(tk.Frame):
             wraplength=640,
             justify="left",
         )
-        self._w["lan_notice"].pack(anchor="w")
+        self._widgets["lan_notice"].pack(anchor="w")
 
-        self._w["service_row"] = tk.Frame(self._w["lan_box"], bg=THEME["info_bg"])
-        self._w["val_service"] = tk.Label(
-            self._w["service_row"],
+        self._widgets["service_row"] = tk.Frame(self._widgets["lan_box"], bg=THEME["info_bg"])
+        self._widgets["val_service"] = tk.Label(
+            self._widgets["service_row"],
             text="",
             bg=THEME["info_bg"],
             fg=THEME["info_fg"],
             font=("Segoe UI", 8, "bold"),
             justify="left",
         )
-        self._w["val_service"].pack(side="left", fill="x", expand=True)
-        self._w["btn_service_setup"] = ttk.Button(
-            self._w["service_row"],
+        self._widgets["val_service"].pack(side="left", fill="x", expand=True)
+        self._widgets["btn_service_setup"] = ttk.Button(
+            self._widgets["service_row"],
             text="",
             style="Secondary.TButton",
             command=self._callbacks["provision_service"],
         )
 
-        self._w["token_box"] = tk.Frame(card, bg=THEME["amber_bg"], padx=12, pady=8)
-        tok_top = tk.Frame(self._w["token_box"], bg=THEME["amber_bg"])
+        self._widgets["token_box"] = tk.Frame(card, bg=THEME["amber_bg"], padx=12, pady=8)
+        tok_top = tk.Frame(self._widgets["token_box"], bg=THEME["amber_bg"])
         tok_top.pack(fill="x")
-        self._w["lbl_token"] = tk.Label(
+        self._widgets["lbl_token"] = tk.Label(
             tok_top,
             text="",
             bg=THEME["amber_bg"],
             fg=THEME["amber_fg"],
             font=("Segoe UI", 9, "bold"),
         )
-        self._w["lbl_token"].pack(side="left")
-        self._w["btn_copy_token"] = ttk.Button(
+        self._widgets["lbl_token"].pack(side="left")
+        self._widgets["btn_copy_token"] = ttk.Button(
             tok_top, text="", style="Secondary.TButton", command=self._callbacks["copy_token"]
         )
-        self._w["btn_copy_token"].pack(side="right")
+        self._widgets["btn_copy_token"].pack(side="right")
         tk.Entry(
-            self._w["token_box"],
+            self._widgets["token_box"],
             textvariable=self._token_var,
             state="readonly",
             font=("Consolas", 10),
@@ -202,8 +202,8 @@ class ControlPanelView(tk.Frame):
             relief="solid",
             bd=1,
         ).pack(fill="x", pady=(4, 2), ipady=2)
-        self._w["token_hint"] = tk.Label(
-            self._w["token_box"],
+        self._widgets["token_hint"] = tk.Label(
+            self._widgets["token_box"],
             text="",
             bg=THEME["amber_bg"],
             fg=THEME["amber_fg"],
@@ -211,7 +211,7 @@ class ControlPanelView(tk.Frame):
             wraplength=640,
             justify="left",
         )
-        self._w["token_hint"].pack(anchor="w")
+        self._widgets["token_hint"].pack(anchor="w")
 
     def _build_action_rows(self) -> None:
         actions = tk.Frame(self, bg=THEME["bg"])
@@ -223,7 +223,7 @@ class ControlPanelView(tk.Frame):
         ):
             btn = ttk.Button(actions, text="", style=style, command=self._callbacks[cb_key])
             btn.pack(side="left", padx=(0, 8))
-            self._w[key] = btn
+            self._widgets[key] = btn
 
         tools = tk.Frame(
             self,
@@ -253,9 +253,9 @@ class ControlPanelView(tk.Frame):
                     row, text="", style="Secondary.TButton", command=self._callbacks[cb_key]
                 )
                 btn.pack(side="left", padx=(0, 8))
-                self._w[key] = btn
+                self._widgets[key] = btn
 
-        self._w["pg_hint"] = tk.Label(
+        self._widgets["pg_hint"] = tk.Label(
             tools,
             text="",
             bg=THEME["card"],
@@ -268,7 +268,7 @@ class ControlPanelView(tk.Frame):
     def _build_options_footer(self) -> None:
         opts = tk.Frame(self, bg=THEME["bg"])
         opts.pack(fill="x")
-        self._w["chk_tray"] = tk.Checkbutton(
+        self._widgets["chk_tray"] = tk.Checkbutton(
             opts,
             text="",
             variable=self._tray_var,
@@ -278,9 +278,9 @@ class ControlPanelView(tk.Frame):
             font=("Segoe UI", 9),
             command=lambda: self._callbacks["tray_toggle"](self._tray_var.get()),
         )
-        self._w["chk_tray"].pack(anchor="w")
+        self._widgets["chk_tray"].pack(anchor="w")
 
-        self._w["chk_native"] = tk.Checkbutton(
+        self._widgets["chk_native"] = tk.Checkbutton(
             opts,
             text="",
             variable=self._native_var,
@@ -291,12 +291,12 @@ class ControlPanelView(tk.Frame):
             command=lambda: self._callbacks["native_toggle"](self._native_var.get()),
         )
         if is_pywebview_available():
-            self._w["chk_native"].pack(anchor="w")
+            self._widgets["chk_native"].pack(anchor="w")
 
-        self._w["lbl_data_dir"] = tk.Label(
+        self._widgets["lbl_data_dir"] = tk.Label(
             opts, text="", bg=THEME["bg"], fg=THEME["muted"], font=("Segoe UI", 8)
         )
-        self._w["lbl_data_dir"].pack(anchor="w", pady=(6, 0))
+        self._widgets["lbl_data_dir"].pack(anchor="w", pady=(6, 0))
 
     def update_view(
         self,
@@ -335,8 +335,8 @@ class ControlPanelView(tk.Frame):
             "chk_native": "chk_native_window",
         }
         for widget_key, msg_key in label_map.items():
-            self._w[widget_key].config(text=get_text(language, msg_key))
-        self._w["lbl_data_dir"].config(
+            self._widgets[widget_key].config(text=get_text(language, msg_key))
+        self._widgets["lbl_data_dir"].config(
             text=f"{get_text(language, 'lbl_data_dir')} {status.data_dir}"
         )
 
@@ -352,64 +352,64 @@ class ControlPanelView(tk.Frame):
             badge_text = get_text(language, "status_stopped")
             bg, fg = THEME["gray_bg"], THEME["gray_fg"]
 
-        self._w["status_badge"].config(text=badge_text, bg=bg, fg=fg)
-        self._w["val_mode"].config(
+        self._widgets["status_badge"].config(text=badge_text, bg=bg, fg=fg)
+        self._widgets["val_mode"].config(
             text=get_text(
                 language, "mode_lan_short" if status.profile == "lan" else "mode_desktop_short"
             )
         )
-        self._w["val_local_url"].config(text=status.local_url or "—")
+        self._widgets["val_local_url"].config(text=status.local_url or "—")
 
         is_running = status.state == "running"
-        self._w["btn_toggle"].config(
+        self._widgets["btn_toggle"].config(
             text=get_text(language, "btn_stop" if is_running else "btn_start"),
             style="Danger.TButton" if is_running else "Secondary.TButton",
         )
 
         if status.profile == "lan" and is_running and team_url:
             self._lan_url_var.set(team_url)
-            self._w["lbl_lan_url"].config(text=get_text(language, "lbl_lan_url"))
-            self._w["lan_notice"].config(
+            self._widgets["lbl_lan_url"].config(text=get_text(language, "lbl_lan_url"))
+            self._widgets["lan_notice"].config(
                 text=get_text(language, "lan_http_notice", status.port or 8000)
             )
             if service_status is not None and (os.name == "nt" or service_status.installed):
                 summary = format_service_summary(
                     service_status, lambda k, *a: get_text(language, k, *a)
                 )
-                self._w["val_service"].config(
+                self._widgets["val_service"].config(
                     text=f"{get_text(language, 'lbl_service_state')} {summary}"
                 )
                 if not (service_status.installed and service_status.firewall_configured):
-                    self._w["btn_service_setup"].pack(side="right")
+                    self._widgets["btn_service_setup"].pack(side="right")
                 else:
-                    self._w["btn_service_setup"].pack_forget()
-                self._w["service_row"].pack(fill="x", pady=(6, 0))
+                    self._widgets["btn_service_setup"].pack_forget()
+                self._widgets["service_row"].pack(fill="x", pady=(6, 0))
             else:
-                self._w["service_row"].pack_forget()
-            self._w["lan_box"].pack(fill="x", pady=(8, 4))
+                self._widgets["service_row"].pack_forget()
+            self._widgets["lan_box"].pack(fill="x", pady=(8, 4))
         else:
-            self._w["lan_box"].pack_forget()
+            self._widgets["lan_box"].pack_forget()
 
         if status.profile == "lan" and is_running and setup_token:
             self._token_var.set(setup_token)
-            self._w["lbl_token"].config(text=get_text(language, "lbl_setup_token"))
-            self._w["token_hint"].config(text=get_text(language, "setup_token_hint"))
-            self._w["token_box"].pack(fill="x", pady=(6, 4))
+            self._widgets["lbl_token"].config(text=get_text(language, "lbl_setup_token"))
+            self._widgets["token_hint"].config(text=get_text(language, "setup_token_hint"))
+            self._widgets["token_box"].pack(fill="x", pady=(6, 4))
         else:
-            self._w["token_box"].pack_forget()
+            self._widgets["token_box"].pack_forget()
 
         if status.last_error:
-            self._w["err_box"].config(text=status.last_error[-450:])
-            self._w["err_box"].pack(fill="x", pady=(8, 0))
+            self._widgets["err_box"].config(text=status.last_error[-450:])
+            self._widgets["err_box"].pack(fill="x", pady=(8, 0))
         else:
-            self._w["err_box"].pack_forget()
+            self._widgets["err_box"].pack_forget()
 
         is_pg = status.database_backend == "postgresql"
         if is_pg:
-            self._w["pg_hint"].config(text=get_text(language, "pg_backup_disabled_hint"))
-            self._w["pg_hint"].pack(anchor="w", pady=(6, 0))
+            self._widgets["pg_hint"].config(text=get_text(language, "pg_backup_disabled_hint"))
+            self._widgets["pg_hint"].pack(anchor="w", pady=(6, 0))
         else:
-            self._w["pg_hint"].pack_forget()
+            self._widgets["pg_hint"].pack_forget()
 
         btn_state = "disabled" if self._busy else "normal"
         for btn_key in (
@@ -420,7 +420,7 @@ class ControlPanelView(tk.Frame):
             "btn_advanced",
             "btn_service_setup",
         ):
-            self._w[btn_key].config(state=btn_state)
+            self._widgets[btn_key].config(state=btn_state)
         backup_state = "disabled" if (self._busy or is_pg) else "normal"
-        self._w["btn_backup"].config(state=backup_state)
-        self._w["btn_restore"].config(state=backup_state)
+        self._widgets["btn_backup"].config(state=backup_state)
+        self._widgets["btn_restore"].config(state=backup_state)

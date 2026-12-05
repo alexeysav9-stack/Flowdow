@@ -272,3 +272,15 @@ def test_inno_setup_and_github_release_workflow_contracts():
     assert "Flowdow-Setup.exe" in wf_text
     assert "SHA256SUMS.txt" in wf_text
     assert "softprops/action-gh-release" in wf_text
+
+    # Validate pyproject.toml build-system & explicit package discovery for pip install -e
+    import tomllib
+
+    pyproject = tomllib.loads((BASE_DIR / "pyproject.toml").read_text(encoding="utf-8"))
+    assert pyproject["build-system"]["build-backend"] == "setuptools.build_meta"
+    includes = pyproject["tool"]["setuptools"]["packages"]["find"]["include"]
+    for pkg_glob in ("apps*", "config*", "launcher*", "packaging*"):
+        assert pkg_glob in includes
+
+    dockerfile_text = (BASE_DIR / "Dockerfile").read_text(encoding="utf-8")
+    assert "COPY pyproject.toml README.md /app/" in dockerfile_text

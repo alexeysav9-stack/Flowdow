@@ -12,7 +12,7 @@ set "VENV_PYW=%VENV_DIR%\Scripts\pythonw.exe"
 rem Fast path: if venv already has GUI + runtime packages, launch immediately with no console.
 if exist "%VENV_PY%" (
     "%VENV_PY%" -c "import django, waitress, PIL, pystray, tkinter" >nul 2>nul
-    if "%ERRORLEVEL%"=="0" goto :launch_gui
+    if not errorlevel 1 goto :launch_gui
 )
 
 echo [Flowdow] Preparing GUI launcher environment (first run setup)...

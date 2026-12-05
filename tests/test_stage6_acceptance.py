@@ -544,4 +544,6 @@ def test_acceptance_documentation_and_repo_hygiene():
     gui_bat_text = gui_bat_bytes.decode("ascii")
     assert "-m launcher.gui" in gui_bat_text
     assert "pythonw.exe" in gui_bat_text
+    assert "if not errorlevel 1 goto :launch_gui" in gui_bat_text
+    assert 'if "%ERRORLEVEL%"=="0"' not in gui_bat_text
     assert not (BASE_DIR / "staticfiles").exists()

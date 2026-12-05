@@ -14,7 +14,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /app
 
 # Copy dependency definition and install packages
-COPY pyproject.toml /app/
+COPY pyproject.toml README.md /app/
 RUN pip install --upgrade pip && \
     pip install ".[dev]"
 
