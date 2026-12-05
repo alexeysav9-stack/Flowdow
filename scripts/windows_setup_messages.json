@@ -163,7 +163,12 @@
     "warn_docker_compose_up_retry_nobuild": "Пробуем снова без пересборки образов (код {0})...",
     "warn_docker_health_retry": "Flowdow не прошёл проверку здоровья ({0}). Перезапускаем контейнеры и пробуем снова...",
     "warn_venv_renamed": "Не удалось удалить старое окружение .venv; оно переименовано в {0}, создаём новое.",
+    "warn_venv_recreate_pip": "В виртуальном окружении .venv повреждён pip или пакеты; пересоздаём .venv заново...",
     "warn_local_server_retry": "Локальный сервер не запустился (попытка {0}). Пробуем ещё раз...",
+    "warn_local_pg_fallback": "Не удалось подключиться к PostgreSQL в локальном режиме; переключаемся на встроенную базу SQLite.",
+    "warn_docker_service_disabled": "Служба Docker Desktop отключена или не может быть запущена без прав администратора.",
+    "warn_docker_windows_containers": "Docker Desktop работает в режиме Windows-контейнеров и не смог переключиться на Linux-контейнеры.",
+    "warn_browser_open_failed": "Не удалось автоматически открыть браузер. Откройте адрес вручную: {0}",
     "err_hint_5": "  5. Нет прав администратора? Запустите start_windows.bat -Mode local (Python + SQLite, права администратора не нужны)."
   },
   "en": {
@@ -330,7 +335,12 @@
     "warn_docker_compose_up_retry_nobuild": "Retrying without rebuilding images (exit code {0})...",
     "warn_docker_health_retry": "Flowdow did not become healthy ({0}). Restarting containers and retrying...",
     "warn_venv_renamed": "Could not delete the old .venv; renamed it to {0} and a fresh environment will be created.",
+    "warn_venv_recreate_pip": "Virtual environment .venv has broken pip or packages; recreating .venv cleanly...",
     "warn_local_server_retry": "Local server did not start (attempt {0}). Retrying once...",
+    "warn_local_pg_fallback": "PostgreSQL connection failed in Local Mode; switching to built-in SQLite database.",
+    "warn_docker_service_disabled": "Docker Desktop service is disabled or cannot be started without administrator rights.",
+    "warn_docker_windows_containers": "Docker Desktop is in Windows containers mode and could not switch to Linux containers.",
+    "warn_browser_open_failed": "Could not open the browser automatically. Open {0} manually.",
     "err_hint_5": "  5. No administrator rights? Run start_windows.bat -Mode local (Python + SQLite, no admin needed)."
   }
 }

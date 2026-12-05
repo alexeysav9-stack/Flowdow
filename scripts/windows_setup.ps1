@@ -22,7 +22,13 @@ catch {
 $OutputEncoding = $Utf8NoBom
 
 try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $proto = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    try {
+        $proto = $proto -bor ([Net.SecurityProtocolType]12288)
+    }
+    catch {
+    }
+    [Net.ServicePointManager]::SecurityProtocol = $proto
 }
 catch {
 }
@@ -85,7 +91,16 @@ function Get-DockerStateReason {
 function Stop-ProjectDockerLeftovers {
     try {
         if (Test-DockerDaemon) {
-            [void](Stop-DockerContainers)
+            $stopped = Stop-DockerContainers
+            if ((-not $stopped) -and ($null -ne (Get-ComposeInvocation))) {
+                Push-Location $ProjectRoot
+                try {
+                    [void](Invoke-ComposeQuiet -Arguments @("down", "--remove-orphans"))
+                }
+                finally {
+                    Pop-Location
+                }
+            }
         }
     }
     catch {
@@ -94,6 +109,7 @@ function Stop-ProjectDockerLeftovers {
 }
 
 try {
+    Clear-ConflictingEnvVars
     $env:PYTHONUTF8 = "1"
     $env:PYTHONIOENCODING = "utf-8"
     [System.IO.File]::WriteAllText($LogFile, "", $Utf8NoBom)
@@ -175,12 +191,8 @@ try {
             $wr = Invoke-NativeQuiet -FilePath "docker" -Arguments @("ps", "-q", "-f", "name=^flowdow-web$")
             if (-not [string]::IsNullOrWhiteSpace($wr.Output)) {
                 $existingDirRaw = Get-DockerContainerWorkingDir -ContainerName "flowdow-web"
-                if (-not [string]::IsNullOrWhiteSpace($existingDirRaw)) {
-                    $existingDir = $existingDirRaw.TrimEnd('\', '/')
-                    $currentDirNorm = $ProjectRoot.TrimEnd('\', '/')
-                    if ($existingDir.Replace('\', '/') -eq $currentDirNorm.Replace('\', '/')) {
-                        $dockerWebRunning = $true
-                    }
+                if ((Test-SameProjectDirectory -ContainerDirRaw $existingDirRaw) -and ($null -ne (Get-ComposeInvocation))) {
+                    $dockerWebRunning = $true
                 }
             }
         }
@@ -309,7 +321,12 @@ try {
     Write-Host ""
 
     if (-not $NoBrowser) {
-        Start-Process $appUrl | Out-Null
+        try {
+            Start-Process $appUrl | Out-Null
+        }
+        catch {
+            Write-Warn (Msg "warn_browser_open_failed" @($appUrl))
+        }
     }
     if (-not $NoPause -and (-not [Console]::IsInputRedirected)) {
         [void](Read-Host (Msg "prompt_finish"))

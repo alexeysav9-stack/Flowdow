@@ -207,6 +207,38 @@ def test_windows_setup_supports_local_fallback_and_stop():
     assert "*.ps1 text eol=crlf" in gitattributes
 
 
+def test_windows_setup_resilience_guards_and_first_run_fixes():
+    """Verifies path quoting, env isolation, non-admin outdated-Docker skip, and crash-loop checks."""
+    common_text = (PS_MODULES_DIR / "common.ps1").read_text(encoding="ascii")
+    docker_text = (PS_MODULES_DIR / "docker.ps1").read_text(encoding="ascii")
+    local_text = (PS_MODULES_DIR / "local_python.ps1").read_text(encoding="ascii")
+    setup_text = PS_SCRIPT.read_text(encoding="ascii")
+
+    # Path-with-spaces argument quoting and safe port/env parsing
+    assert "function Format-WindowsCommandLineArgs" in common_text
+    assert "function Get-EnvIntValue" in common_text
+    assert "function Clear-ConflictingEnvVars" in common_text
+    assert "Clear-ConflictingEnvVars" in setup_text
+    assert "PYTHONHOME" in common_text and "PYTHONPATH" in common_text
+    assert "0xFEFF" in common_text
+    assert "curl.exe" in common_text
+
+    # Outdated/disabled Docker without admin does not trigger UAC or 180s dead waits
+    assert "Test-DockerServiceDisabled" in docker_text
+    assert "Test-DockerMissingDockerUsersGroup" in docker_text
+    assert "Test-SameProjectDirectory" in docker_text
+    assert "RestartCount" in docker_text
+    assert "Ensure-LinuxContainersMode" in docker_text
+
+    # Local venv self-healing, sqlite fallback on postgres migrate error, and valid import check
+    assert "New-LocalVenvAndPip" in local_text
+    assert "warn_venv_recreate_pip" in local_text
+    assert "warn_local_pg_fallback" in local_text
+    import_match = re.search(r'\$importCheck\s*=\s*"([^"]+)"', local_text)
+    assert import_match is not None
+    ast.parse(import_match.group(1))
+
+
 @pytest.mark.django_db
 def test_admin_bootstrap_check_and_create_handles_bom_and_validation(capsys, monkeypatch):
     """Tests admin_bootstrap check/create flows including BOM tolerance and error codes."""

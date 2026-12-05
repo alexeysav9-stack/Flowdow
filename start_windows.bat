@@ -77,6 +77,7 @@ echo.
 set "RETRY_LOCAL="
 set /p "RETRY_LOCAL=Retry now in Local Mode? [Y/n]: "
 if /I "%RETRY_LOCAL%"=="n" goto :finish_error
+if /I "%RETRY_LOCAL%"=="no" goto :finish_error
 
 echo.
 echo Restarting setup in Local Mode...

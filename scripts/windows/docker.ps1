@@ -115,7 +115,7 @@ function New-ComposeV1CompatFile {
     try {
         $raw = [System.IO.File]::ReadAllText($source, [System.Text.Encoding]::UTF8)
         if ($raw -notmatch "(?m)^\s*version\s*:") {
-            $raw = "version: `"2.4`"`n" + $raw.Replace("`r`n", "`n")
+            $raw = "version: `"2.1`"`n" + $raw.Replace("`r`n", "`n")
         }
         [System.IO.File]::WriteAllText($destination, $raw, $Utf8NoBom)
         return $destination
@@ -194,11 +194,6 @@ function Invoke-ComposeStreaming {
 }
 
 function Get-DockerDesktopVersion {
-    $exe = Find-DockerDesktopExe
-    if ($null -ne $exe) {
-        $version = Get-FileVersion -PathValue $exe
-        if ($null -ne $version) { return $version }
-    }
     foreach ($key in @(
         "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Docker Desktop",
         "HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\Docker Desktop",
@@ -218,6 +213,11 @@ function Get-DockerDesktopVersion {
         catch {
         }
     }
+    $exe = Find-DockerDesktopExe
+    if ($null -ne $exe) {
+        $version = Get-FileVersion -PathValue $exe
+        if ($null -ne $version) { return $version }
+    }
     return $null
 }
 
@@ -232,10 +232,41 @@ function Test-DockerAccessDenied {
     $res = Invoke-NativeQuiet -FilePath "docker" -Arguments @("info")
     if ($res.ExitCode -eq 0) { return $false }
     $text = $res.Output.ToLowerInvariant()
-    foreach ($needle in @("permission denied", "access is denied", "unauthorized")) {
+    $ruDenied1 = [regex]::Unescape("\u043e\u0442\u043a\u0430\u0437\u0430\u043d\u043e \u0432 \u0434\u043e\u0441\u0442\u0443\u043f\u0435")
+    $ruDenied2 = [regex]::Unescape("\u0434\u043e\u0441\u0442\u0443\u043f \u0437\u0430\u043f\u0440\u0435\u0449\u0435\u043d")
+    $ruDenied3 = [regex]::Unescape("\u0434\u043e\u0441\u0442\u0443\u043f \u0437\u0430\u043f\u0440\u0435\u0449\u0451\u043d")
+    foreach ($needle in @("permission denied", "access is denied", "unauthorized", "docker-users", $ruDenied1, $ruDenied2, $ruDenied3)) {
         if ($text.Contains($needle)) { return $true }
     }
     return $false
+}
+
+function Test-DockerServiceDisabled {
+    try {
+        $svc = Get-Service -Name "com.docker.service" -ErrorAction SilentlyContinue
+        if ($null -ne $svc) {
+            if ($svc.StartType -eq [System.ServiceProcess.ServiceStartMode]::Disabled) {
+                return $true
+            }
+        }
+    }
+    catch {
+    }
+    return $false
+}
+
+function Test-DockerMissingDockerUsersGroup {
+    try {
+        $nt = New-Object System.Security.Principal.NTAccount("docker-users")
+        $sid = $nt.Translate([System.Security.Principal.SecurityIdentifier])
+        if ($null -eq $sid) { return $false }
+        $identity = [System.Security.Principal.WindowsIdentity]::GetCurrent()
+        if ($null -eq $identity -or $null -eq $identity.Groups) { return $false }
+        return (-not $identity.Groups.Contains($sid))
+    }
+    catch {
+        return $false
+    }
 }
 
 function Test-DockerProcessesAlive {
@@ -268,8 +299,14 @@ function Ensure-LinuxContainersMode {
     if ($osTypeRes.ExitCode -eq 0 -and $osType -eq "linux") {
         return $true
     }
-    $dockerCliExe = Join-Path $env:ProgramFiles "Docker\Docker\DockerCli.exe"
-    if (Test-Path -LiteralPath $dockerCliExe) {
+    $dockerCliCandidates = New-Object System.Collections.Generic.List[string]
+    $desktopExe = Find-DockerDesktopExe
+    if ($null -ne $desktopExe) {
+        $dockerCliCandidates.Add((Join-Path (Split-Path -Parent $desktopExe) "DockerCli.exe"))
+    }
+    $dockerCliCandidates.Add((Join-Path $env:ProgramFiles "Docker\Docker\DockerCli.exe"))
+    $dockerCliExe = $dockerCliCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if ($null -ne $dockerCliExe) {
         Write-Log "Docker is in '$osType' mode; switching to Linux containers..."
         $switchRes = Invoke-NativeQuiet -FilePath $dockerCliExe -Arguments @("-SwitchLinuxEngine")
         Write-Log "SwitchLinuxEngine exit=$($switchRes.ExitCode) out=$($switchRes.Output)"
@@ -362,7 +399,19 @@ function Install-DockerDesktop {
     }
     $isAdmin = Test-IsAdmin
 
-    if (-not $Upgrade -and $isAdmin) {
+    if (-not $isAdmin) {
+        Write-Warn (Msg "warn_docker_install_needs_admin")
+        return "NO_ADMIN"
+    }
+
+    if ($Upgrade) {
+        foreach ($procName in @("Docker Desktop", "com.docker.backend", "Docker Desktop Backend")) {
+            Get-Process -Name $procName -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        Start-Sleep -Seconds 2
+    }
+
+    if (-not $Upgrade) {
         $wslCmd = Get-Command wsl.exe -ErrorAction SilentlyContinue
         if ($null -ne $wslCmd) {
             Write-Host (Msg "info_wsl_checking")
@@ -370,7 +419,7 @@ function Install-DockerDesktop {
             if ($wslCheck.ExitCode -ne 0) {
                 Write-Warn (Msg "warn_wsl_configuring")
                 try {
-                    $wslProc = Start-Process -FilePath "wsl.exe" -ArgumentList "--install", "--no-distribution" -Verb RunAs -Wait -PassThru
+                    $wslProc = Start-Process -FilePath "wsl.exe" -ArgumentList "--install --no-distribution" -Wait -PassThru
                     $wslCode = 0
                     try {
                         if ($null -ne $wslProc -and $null -ne $wslProc.ExitCode) { $wslCode = [int]$wslProc.ExitCode }
@@ -391,43 +440,45 @@ function Install-DockerDesktop {
     $installed = $false
     $winget = Get-Command winget -ErrorAction SilentlyContinue
     if ($null -ne $winget) {
-        if ($Upgrade) {
-            Write-Host (Msg "info_winget_docker_upgrade")
-            $wgArgs = @(
-                "upgrade", "--id", "Docker.DockerDesktop", "-e",
-                "--accept-package-agreements", "--accept-source-agreements", "--silent"
-            )
+        $wgProbe = Invoke-NativeQuiet -FilePath "winget" -Arguments @("--version")
+        if ($wgProbe.ExitCode -eq 0) {
+            if ($Upgrade) {
+                Write-Host (Msg "info_winget_docker_upgrade")
+                $wgArgs = @(
+                    "upgrade", "--id", "Docker.DockerDesktop", "-e",
+                    "--accept-package-agreements", "--accept-source-agreements", "--silent"
+                )
+            }
+            else {
+                Write-Host (Msg "info_winget_docker")
+                $wgArgs = @(
+                    "install", "--id", "Docker.DockerDesktop", "-e",
+                    "--accept-package-agreements", "--accept-source-agreements", "--silent"
+                )
+            }
+            $wgRes = Invoke-ProcessWithProgress -FilePath "winget" -Arguments $wgArgs -Label (Msg "prog_docker_install") -TimeoutSec 360 -CaptureOutput
+            $wgCode = [int]$wgRes.ExitCode
+            Write-Log "winget docker exit=$wgCode (upgrade=$Upgrade) out=$($wgRes.Output)"
+            Refresh-SessionPath
+            if ($wgCode -eq 0) {
+                $installed = $true
+                if ($Upgrade) { Write-Ok (Msg "ok_winget_docker_upgraded") }
+                else { Write-Ok (Msg "ok_winget_docker") }
+            }
+            elseif (-not $Upgrade -and ($null -ne (Find-DockerDesktopExe))) {
+                $installed = $true
+                Write-Ok (Msg "ok_winget_docker")
+            }
+            else {
+                Write-Warn (Msg "warn_winget_docker_fail" @($wgCode))
+            }
         }
         else {
-            Write-Host (Msg "info_winget_docker")
-            $wgArgs = @(
-                "install", "--id", "Docker.DockerDesktop", "-e",
-                "--accept-package-agreements", "--accept-source-agreements", "--silent"
-            )
-        }
-        $wgCode = Invoke-NativeStreaming -FilePath "winget" -Arguments $wgArgs
-        Write-Log "winget docker exit=$wgCode (upgrade=$Upgrade)"
-        Refresh-SessionPath
-        if ($wgCode -eq 0) {
-            $installed = $true
-            if ($Upgrade) { Write-Ok (Msg "ok_winget_docker_upgraded") }
-            else { Write-Ok (Msg "ok_winget_docker") }
-        }
-        elseif (-not $Upgrade -and ($null -ne (Find-DockerDesktopExe))) {
-            $installed = $true
-            Write-Ok (Msg "ok_winget_docker")
-        }
-        else {
-            Write-Warn (Msg "warn_winget_docker_fail" @($wgCode))
+            Write-Log "winget probe failed (exit=$($wgProbe.ExitCode)); skipping winget for Docker."
         }
     }
 
     if (-not $installed) {
-        if ($Upgrade -and (-not $isAdmin)) {
-            Write-Warn (Msg "warn_docker_install_needs_admin")
-            return "NO_ADMIN"
-        }
-
         $arch = Get-EffectiveArch
         if ($arch -eq "x86") {
             return "INSTALL_FAILED"
@@ -445,7 +496,7 @@ function Install-DockerDesktop {
             Write-Host (Msg "info_running_docker_installer")
         }
         try {
-            $procRes = Invoke-ProcessWithProgress -FilePath $installerPath -Arguments @("install", "--accept-license") -Label (Msg "prog_docker_install") -RunAs
+            $procRes = Invoke-ProcessWithProgress -FilePath $installerPath -Arguments @("install", "--accept-license") -Label (Msg "prog_docker_install")
         }
         catch {
             Write-Warn (Msg "warn_uac_cancelled")
@@ -484,7 +535,10 @@ function Invoke-DockerInstaller {
 }
 
 function Start-DockerDesktopApp {
-    param([string]$Exe)
+    param(
+        [string]$Exe,
+        [int]$TimeoutSec = 150
+    )
 
     if ([string]::IsNullOrWhiteSpace($Exe)) { return $false }
 
@@ -499,17 +553,19 @@ function Start-DockerDesktopApp {
     }
     Write-Warn (Msg "warn_docker_accept_license")
 
-    $timeoutSec = 180
-    $restartAfterSec = 60
+    $restartAfterSec = 20
     $restarted = $false
+    $restartedAt = [DateTime]::UtcNow
     $startedAt = [DateTime]::UtcNow
-    $deadline = $startedAt.AddSeconds($timeoutSec)
+    $deadline = $startedAt.AddSeconds($TimeoutSec)
 
     while (-not (Test-DockerDaemon)) {
         $now = [DateTime]::UtcNow
         $elapsedSec = [int][math]::Floor(($now - $startedAt).TotalSeconds)
-        if ((-not $restarted) -and $elapsedSec -ge $restartAfterSec -and (-not (Test-DockerProcessesAlive -LaunchedProcess $launchedProc))) {
+        $alive = Test-DockerProcessesAlive -LaunchedProcess $launchedProc
+        if ((-not $restarted) -and $elapsedSec -ge $restartAfterSec -and (-not $alive)) {
             $restarted = $true
+            $restartedAt = $now
             Clear-InlineProgress
             Write-Warn (Msg "warn_docker_restart_attempt")
             try {
@@ -517,8 +573,15 @@ function Start-DockerDesktopApp {
             }
             catch {
                 Write-Log "Second Docker Desktop launch failed: $($_.Exception.Message)"
+                return $false
             }
             Start-Sleep -Seconds 3
+            continue
+        }
+        if ($restarted -and (-not $alive) -and (($now - $restartedAt).TotalSeconds -ge 20)) {
+            Clear-InlineProgress
+            Write-Log "Docker Desktop processes exited again after retry; aborting wait early."
+            return $false
         }
         if ($now -ge $deadline) {
             Clear-InlineProgress
@@ -526,8 +589,8 @@ function Start-DockerDesktopApp {
             Write-Log "WSL status on Docker timeout: $($wslStatus.Output)"
             return $false
         }
-        $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
-        Show-InlineProgress -Label (Msg "prog_docker_start") -Percent $pct -Detail "${elapsedSec}s / ${timeoutSec}s"
+        $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $TimeoutSec))
+        Show-InlineProgress -Label (Msg "prog_docker_start") -Percent $pct -Detail "${elapsedSec}s / ${TimeoutSec}s"
         Start-Sleep -Seconds 2
     }
 
@@ -564,23 +627,33 @@ function Ensure-DockerReady {
         $versionText = if ($null -ne $state.DesktopVersion) { $state.DesktopVersion.ToString() } else { "unknown" }
         Write-Warn (Msg "warn_docker_outdated" @($versionText, (Get-MinDockerDesktopVersion).ToString()))
         $usableNow = ($state.DaemonRunning -and $null -ne $state.Compose)
-        if ($AllowUpgrade -and $isAdmin -and (-not $usableNow)) {
-            $upgradeState = Invoke-DockerInstaller -Upgrade
-            if ($upgradeState -eq "OK" -or $upgradeState -eq "REBOOT_REQUIRED") {
-                Write-Ok (Msg "ok_docker_upgraded")
-                Refresh-SessionPath
-                $script:ComposeInvocation = $null
-                $state = Get-DockerReadiness
-                if ($upgradeState -eq "REBOOT_REQUIRED" -and (-not $state.DaemonRunning)) {
-                    return "REBOOT_REQUIRED"
+        if (-not $usableNow) {
+            if ($AllowUpgrade -and $isAdmin) {
+                $upgradeState = Invoke-DockerInstaller -Upgrade
+                if ($upgradeState -eq "OK" -or $upgradeState -eq "REBOOT_REQUIRED") {
+                    Write-Ok (Msg "ok_docker_upgraded")
+                    Refresh-SessionPath
+                    $script:ComposeInvocation = $null
+                    $state = Get-DockerReadiness
+                    if ($upgradeState -eq "REBOOT_REQUIRED" -and (-not $state.DaemonRunning)) {
+                        return "REBOOT_REQUIRED"
+                    }
+                }
+                else {
+                    Write-Warn (Msg "warn_docker_upgrade_failed" @($upgradeState))
+                    if (-not $state.DaemonRunning) {
+                        if ($upgradeState -eq "NO_ADMIN") { return "NO_ADMIN" }
+                        return "OUTDATED"
+                    }
                 }
             }
-            else {
-                Write-Warn (Msg "warn_docker_upgrade_failed" @($upgradeState))
+            elseif ((-not $isAdmin) -and (-not $state.DaemonRunning)) {
+                Write-Log "Docker Desktop is outdated and not running without admin rights; skipping launch."
+                return "OUTDATED"
             }
-        }
-        else {
-            Write-Log "Docker Desktop upgrade skipped (admin=$isAdmin, allowUpgrade=$AllowUpgrade, usable=$usableNow)"
+            else {
+                Write-Log "Docker Desktop upgrade skipped (admin=$isAdmin, allowUpgrade=$AllowUpgrade, usable=$usableNow)"
+            }
         }
     }
 
@@ -589,8 +662,18 @@ function Ensure-DockerReady {
         return "NOT_INSTALLED"
     }
 
-    if ((-not $state.DaemonRunning) -and $state.AccessDenied) {
-        if (-not $isAdmin) { return "ACCESS_DENIED" }
+    if ((-not $state.DaemonRunning) -and $state.AccessDenied -and (-not $isAdmin)) {
+        return "ACCESS_DENIED"
+    }
+
+    if ((-not $state.DaemonRunning) -and (-not $isAdmin)) {
+        if (Test-DockerServiceDisabled) {
+            Write-Warn (Msg "warn_docker_service_disabled")
+            return "NO_ADMIN"
+        }
+        if (Test-DockerMissingDockerUsersGroup) {
+            return "ACCESS_DENIED"
+        }
     }
 
     if (-not $state.DaemonRunning) {
@@ -609,13 +692,15 @@ function Ensure-DockerReady {
             }
         }
         else {
-            if (-not (Start-DockerDesktopApp -Exe $dockerExe)) {
-                if ($state.AccessDenied) { return "ACCESS_DENIED" }
+            $startTimeout = if ($isAdmin) { 150 } else { 90 }
+            if (-not (Start-DockerDesktopApp -Exe $dockerExe -TimeoutSec $startTimeout)) {
+                if (Test-DockerAccessDenied -or $state.AccessDenied) { return "ACCESS_DENIED" }
                 if ($state.Outdated) { return "OUTDATED" }
                 return "NOT_RUNNING"
             }
             $state = Get-DockerReadiness
             if (-not $state.DaemonRunning) {
+                if ($state.AccessDenied) { return "ACCESS_DENIED" }
                 if ($state.Outdated) { return "OUTDATED" }
                 return "NOT_RUNNING"
             }
@@ -646,7 +731,10 @@ function Ensure-DockerReady {
         Write-Warn (Msg "warn_docker_compose_v1")
     }
 
-    [void](Ensure-LinuxContainersMode)
+    if (-not (Ensure-LinuxContainersMode)) {
+        Write-Warn (Msg "warn_docker_windows_containers")
+        return "NOT_RUNNING"
+    }
     Write-Ok (Msg "ok_docker_ready")
     return "OK"
 }
@@ -670,6 +758,14 @@ function Get-DockerContainerWorkingDir {
     return $null
 }
 
+function Test-SameProjectDirectory {
+    param([string]$ContainerDirRaw)
+    if ([string]::IsNullOrWhiteSpace($ContainerDirRaw)) { return $false }
+    $existingNorm = (Resolve-FullPathNo83 -PathValue $ContainerDirRaw).TrimEnd('\', '/').Replace('\', '/')
+    $currentNorm = (Resolve-FullPathNo83 -PathValue $ProjectRoot).TrimEnd('\', '/').Replace('\', '/')
+    return [string]::Equals($existingNorm, $currentNorm, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
 function Resolve-ContainerAndPorts {
     param([string]$EnvPath)
     Write-Step (Msg "step_ports_check")
@@ -677,18 +773,14 @@ function Resolve-ContainerAndPorts {
     foreach ($cName in @("flowdow-web", "flowdow-db")) {
         $existingDirRaw = Get-DockerContainerWorkingDir -ContainerName $cName
         if (-not [string]::IsNullOrWhiteSpace($existingDirRaw)) {
-            $existingDir = $existingDirRaw.TrimEnd('\', '/')
-            $currentDirNorm = $ProjectRoot.TrimEnd('\', '/')
-            if ($existingDir.Replace('\', '/') -ne $currentDirNorm.Replace('\', '/')) {
-                throw (Msg "err_container_other_dir" @($cName, $existingDir))
+            if (-not (Test-SameProjectDirectory -ContainerDirRaw $existingDirRaw)) {
+                throw (Msg "err_container_other_dir" @($cName, $existingDirRaw))
             }
         }
     }
 
     $webRunning = Invoke-NativeQuiet -FilePath "docker" -Arguments @("ps", "-q", "-f", "name=^flowdow-web$")
-    $appPortRaw = Get-EnvValue -EnvPath $EnvPath -Key "APP_PORT" -Default "8000"
-    $appPort = 8000
-    [void][int]::TryParse($appPortRaw, [ref]$appPort)
+    $appPort = Get-EnvIntValue -EnvPath $EnvPath -Key "APP_PORT" -Default 8000
 
     if ([string]::IsNullOrWhiteSpace($webRunning.Output) -and (Test-PortListening -Port $appPort)) {
         $freeWebPort = Find-FreePort -StartPort 8001 -EndPort 8030
@@ -698,9 +790,7 @@ function Resolve-ContainerAndPorts {
     }
 
     $dbRunning = Invoke-NativeQuiet -FilePath "docker" -Arguments @("ps", "-q", "-f", "name=^flowdow-db$")
-    $hostDbPortRaw = Get-EnvValue -EnvPath $EnvPath -Key "HOST_DB_PORT" -Default "5432"
-    $hostDbPort = 5432
-    [void][int]::TryParse($hostDbPortRaw, [ref]$hostDbPort)
+    $hostDbPort = Get-EnvIntValue -EnvPath $EnvPath -Key "HOST_DB_PORT" -Default 5432
 
     if ([string]::IsNullOrWhiteSpace($dbRunning.Output) -and (Test-PortListening -Port $hostDbPort)) {
         $freeDbPort = Find-FreePort -StartPort 5433 -EndPort 5460
@@ -724,7 +814,7 @@ function Wait-ForDockerAppHealthy {
     param([int]$AppPort)
     Write-Step (Msg "step_wait_healthy")
     $healthUrl = "http://127.0.0.1:$AppPort/health/"
-    $timeoutSec = 300
+    $timeoutSec = 240
     $startedAt = [DateTime]::UtcNow
     $deadline = $startedAt.AddSeconds($timeoutSec)
 
@@ -735,12 +825,17 @@ function Wait-ForDockerAppHealthy {
             Write-Ok (Msg "ok_app_healthy" @($healthUrl))
             return
         }
-        $state = Invoke-NativeQuiet -FilePath "docker" -Arguments @("inspect", "-f", "{{.State.Status}}", "flowdow-web")
-        $status = $state.Output.Trim()
-        if ($state.ExitCode -eq 0 -and $status -in @("exited", "dead")) {
-            Clear-InlineProgress
-            Write-DockerLogsTail
-            throw (Msg "err_container_exited" @($LogFile))
+        $state = Invoke-NativeQuiet -FilePath "docker" -Arguments @("inspect", "-f", "{{.State.Status}}|{{.RestartCount}}|{{.State.ExitCode}}", "flowdow-web")
+        if ($state.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($state.Output)) {
+            $parts = @($state.Output.Trim() -split "\|")
+            $status = ([string]$parts[0]).Trim().ToLowerInvariant()
+            $restarts = 0
+            if ($parts.Count -ge 2) { [void][int]::TryParse([string]$parts[1], [ref]$restarts) }
+            if ($status -in @("exited", "dead") -or ($status -eq "restarting" -and $restarts -ge 1) -or $restarts -ge 2) {
+                Clear-InlineProgress
+                Write-DockerLogsTail
+                throw (Msg "err_container_exited" @($LogFile))
+            }
         }
         $elapsedSec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
         $pct = [int][math]::Min(99, [math]::Floor(($elapsedSec * 100) / $timeoutSec))
@@ -774,14 +869,18 @@ function Start-DockerFlowdowServer {
             $upCode = Invoke-ComposeStreaming -Arguments @("up", "-d", "--build")
         }
         if ($upCode -ne 0) {
-            Write-Warn (Msg "warn_docker_compose_up_retry_nobuild" @($upCode))
-            $upCode = Invoke-ComposeStreaming -Arguments @("up", "-d")
+            $imgCheck = Invoke-ComposeQuiet -Arguments @("images", "-q", "web")
+            if ($imgCheck.ExitCode -eq 0 -and -not [string]::IsNullOrWhiteSpace($imgCheck.Output)) {
+                Write-Warn (Msg "warn_docker_compose_up_retry_nobuild" @($upCode))
+                $upCode = Invoke-ComposeStreaming -Arguments @("up", "-d")
+            }
         }
         if ($upCode -ne 0) {
             throw (Msg "err_docker_compose_up" @($upCode))
         }
 
         $healthy = $false
+        $crashMsg = Msg "err_container_exited" @($LogFile)
         for ($attempt = 1; $attempt -le 2; $attempt++) {
             try {
                 Wait-ForDockerAppHealthy -AppPort $appPort
@@ -789,14 +888,14 @@ function Start-DockerFlowdowServer {
                 break
             }
             catch {
-                if ($attempt -ge 2) { throw }
+                if ($attempt -ge 2 -or $_.Exception.Message -eq $crashMsg) { throw }
                 Write-Warn (Msg "warn_docker_health_retry" @($_.Exception.Message))
                 [void](Invoke-ComposeQuiet -Arguments @("up", "-d"))
                 Start-Sleep -Seconds 3
             }
         }
         if (-not $healthy) {
-            throw (Msg "err_app_timeout" @("http://127.0.0.1:$appPort/health/", 300))
+            throw (Msg "err_app_timeout" @("http://127.0.0.1:$appPort/health/", 240))
         }
 
         Write-Step (Msg "step_migrations")
@@ -826,13 +925,9 @@ function Stop-DockerContainers {
     $containerExists = $false
     foreach ($cName in @("flowdow-web", "flowdow-db")) {
         $existingDirRaw = Get-DockerContainerWorkingDir -ContainerName $cName
-        if (-not [string]::IsNullOrWhiteSpace($existingDirRaw)) {
-            $existingDir = $existingDirRaw.TrimEnd('\', '/')
-            $currentDirNorm = $ProjectRoot.TrimEnd('\', '/')
-            if ($existingDir.Replace('\', '/') -eq $currentDirNorm.Replace('\', '/')) {
-                $containerExists = $true
-                break
-            }
+        if (Test-SameProjectDirectory -ContainerDirRaw $existingDirRaw) {
+            $containerExists = $true
+            break
         }
     }
     if (-not $containerExists) { return $false }
@@ -840,7 +935,7 @@ function Stop-DockerContainers {
     if ($null -ne (Get-ComposeInvocation)) {
         Push-Location $ProjectRoot
         try {
-            $downRes = Invoke-ComposeQuiet -Arguments @("down")
+            $downRes = Invoke-ComposeQuiet -Arguments @("down", "--remove-orphans")
             if ($downRes.ExitCode -eq 0) {
                 Write-Ok (Msg "ok_stopped_docker")
                 return $true

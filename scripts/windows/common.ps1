@@ -1,8 +1,16 @@
 $script:TrackedEnvKeys = @(
     "PYTHONUTF8", "PYTHONIOENCODING", "PYTHONUNBUFFERED", "DJANGO_SETTINGS_MODULE",
+    "PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV",
+    "PIP_USER", "PIP_REQUIRE_VIRTUALENV", "PIP_NO_INDEX", "PIP_INDEX_URL",
     "DEBUG", "SECRET_KEY", "ALLOWED_HOSTS",
     "DB_ENGINE", "DB_NAME", "DB_USER", "DB_PASSWORD", "DB_HOST", "DB_PORT",
+    "APP_PORT", "HOST_DB_PORT", "COMPOSE_PROJECT_NAME",
     "MEDIA_ROOT", "STATIC_ROOT", "FLOWDOW_ADMIN_PAYLOAD_B64"
+)
+
+$script:ConflictingEnvKeys = @(
+    "PYTHONHOME", "PYTHONPATH", "VIRTUAL_ENV",
+    "PIP_USER", "PIP_REQUIRE_VIRTUALENV", "PIP_NO_INDEX"
 )
 
 function Save-ProcessEnvVars {
@@ -18,6 +26,12 @@ function Restore-ProcessEnvVars {
     if ($null -eq $Saved) { return }
     foreach ($key in $Saved.Keys) {
         [Environment]::SetEnvironmentVariable($key, $Saved[$key], "Process")
+    }
+}
+
+function Clear-ConflictingEnvVars {
+    foreach ($key in $script:ConflictingEnvKeys) {
+        [Environment]::SetEnvironmentVariable($key, $null, "Process")
     }
 }
 
@@ -45,12 +59,21 @@ function Get-FileVersion {
         if (-not (Test-Path -LiteralPath $PathValue)) { return $null }
         $info = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($PathValue)
         if ($null -eq $info) { return $null }
-        foreach ($raw in @($info.ProductVersion, $info.FileVersion)) {
+        $parsedList = New-Object System.Collections.Generic.List[System.Version]
+        foreach ($raw in @($info.FileVersion, $info.ProductVersion)) {
             if ([string]::IsNullOrWhiteSpace($raw)) { continue }
             $parts = @(([string]$raw) -split "[+\s]")
             $clean = ([string]$parts[0]).Trim()
             $parsed = New-Object System.Version(0, 0)
-            if ([Version]::TryParse($clean, [ref]$parsed)) { return $parsed }
+            if ([Version]::TryParse($clean, [ref]$parsed)) {
+                $parsedList.Add($parsed)
+            }
+        }
+        if ($parsedList.Count -gt 0) {
+            # Prefer real product versions (>= 2.0) over wrapper placeholders like 1.0.0.0 / 0.0.0.0.
+            $nonDummy = $parsedList | Where-Object { $_.Major -ge 2 } | Select-Object -First 1
+            if ($null -ne $nonDummy) { return $nonDummy }
+            return $parsedList[0]
         }
     }
     catch {
@@ -219,7 +242,7 @@ function Invoke-DownloadWithRetry {
         [string]$Uri,
         [string]$OutFile,
         [string]$Label = "Downloading",
-        [int]$Attempts = 2
+        [int]$Attempts = 3
     )
     for ($i = 1; $i -le $Attempts; $i++) {
         $resp = $null
@@ -234,8 +257,15 @@ function Invoke-DownloadWithRetry {
             $req.UserAgent = "Mozilla/5.0 (Windows NT; FlowdowSetup)"
             $req.AllowAutoRedirect = $true
             $req.MaximumAutomaticRedirections = 10
-            $req.Timeout = 15000
-            $req.ReadWriteTimeout = 30000
+            $req.Timeout = 30000
+            $req.ReadWriteTimeout = 60000
+            if ($null -ne $req.Proxy) {
+                try {
+                    $req.Proxy.Credentials = [System.Net.CredentialCache]::DefaultNetworkCredentials
+                }
+                catch {
+                }
+            }
 
             $resp = $req.GetResponse()
             $totalBytes = [long]$resp.ContentLength
@@ -260,6 +290,13 @@ function Invoke-DownloadWithRetry {
                 }
             }
             $outStream.Flush()
+            $outStream.Dispose()
+            $outStream = $null
+
+            if (-not (Test-Path -LiteralPath $OutFile) -or ((Get-Item -LiteralPath $OutFile).Length -le 0)) {
+                throw "Downloaded file is empty: $OutFile"
+            }
+
             $finalMb = Format-Megabytes -Bytes $received
             if ($totalBytes -gt 0) {
                 $totMb = Format-Megabytes -Bytes $totalBytes
@@ -276,7 +313,22 @@ function Invoke-DownloadWithRetry {
             if (Test-Path $OutFile) {
                 Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
             }
-            if ($i -ge $Attempts) { throw }
+            if ($i -ge $Attempts) {
+                if (Test-CommandExists "curl.exe") {
+                    Write-Log "Trying curl.exe fallback download for $Uri"
+                    $curlRes = Invoke-ProcessWithProgress -FilePath "curl.exe" -Arguments @(
+                        "-fL", "--retry", "2", "--connect-timeout", "20", "-o", $OutFile, $Uri
+                    ) -Label $Label -TimeoutSec 300 -CaptureOutput
+                    if ($curlRes.ExitCode -eq 0 -and (Test-Path -LiteralPath $OutFile) -and ((Get-Item -LiteralPath $OutFile).Length -gt 0)) {
+                        return
+                    }
+                    Write-Log "curl.exe fallback failed (exit=$($curlRes.ExitCode)): $($curlRes.Output)"
+                    if (Test-Path $OutFile) {
+                        Remove-Item -Path $OutFile -Force -ErrorAction SilentlyContinue
+                    }
+                }
+                throw
+            }
             Start-Sleep -Seconds 3
         }
         finally {
@@ -287,11 +339,32 @@ function Invoke-DownloadWithRetry {
     }
 }
 
+function Format-WindowsCommandLineArgs {
+    param([string[]]$Arguments = @())
+    if ($null -eq $Arguments -or $Arguments.Count -eq 0) { return "" }
+    $formatted = New-Object System.Collections.Generic.List[string]
+    foreach ($arg in $Arguments) {
+        if ($null -eq $arg -or $arg.Length -eq 0) {
+            $formatted.Add('""')
+            continue
+        }
+        if ($arg -notmatch '[\s"]') {
+            $formatted.Add($arg)
+            continue
+        }
+        $escaped = [regex]::Replace($arg, '(\\*)"', '$1$1\"')
+        $escaped = [regex]::Replace($escaped, '(\\+)$', '$1$1')
+        $formatted.Add('"' + $escaped + '"')
+    }
+    return ($formatted -join " ")
+}
+
 function Invoke-ProcessWithProgress {
     param(
         [string]$FilePath,
         [string[]]$Arguments = @(),
         [string]$Label,
+        [int]$TimeoutSec = 0,
         [switch]$RunAs,
         [switch]$CaptureOutput
     )
@@ -301,11 +374,13 @@ function Invoke-ProcessWithProgress {
         FilePath = $FilePath
         PassThru = $true
     }
-    if ($null -ne $Arguments -and $Arguments.Count -gt 0) {
-        $spArgs["ArgumentList"] = $Arguments
+    $formattedArgs = Format-WindowsCommandLineArgs -Arguments $Arguments
+    if (-not [string]::IsNullOrWhiteSpace($formattedArgs)) {
+        $spArgs["ArgumentList"] = $formattedArgs
     }
     if ($RunAs) {
         $spArgs["Verb"] = "RunAs"
+        $spArgs["Wait"] = $true
     }
     elseif ($CaptureOutput) {
         $stamp = [Guid]::NewGuid().ToString("N").Substring(0, 8)
@@ -317,18 +392,23 @@ function Invoke-ProcessWithProgress {
     }
 
     try {
+        $startedAt = [DateTime]::UtcNow
+        if ($RunAs) {
+            Show-InlineProgress -Label $Label -Detail "UAC" -Force
+        }
         $proc = $null
         try {
             $proc = Start-Process @spArgs
         }
         catch {
+            Clear-InlineProgress
             Write-Log "Start-Process failed for $FilePath (runAs=$RunAs): $($_.Exception.Message)"
             if ($RunAs) { throw }
             return [PSCustomObject]@{ ExitCode = 1; Output = $_.Exception.Message }
         }
-        $startedAt = [DateTime]::UtcNow
         $monitoringLost = $false
-        while ($null -ne $proc) {
+        $timedOut = $false
+        while (-not $RunAs -and $null -ne $proc) {
             $hasExited = $true
             try {
                 $hasExited = $proc.HasExited
@@ -339,13 +419,25 @@ function Invoke-ProcessWithProgress {
             }
             if ($hasExited) { break }
             $sec = [int][math]::Floor(([DateTime]::UtcNow - $startedAt).TotalSeconds)
+            if ($TimeoutSec -gt 0 -and $sec -ge $TimeoutSec) {
+                $timedOut = $true
+                try {
+                    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+                }
+                catch {
+                }
+                break
+            }
             Show-InlineProgress -Label $Label -Detail "${sec}s"
             Start-Sleep -Milliseconds 250
         }
         $exitCode = 0
-        if ($null -ne $proc) {
+        if ($timedOut) {
+            $exitCode = 124
+        }
+        elseif ($null -ne $proc) {
             try {
-                if (-not $monitoringLost) { $proc.WaitForExit() }
+                if (-not $RunAs -and (-not $monitoringLost)) { $proc.WaitForExit() }
                 if ($null -ne $proc.ExitCode) { $exitCode = [int]$proc.ExitCode }
             }
             catch {
@@ -371,6 +463,10 @@ function Invoke-ProcessWithProgress {
                 $parts += ([System.IO.File]::ReadAllText($errTmp, [System.Text.Encoding]::UTF8)).Trim()
             }
             $captured = (($parts | Where-Object { $_ }) -join "`n").Trim()
+        }
+        if ($timedOut) {
+            $timeoutMsg = "Process timed out after $TimeoutSec seconds."
+            $captured = if ($captured) { "$captured`n$timeoutMsg" } else { $timeoutMsg }
         }
         return [PSCustomObject]@{
             ExitCode = $exitCode
@@ -492,7 +588,13 @@ function Test-PortListening {
         catch {
         }
     }
-    foreach ($addr in @([System.Net.IPAddress]::Loopback, [System.Net.IPAddress]::Any)) {
+    $addrs = New-Object System.Collections.Generic.List[System.Net.IPAddress]
+    $addrs.Add([System.Net.IPAddress]::Loopback)
+    $addrs.Add([System.Net.IPAddress]::Any)
+    if ([System.Net.Sockets.Socket]::OSSupportsIPv6) {
+        $addrs.Add([System.Net.IPAddress]::IPv6Loopback)
+    }
+    foreach ($addr in $addrs) {
         $listener = $null
         try {
             $listener = New-Object System.Net.Sockets.TcpListener($addr, $Port)
@@ -574,11 +676,26 @@ function Get-EnvValue {
     )
     if (-not (Test-Path $EnvPath)) { return $Default }
     $lines = [System.IO.File]::ReadAllLines($EnvPath, [System.Text.Encoding]::UTF8)
-    foreach ($line in $lines) {
+    for ($idx = 0; $idx -lt $lines.Count; $idx++) {
+        $line = ([string]$lines[$idx]).TrimStart([char]0xFEFF)
         if ($line -match "^\s*#") { continue }
         if ($line -match "^\s*$([regex]::Escape($Key))\s*=\s*(.*)$") {
             return $matches[1].Trim().Trim('"').Trim("'")
         }
+    }
+    return $Default
+}
+
+function Get-EnvIntValue {
+    param(
+        [string]$EnvPath,
+        [string]$Key,
+        [int]$Default
+    )
+    $raw = Get-EnvValue -EnvPath $EnvPath -Key $Key -Default ""
+    $parsed = 0
+    if ([int]::TryParse($raw, [ref]$parsed) -and $parsed -ge 1 -and $parsed -le 65535) {
+        return $parsed
     }
     return $Default
 }
@@ -595,7 +712,8 @@ function Set-EnvValue {
     }
     $updated = $false
     $newLines = New-Object System.Collections.Generic.List[string]
-    foreach ($line in $lines) {
+    for ($idx = 0; $idx -lt $lines.Count; $idx++) {
+        $line = ([string]$lines[$idx]).TrimStart([char]0xFEFF)
         if ($line -match "^\s*$([regex]::Escape($Key))\s*=") {
             $newLines.Add("$Key=$Value")
             $updated = $true
@@ -620,34 +738,46 @@ function Ensure-EnvironmentFile {
         if (-not (Test-Path $examplePath)) {
             throw (Msg "err_missing_file" @(".env.example", $ProjectRoot))
         }
-        $raw = [System.IO.File]::ReadAllText($examplePath, [System.Text.Encoding]::UTF8)
+        $raw = ([System.IO.File]::ReadAllText($examplePath, [System.Text.Encoding]::UTF8)).TrimStart([char]0xFEFF)
         [System.IO.File]::WriteAllText($envPath, $raw.Replace("`r`n", "`n"), $Utf8NoBom)
         Write-Ok (Msg "ok_env_created")
     }
     else {
         $raw = [System.IO.File]::ReadAllText($envPath, [System.Text.Encoding]::UTF8)
-        if ($raw.Contains("`r`n")) {
-            [System.IO.File]::WriteAllText($envPath, $raw.Replace("`r`n", "`n"), $Utf8NoBom)
+        $cleanRaw = $raw.TrimStart([char]0xFEFF).Replace("`r`n", "`n")
+        if ($cleanRaw -ne $raw) {
+            [System.IO.File]::WriteAllText($envPath, $cleanRaw, $Utf8NoBom)
         }
         Write-Ok (Msg "ok_env_found")
     }
 
     $dbEngine = Get-EnvValue -EnvPath $envPath -Key "DB_ENGINE"
+    $dbPassword = Get-EnvValue -EnvPath $envPath -Key "DB_PASSWORD"
+    $insecureDbPasswords = @("", "flowdow_secure_password", "flowdow", "postgres", "password", "changeme", "admin")
+
     if ($RuntimeMode -eq "docker") {
         if ([string]::IsNullOrWhiteSpace($dbEngine) -or ($dbEngine -like "*sqlite*")) {
             Set-EnvValue -EnvPath $envPath -Key "DB_ENGINE" -Value "django.db.backends.postgresql"
             Write-Ok (Msg "ok_env_postgres")
         }
+        $debugVal = (Get-EnvValue -EnvPath $envPath -Key "DEBUG").ToLowerInvariant()
+        if (($debugVal -notin @("true", "1", "yes", "on")) -and ($insecureDbPasswords -contains $dbPassword)) {
+            Set-EnvValue -EnvPath $envPath -Key "DEBUG" -Value "True"
+            Write-Ok (Msg "ok_env_debug_local")
+        }
     }
     else {
         $dbHost = Get-EnvValue -EnvPath $envPath -Key "DB_HOST" -Default "localhost"
-        $dbPortRaw = Get-EnvValue -EnvPath $envPath -Key "DB_PORT" -Default "5432"
-        $dbPort = 5432
-        [void][int]::TryParse($dbPortRaw, [ref]$dbPort)
-        $localPgRunning = (($dbHost -in @("localhost", "127.0.0.1")) -and (Test-PortListening -Port $dbPort))
+        $dbUser = Get-EnvValue -EnvPath $envPath -Key "DB_USER" -Default "flowdow"
+        $dbPort = Get-EnvIntValue -EnvPath $envPath -Key "DB_PORT" -Default 5432
+        $isDefaultPgConfig = (($dbHost -in @("", "localhost", "127.0.0.1", "db")) -and ($dbUser -in @("", "flowdow")) -and ($insecureDbPasswords -contains $dbPassword))
+        $customPgReachable = ((-not $isDefaultPgConfig) -and ($dbHost -ne "db") -and (Test-PortListening -Port $dbPort))
 
-        if ([string]::IsNullOrWhiteSpace($dbEngine) -or (($dbEngine -like "*postgresql*") -and (-not $localPgRunning))) {
+        if ([string]::IsNullOrWhiteSpace($dbEngine) -or (($dbEngine -like "*postgresql*") -and (-not $customPgReachable))) {
             Set-EnvValue -EnvPath $envPath -Key "DB_ENGINE" -Value "django.db.backends.sqlite3"
+            if ($dbHost -eq "db") {
+                Set-EnvValue -EnvPath $envPath -Key "DB_HOST" -Value "localhost"
+            }
             Write-Ok (Msg "ok_env_sqlite")
         }
         $dbName = Get-EnvValue -EnvPath $envPath -Key "DB_NAME"
