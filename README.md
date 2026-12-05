@@ -20,11 +20,11 @@ Pre-built sample files are provided in [`examples/`](examples/).
 
 ### Windows (Desktop / LAN GUI Installer & One-Click Scripts)
 
-#### Option 1 — One-Click GUI Launcher (`Flowdow-GUI.bat` or `Flowdow-Setup.exe`)
+#### Option 1 — Windows Installer (`Flowdow-Setup.exe`) or Repo Double-Click (`Flowdow-GUI.bat`)
 No Docker, terminal commands, or manual `.env` editing required:
 
+- **Recommended — One-time installer (`Flowdow-Setup.exe`):** download from GitHub Releases (built & verified by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user with zero administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow` and adds **Flowdow** to the **Start Menu** and **Desktop** (`pythonw.exe -m launcher.gui`, zero terminal window). Also available as `Flowdow-<version>-win64-portable.zip` (launch via `Flowdow.bat`).
 - **From this repository folder (instant double-click):** double-click **[`Flowdow-GUI.bat`](Flowdow-GUI.bat)** — on the first run it sets up `.venv` with GUI dependencies automatically (installing Python 3.12 via `winget` if needed) and on every launch opens the **Flowdow Control Center** with system tray and no terminal window.
-- **Standalone offline installer (`Flowdow-Setup.exe`):** download from GitHub Releases (built by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user without administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow` and adds Desktop / Start Menu shortcuts (`pythonw.exe -m launcher.gui`).
 - **Two modes inside the GUI:**
   - **This PC Only (`desktop`):** runs privately on `127.0.0.1` (Waitress + WhiteNoise + isolated SQLite WAL database in `%LOCALAPPDATA%\Flowdow`) with zero administrator prompts and one-click ZIP backup/restore.
   - **Organization LAN Server (`lan`):** shares `http://<LAN-IP>:<port>` with team PCs, protects remote `/setup/` initialization with a one-time `.setup_token`, configures the `FlowdowServer` Windows background service (`Automatic` startup + crash recovery) and Windows Firewall rule (`Private, Domain` TCP port) via a single UAC prompt, and optionally connects to an external **PostgreSQL** server in **Service & DB...** settings.

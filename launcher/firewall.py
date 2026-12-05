@@ -51,6 +51,7 @@ def encode_powershell_command(script: str) -> str:
 def default_command_runner(cmd: list[str], *, timeout: float = 20.0) -> tuple[int, str, str]:
     """Executes an OS administration command without spawning a visible console window."""
     popen_kwargs: dict[str, object] = {
+        "stdin": subprocess.DEVNULL,
         "capture_output": True,
         "text": True,
         "encoding": "utf-8",

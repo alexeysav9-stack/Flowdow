@@ -61,7 +61,7 @@ jobs:
           SECRET_KEY: ci-windows-test-secret-key-not-for-production-use-50chars
           DEBUG: "True"
         run: |
-          pytest tests/test_stage1_backend_runtime.py tests/test_stage2_launcher_runtime.py tests/test_stage3_gui_launcher.py tests/test_stage4_service_firewall_db.py tests/test_stage5_packaging.py tests/test_windows_scripts.py
+          pytest tests/test_stage1_backend_runtime.py tests/test_stage2_launcher_runtime.py tests/test_stage3_gui_launcher.py tests/test_stage4_service_firewall_db.py tests/test_stage5_packaging.py tests/test_stage6_acceptance.py tests/test_windows_scripts.py
 
       - name: Locate CPython base directory for Tcl/Tk runtime
         id: pybase
@@ -77,6 +77,10 @@ jobs:
             --version "${{ steps.version.outputs.app_version }}" `
             --python-version "${{ env.PYTHON_EMBED_VERSION }}" `
             --tk-source-root "${{ steps.pybase.outputs.tk_root }}"
+
+      - name: Smoke-test portable bundle (Tkinter, migrate, Waitress HTTP)
+        run: |
+          python -m packaging.verify_bundle --bundle-dir build/bundle --check-tk
 
       - name: Install Inno Setup 6
         shell: pwsh
@@ -103,6 +107,44 @@ jobs:
             "/DRepoRoot=$PWD" `
             "/DOutputDir=$PWD\dist" `
             "packaging\installer\flowdow.iss"
+
+      - name: Verify Flowdow-Setup.exe silent install, shortcuts, and uninstall
+        shell: pwsh
+        run: |
+          $installer = "$PWD\dist\Flowdow-Setup.exe"
+          $smokeDir = "$PWD\build\install-smoke"
+          $installArgs = "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /TASKS=desktopicon `"/DIR=$smokeDir`""
+          $proc = Start-Process -FilePath $installer -ArgumentList $installArgs -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "Flowdow-Setup.exe silent install failed with exit code $($proc.ExitCode)"
+          }
+          foreach ($rel in @(
+            "python\pythonw.exe",
+            "python\pythonservice.exe",
+            "assets\flowdow.ico",
+            "Flowdow.bat",
+            "app\staticfiles\css\app.css"
+          )) {
+            if (-not (Test-Path "$smokeDir\$rel")) {
+              throw "Installed file missing after Flowdow-Setup.exe: $smokeDir\$rel"
+            }
+          }
+          $startMenuShortcut = Join-Path ([Environment]::GetFolderPath("Programs")) "Flowdow.lnk"
+          $desktopShortcut = Join-Path ([Environment]::GetFolderPath("Desktop")) "Flowdow.lnk"
+          if (-not (Test-Path $startMenuShortcut)) {
+            throw "Expected Start Menu shortcut missing: $startMenuShortcut"
+          }
+          if (-not (Test-Path $desktopShortcut)) {
+            throw "Expected Desktop shortcut missing: $desktopShortcut"
+          }
+          $uninst = Start-Process -FilePath "$smokeDir\unins000.exe" -ArgumentList @(
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART"
+          ) -Wait -PassThru
+          if ($uninst.ExitCode -ne 0) {
+            throw "Uninstaller failed with exit code $($uninst.ExitCode)"
+          }
 
       - name: Create portable ZIP & SHA-256 checksums
         shell: pwsh
@@ -137,4 +179,3 @@ jobs:
             dist/Flowdow-Setup.exe
             dist/Flowdow-*-win64-portable.zip
             dist/SHA256SUMS.txt
-

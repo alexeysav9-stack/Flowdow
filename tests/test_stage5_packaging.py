@@ -5,6 +5,9 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+import os
+import stat
+import sys
 import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
@@ -15,7 +18,7 @@ from PIL import Image
 from launcher import packaging_hooks
 from launcher.gui.single_instance import WINDOWS_APP_MUTEX, SingleInstanceGuard
 from launcher.models import RuntimeStatus, ServiceStatus
-from packaging import build_bundle
+from packaging import build_bundle, verify_bundle
 from packaging.assets import generate_flowdow_ico
 from packaging.bundle import read_project_version, resolve_bundle_requirements
 from packaging.embed_python import (
@@ -176,13 +179,34 @@ def test_build_portable_bundle_end_to_end_collectstatic_and_exclusions(tmp_path:
     assert (py_dir / "tcl" / "tcl8.6" / "init.tcl").is_file()
     assert (py_dir / "Lib" / "tkinter" / "__init__.py").is_file()
 
-    # pywin32 DLLs placed next to python.exe when present in site-packages
+    # pywin32 DLLs and pythonservice.exe placed next to python.exe when present in site-packages
     pywin32_sys = py_dir / "Lib" / "site-packages" / "pywin32_system32"
     pywin32_sys.mkdir(parents=True)
     (pywin32_sys / "pywintypes312.dll").write_bytes(b"pywin")
+    win32_dir = py_dir / "Lib" / "site-packages" / "win32"
+    win32_dir.mkdir(parents=True)
+    (win32_dir / "pythonservice.exe").write_bytes(b"svc-exe")
     copied_dlls = graft_tkinter_and_dlls(py_dir, tk_source_root=tk_root)
     assert "pywintypes312.dll" in copied_dlls
+    assert "pythonservice.exe" in copied_dlls
     assert (py_dir / "pywintypes312.dll").is_file()
+    assert (py_dir / "pythonservice.exe").is_file()
+
+    # Portable Flowdow.bat launcher created cleanly in bundle root
+    bat_bytes = (bundle_out / "Flowdow.bat").read_bytes()
+    assert all(b < 0x80 for b in bat_bytes)
+    assert "pythonw.exe" in bat_bytes.decode("ascii")
+    assert "-m launcher.gui" in bat_bytes.decode("ascii")
+
+    # Live bundle smoke verification (manage check, migrate, Waitress HTTP + static CSS)
+    py_shim = py_dir / ("python.exe" if os.name == "nt" else "python")
+    py_shim.write_text(f'#!/bin/sh\nexec {sys.executable!r} "$@"\n', encoding="utf-8")
+    py_shim.chmod(py_shim.stat().st_mode | stat.S_IXUSR)
+    smoke_report = verify_bundle.verify_portable_bundle(bundle_out, check_tk=False)
+    assert smoke_report["migrate_ok"] is True
+    assert smoke_report["http_health_ok"] is True
+    assert smoke_report["http_setup_ok"] is True
+    assert smoke_report["http_static_ok"] is True
 
     manifest = json.loads((bundle_out / "bundle_manifest.json").read_text(encoding="utf-8"))
     assert manifest["version"] == read_project_version(BASE_DIR)
@@ -244,8 +268,12 @@ def test_inno_setup_and_github_release_workflow_contracts():
     assert f'#define MyAppMutex "{WINDOWS_APP_MUTEX}"' in iss_text
     assert "AppMutex={#MyAppMutex}" in iss_text
     assert "OutputBaseFilename=Flowdow-Setup" in iss_text
+    assert "https://github.com/alexeysav9-stack/Flowdow" in iss_text
+    assert "github.com/flowdow/flowdow" not in iss_text
     assert "CloseApplications=yes" in iss_text
     assert "Russian.isl" in iss_text and "Default.isl" in iss_text
+    assert r"{autoprograms}\{#MyAppName}" in iss_text
+    assert r"{autodesktop}\{#MyAppName}" in iss_text
     assert r'{app}\python\pythonw.exe"; Parameters: "-m launcher.gui"' in iss_text
     assert "launcher.packaging_hooks stop-before-update" in iss_text
     assert "launcher.packaging_hooks post-update" in iss_text
@@ -267,9 +295,13 @@ def test_inno_setup_and_github_release_workflow_contracts():
     assert "workflow_dispatch:" in wf_text
     assert "contents: write" in wf_text
     assert "python -m packaging.build_bundle" in wf_text
+    assert "python -m packaging.verify_bundle" in wf_text
+    assert "test_stage6_acceptance.py" in wf_text
     assert "--tk-source-root" in wf_text
     assert r"packaging\installer\flowdow.iss" in wf_text
     assert "Flowdow-Setup.exe" in wf_text
+    assert "/VERYSILENT" in wf_text
+    assert "Flowdow.lnk" in wf_text
     assert "SHA256SUMS.txt" in wf_text
     assert "softprops/action-gh-release" in wf_text
 

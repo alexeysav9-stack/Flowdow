@@ -367,6 +367,11 @@ def build_portable_bundle(cfg: BundleConfig) -> BundleResult:
 
     strip_caches_and_bytecode(output_dir)
     icon_path = generate_flowdow_ico(assets_dir / "flowdow.ico")
+    launcher_bat = output_dir / "Flowdow.bat"
+    launcher_bat.write_text(
+        '@echo off\r\ncd /d "%~dp0app"\r\nstart "" "%~dp0python\\pythonw.exe" -m launcher.gui\r\n',
+        encoding="ascii",
+    )
 
     if cfg.verify_imports and bundle_py.is_file():
         verify_bundle_runtime_imports(python_exe=bundle_py, app_dir=app_dir)

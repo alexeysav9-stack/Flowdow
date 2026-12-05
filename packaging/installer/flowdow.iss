@@ -2,7 +2,7 @@
 ; Non-admin per-user install by default (PrivilegesRequired=lowest); never wipes FLOWDOW_DATA_DIR.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.1.0"
+  #define MyAppVersion "0.2.0"
 #endif
 
 #ifndef BundleDir
@@ -19,7 +19,7 @@
 
 #define MyAppName "Flowdow"
 #define MyAppPublisher "Flowdow Contributors"
-#define MyAppURL "https://github.com/flowdow/flowdow"
+#define MyAppURL "https://github.com/alexeysav9-stack/Flowdow"
 #define MyAppMutex "FlowdowLauncherMutex"
 
 [Setup]

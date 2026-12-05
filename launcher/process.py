@@ -245,6 +245,7 @@ def run_django_migrations(
             [str(python_executable), "manage.py", "migrate", "--noinput"],
             cwd=project_root,
             env=env,
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=timeout,

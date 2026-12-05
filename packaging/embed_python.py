@@ -173,6 +173,11 @@ def graft_tkinter_and_dlls(python_dir: Path, tk_source_root: Path | None = None)
                 shutil.copy2(dll_item, python_dir / dll_item.name)
                 copied.append(dll_item.name)
 
+    pyservice_exe = python_dir / "Lib" / "site-packages" / "win32" / "pythonservice.exe"
+    if pyservice_exe.is_file():
+        shutil.copy2(pyservice_exe, python_dir / "pythonservice.exe")
+        copied.append("pythonservice.exe")
+
     return copied
 
 
