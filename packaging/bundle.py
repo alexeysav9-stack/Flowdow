@@ -67,14 +67,21 @@ EXCLUDED_FILE_NAMES: frozenset[str] = frozenset(
         "Flowdow-GUI.bat",
         "start_windows.bat",
         "stop_windows.bat",
+        "AGENTS.md",
         "ARCHITECTURE.md",
+        "ARCHITECTURE.ru.md",
         "CONTRIBUTING.md",
+        "CONTRIBUTING.ru.md",
         "DECISIONS.md",
         "DEPLOYMENT.md",
+        "DEPLOYMENT.en.md",
         "INDEPENDENT_AUDIT_REPORT.md",
         "PRD.md",
+        "README.ru.md",
         "ROADMAP.md",
+        "ROADMAP.ru.md",
         "CHANGELOG.md",
+        "CHANGELOG.ru.md",
     }
 )
 

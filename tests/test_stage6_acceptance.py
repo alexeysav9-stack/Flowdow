@@ -536,10 +536,39 @@ def test_acceptance_documentation_and_repo_hygiene():
         assert expected in checklist
 
     readme = (BASE_DIR / "README.md").read_text(encoding="utf-8")
+    readme_ru = (BASE_DIR / "README.ru.md").read_text(encoding="utf-8")
     assert "Flowdow-GUI.bat" in readme
     assert "Flowdow-Setup.exe" in readme
     assert "WINDOWS_ACCEPTANCE_CHECKLIST.md" in readme
     assert "launcher/" in readme and "packaging/" in readme
+    assert "https://github.com/alexeysav9-stack/Flowdow/releases/latest" in readme
+    assert "https://github.com/alexeysav9-stack/Flowdow/releases/latest" in readme_ru
+    assert "Flowdow-Setup.exe" in readme_ru
+
+    bilingual_pairs = (
+        ("README.md", "README.ru.md"),
+        ("DEPLOYMENT.en.md", "DEPLOYMENT.md"),
+        ("ARCHITECTURE.md", "ARCHITECTURE.ru.md"),
+        ("ROADMAP.md", "ROADMAP.ru.md"),
+        ("CHANGELOG.md", "CHANGELOG.ru.md"),
+        ("CONTRIBUTING.md", "CONTRIBUTING.ru.md"),
+        ("examples/README.md", "examples/README.ru.md"),
+        ("docs/WINDOWS_ACCEPTANCE_CHECKLIST.en.md", "docs/WINDOWS_ACCEPTANCE_CHECKLIST.md"),
+    )
+    link_re = re.compile(r"\[[^\]]+\]\(([^)]+)\)")
+    for en_rel, ru_rel in bilingual_pairs:
+        en_file = BASE_DIR / en_rel
+        ru_file = BASE_DIR / ru_rel
+        assert en_file.is_file() and ru_file.is_file()
+        assert Path(ru_rel).name in en_file.read_text(encoding="utf-8")
+        assert Path(en_rel).name in ru_file.read_text(encoding="utf-8")
+        for doc_file in (en_file, ru_file):
+            doc_text = re.sub(r"```.*?```", "", doc_file.read_text(encoding="utf-8"), flags=re.S)
+            for target in link_re.findall(doc_text):
+                if target.startswith(("http://", "https://", "mailto:", "#")):
+                    continue
+                target_path = (doc_file.parent / target.split("#", 1)[0]).resolve()
+                assert target_path.exists(), f"Broken doc link in {doc_file.name}: {target}"
 
     gui_bat_bytes = (BASE_DIR / "Flowdow-GUI.bat").read_bytes()
     assert all(b < 0x80 for b in gui_bat_bytes)

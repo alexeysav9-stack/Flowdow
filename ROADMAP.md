@@ -1,81 +1,66 @@
+**🌐 Language:** **🇬🇧 English** · [🇷🇺 Русский](ROADMAP.ru.md) | [⬅️ README](README.md)
+
 # Flowdow Development Roadmap
 
-This document outlines the evolutionary milestones for Flowdow from its architectural foundation to enterprise readiness.
+This document tracks **Flowdow**'s completed milestones and upcoming evolutionary phases.
 
 ---
 
-## Phase 1: Foundation & Architecture (Current Milestone - v0.1.0)
-- [x] Establish Modular Monolith directory structure.
-- [x] Configure PostgreSQL database support via environment variables.
-- [x] Define custom `User` model on `AbstractUser` before initial migrations.
-- [x] Build core domain modules (`core`, `accounts`, `organizations`, `documents`, `templates_manager`, `data_sources`, `mapping`, `generation`, `audit`).
-- [x] Implement Service Layer architecture separating HTTP handling from business logic.
-- [x] Create modern, responsive B2B interface using Bootstrap 5 and clean typography.
-- [x] Set up Docker & Docker Compose configuration for one-command local/production run.
-- [x] Configure automated testing (`pytest`, `pytest-django`) and linting (`ruff`).
-- [x] Author comprehensive foundational documentation (`README.md`, `PRD.md`, `ARCHITECTURE.md`, `ROADMAP.md`, `AGENTS.md`, `DECISIONS.md`).
+## ✅ Phase 1: Foundation & Architecture (`v0.1.0`)
+- [x] Modular Monolith structure across `apps/` (`core`, `accounts`, `organizations`, `documents`, `templates_manager`, `data_sources`, `mapping`, `generation`, `audit`).
+- [x] Custom `accounts.User` model (`AUTH_USER_MODEL`) with role-based permissions (`ADMIN`, `MANAGER`, `OPERATOR`, `VIEWER`) and built-in user admin UI (`/accounts/users/`).
+- [x] Strict Service Layer isolating business logic from HTTP views.
+- [x] Locally vendored Bootstrap 5.3 + Bootstrap Icons (zero external CDN requests) and bilingual `RU` / `EN` UI.
+- [x] Docker & Production Air-Gapped Compose stacks (`Dockerfile`, `Dockerfile.prod`, `docker-compose.prod.yml`).
+- [x] Automated `pytest` suite and `ruff` checks in GitHub Actions.
 
 ---
 
-## Phase 2: Template Management & DOCX Ingestion (Current Milestone - v0.2.0)
-- [x] Implement DOCX file upload, format checking, and security validation (magic bytes `PK\x03\x04`, zip bomb protection, 10MB size limits).
-- [x] Build automatic placeholder detection using `docxtpl` / Jinja2 AST inspection (identifying `{{ variable_name }}` across split XML runs without code execution).
-- [x] Template versioning: multi-version lifecycle (`draft`, `active`, `archived`) with collision-free storage paths (`v{version}_{token}_{slug}.docx`).
-- [x] Interactive UI: Document Types catalog, detail page, template version history, and variable chip badges.
-- [x] Template lifecycle actions: activation, archival, and safe DOCX download.
-- [x] Role-based permission enforcement (read-only for `VIEWER`, modification rights for `OPERATOR`, `MANAGER`, `ADMIN`).
-- [ ] Template placeholder metadata management (assigning custom validation rules and labels to variables).
-- [ ] Template preview rendering with dummy data.
+## ✅ Phase 2: Template Management & DOCX Security (`v0.1.0`)
+- [x] DOCX format validation (`PK\x03\x04` magic bytes, zip-bomb ratio limits, size checks, OpenXML integrity).
+- [x] Safe Jinja2 AST variable extraction (`docxtpl`) handling Word split XML runs without code execution.
+- [x] Versioned template lifecycle (`draft`, `active`, `archived`, `v1`/`v2`/...) with collision-proof paths.
+- [ ] Custom placeholder labels/validation metadata and dummy-data preview rendering.
 
 ---
 
-## Phase 3: Tabular Data Source Ingestion (Current Milestone - v0.3.0)
-- [x] CSV file parser with automatic delimiter detection (comma, semicolon, tab, pipe) and encoding auto-detection (UTF-8, UTF-8 with BOM, Windows-1251).
-- [x] XLSX file parser using `openpyxl` streaming `read_only=True` mode with multi-sheet selection.
-- [x] Header extraction, duplicate/empty column validation, and dynamic `JSONField` persistence for `DataRecord`.
-- [x] Interactive data preview table with pagination and detected column chips.
-- [x] Centralized security limits: file size (20MB), max rows (50,000), max columns (200), zip-bomb decompression ratio checks.
-- [x] Safe cascading deletion of `DataSource`, all `DataRecord` rows, and physical files with `AuditLog` compliance records.
-- [x] Role-based access control (read-only for `VIEWER`, upload/delete rights for `OPERATOR`, `MANAGER`, `ADMIN`).
-- [ ] Column statistics (empty cell counts, uniqueness checks).
+## ✅ Phase 3: CSV / XLSX Tabular Data Ingestion (`v0.1.0`)
+- [x] CSV parser with auto delimiter (`,`, `;`, `\t`, `|`) & encoding (`utf-8`, `utf-8-sig`, `cp1251`) detection.
+- [x] Streaming XLSX reader (`openpyxl` `read_only=True`, `data_only=True`) with multi-sheet selection.
+- [x] Dynamic `DataRecord` JSON storage with size/row/column caps and cascading safe deletion.
+- [ ] Column profiling statistics (empty counts, distinct values).
 
 ---
 
-## Phase 4: Visual Mapping Engine & Validation (Current Milestone - v0.4.0)
-- [x] Relational mapping models (`MappingConfig` and `MappingRule` with unique constraints).
-- [x] Interactive mapping UI: bind template placeholders with dataset columns, default values, and required flags.
-- [x] System variables support (`current_date`, `current_datetime`, `current_year`, `system_platform`) without code execution.
-- [x] Two-tier validation engine: configuration-level validation and record-level context checking.
-- [ ] Value transformations (uppercase, lowercase, title case, currency formatting).
+## ✅ Phase 4: Mapping Engine & Validation (`v0.1.0`)
+- [x] Relational `MappingConfig` & `MappingRule` linking placeholders, spreadsheet headers, defaults, required flags, and system variables (`current_date`, `current_datetime`, `current_year`, `system_platform`).
+- [x] Two-tier pre-flight validation (configuration readiness + per-row verification).
+- [ ] Inline value transformations (uppercase, lowercase, date/currency formatting).
 
 ---
 
-## Phase 5: Batch Generation Engine & Package Export (Current Milestone - v0.5.0)
-- [x] Single document rendering engine using `docxtpl` with immediate download.
-- [x] Batch document generator processing selected or all records in the dataset.
-- [x] Error isolation: single row failures do not halt batch execution, with per-record error diagnostics.
-- [x] Automatic ZIP packaging for batch results with download endpoint.
-- [x] Generation batch detail view with KPI metrics (total, success, failed, progress).
-- [x] Safe filesystem sanitization for generated document filenames.
+## ✅ Phase 5: Batch Document Generation, Audit & Export (`v0.1.0`)
+- [x] Single & batch DOCX generation with per-row error isolation and automatic ZIP packaging.
+- [x] Filterable compliance `AuditLog` UI (`/audit/`) and formula-safe UTF-8 BOM CSV export.
 
 ---
 
-## Phase 6: REST API & Headless Operations (v0.6.0)
-- [ ] Implement Django REST Framework API endpoints for:
-  - `/api/v1/templates/`
-  - `/api/v1/data-sources/`
-  - `/api/v1/mappings/`
-  - `/api/v1/generate/`
-- [ ] API Token authentication for system integrations (ERP, CRM, external scripts).
-- [ ] Webhook triggers upon batch completion.
-- [ ] OpenAPI / Swagger documentation (`drf-spectacular`).
+## ✅ Phase 6: Windows Desktop/LAN Edition & One-Click Installer (`v0.2.0`)
+- [x] Isolated runtime profiles (`prod`, `desktop`, `lan`) with local-disk SQLite `WAL` enforcement (`IMMEDIATE` transactions) and `/setup/` onboarding wizard + one-time `.setup_token` for LAN installs.
+- [x] Cross-platform runtime manager (`launcher/`): port discovery, LAN adapter priority ranking, diagnostics, and 1-click WAL-safe ZIP backup & rollback-safe restore.
+- [x] Desktop GUI Control Center (`launcher/gui/`): Tkinter wizard/panel, system tray (`pystray`), optional Edge WebView2 (`pywebview`), RU/EN switching, and crash logging (`launcher_crash.log`).
+- [x] Organization LAN automation: `FlowdowServer` 24/7 Windows Service (`NSSM` / `pywin32`), Windows Firewall inbound TCP (`Private, Domain` only) via single UAC helper, and external PostgreSQL connection support.
+- [x] Self-contained Windows installer **`Flowdow-Setup.exe`** (Python 3.12 Embeddable + Inno Setup 6, `PrivilegesRequired=lowest`, Start Menu & Desktop shortcuts, upgrade hooks) + automated GitHub Releases build & live smoke verification.
 
 ---
 
-## Phase 7: Enterprise & Scale-Out (v1.0.0+)
-- [ ] Background worker integration (Celery / Redis or Django-Q) for processing tens of thousands of documents concurrently.
-- [ ] PDF conversion engine via headless LibreOffice or Gotenberg microservice.
-- [ ] Audit log export and retention policies.
-- [ ] Multi-user permission matrix (Admin, Manager, Operator, Viewer).
-- [ ] Single Sign-On (SSO) via OpenID Connect / SAML2.
+## 🔜 Phase 7: REST API & External Integrations (`v0.3.0+`)
+- [ ] Django REST Framework API endpoints (`/api/v1/templates/`, `/api/v1/data-sources/`, `/api/v1/mappings/`, `/api/v1/generate/`) with API token authentication.
+- [ ] Webhook notifications on batch completion and OpenAPI/Swagger documentation (`drf-spectacular`).
 
+---
+
+## 🔮 Phase 8: Enterprise Scale-Out (`v1.0.0+`)
+- [ ] Asynchronous background worker queue (Celery / Redis or Django-Q) for ultra-large batches.
+- [ ] Optional PDF conversion via headless LibreOffice / Gotenberg.
+- [ ] Enterprise SSO (OpenID Connect / SAML 2.0) and automated audit retention policies.

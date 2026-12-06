@@ -1,3 +1,5 @@
+**🌐 Язык:** [🇬🇧 English](WINDOWS_ACCEPTANCE_CHECKLIST.en.md) · **🇷🇺 Русский** | [⬅️ README](../README.ru.md)
+
 # Flowdow Windows Acceptance Checklist (Stage 6)
 
 > Чек-лист приёмки и сквозной проверки настольной (`desktop`) и сетевой (`lan`) версий Flowdow на чистых ВМ Windows 10 / 11 и в CI.
@@ -23,7 +25,7 @@ pytest
 pytest tests/test_modules/test_audit_concurrency.py tests/test_stage1_backend_runtime.py tests/test_stage6_acceptance.py
 ```
 
-Сборка установщика в GitHub Actions: [`.github/workflows/release-windows.yml`](../.github/workflows/release-windows.yml) (`windows-latest` → портативный бандл + компиляция `dist/Flowdow-Setup.exe` + `SHA256SUMS.txt`).
+Сборка установщика в GitHub Actions: [`.github/workflows/release-windows.yml`](../.github/workflows/release-windows.yml) (`windows-latest` → портативный бандл + `python -m packaging.verify_bundle` + компиляция `dist/Flowdow-Setup.exe` + проверка тихой установки и ярлыков + `SHA256SUMS.txt` + публикация на [GitHub Releases](https://github.com/alexeysav9-stack/Flowdow/releases/latest)).
 
 ---
 

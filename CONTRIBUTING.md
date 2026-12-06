@@ -1,3 +1,5 @@
+**🌐 Language:** **🇬🇧 English** · [🇷🇺 Русский](CONTRIBUTING.ru.md) | [⬅️ README](README.md)
+
 # Contributing to Flowdow
 
 Thank you for your interest in contributing to **Flowdow**! We welcome community contributions, bug reports, and feature proposals.
@@ -8,12 +10,13 @@ Thank you for your interest in contributing to **Flowdow**! We welcome community
 
 Before writing code, please review [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md).
 
-Key architectural invariants to maintain:
-- **Modular Monolith:** Domain applications live under `apps/` (`documents`, `templates_manager`, `data_sources`, `mapping`, `generation`, `audit`).
-- **Strict Service Layer:** Views must remain thin HTTP controllers (under ~25 lines). Business operations, file parsing, and data validation belong exclusively to `services.py`.
+Key architectural invariants:
+- **Modular Monolith:** Domain modules live under `apps/` (`core`, `accounts`, `organizations`, `documents`, `templates_manager`, `data_sources`, `mapping`, `generation`, `audit`), runtime profiles live under `config/runtime/`, and Windows/desktop management lives in `launcher/` and `packaging/`.
+- **Strict Service Layer:** Views must remain thin HTTP controllers (under ~25 lines). Business operations, file parsing, and data validation belong in `services.py`.
 - **Type Annotations:** All public service functions, methods, and helpers must include Python 3.12+ type hints.
 - **Custom User Model:** Always reference `settings.AUTH_USER_MODEL` or `get_user_model()`. Never import `django.contrib.auth.models.User` directly.
-- **Security First:** Never disable CSRF protection. Always validate file headers/magic bytes before parsing. Sanitize all filenames before disk storage or downloads.
+- **Security First:** Never disable CSRF protection. Validate file headers/magic bytes and archive safety before parsing. Preserve Tkinter internal attributes (e.g., never overwrite `self._w` inside `tk.Frame` subclasses).
+- **Clean Repo Root:** Packaging tools and tests stage `staticfiles/` inside isolated temporary/bundle directories — never commit or leave generated `staticfiles/` in the repository root.
 
 ---
 
@@ -21,31 +24,38 @@ Key architectural invariants to maintain:
 
 ### Prerequisites
 - Python 3.12+
-- PostgreSQL 16+ (or SQLite for fast isolated testing)
+- PostgreSQL 16+ (optional — SQLite works out of the box via `DB_ENGINE=django.db.backends.sqlite3`)
 - `uv` (recommended) or `pip` / `venv`
-- Docker & Docker Compose (optional for local multi-container dev)
+- Docker & Docker Compose (optional)
 
 ### Getting Started
 
+**Linux / macOS:**
 ```bash
-# 1. Clone your fork
-git clone https://github.com/<your-username>/flowdow.git
-cd flowdow
+git clone https://github.com/<your-username>/Flowdow.git
+cd Flowdow
 
-# 2. Create virtual environment
-python -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
-
-# 3. Install dependencies in editable mode with development tools
-pip install -e ".[dev]"
-
-# 4. Configure local environment
+pip install -e ".[dev,desktop]"
 cp .env.example .env
 
-# 5. Apply migrations
-python manage.py migrate
+DB_ENGINE=django.db.backends.sqlite3 python manage.py migrate
+DB_ENGINE=django.db.backends.sqlite3 pytest
+```
 
-# 6. Run test suite to verify setup
+**Windows (PowerShell):**
+```powershell
+git clone https://github.com/<your-username>/Flowdow.git
+cd Flowdow
+
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev,desktop]"
+Copy-Item .env.example .env
+
+$env:DB_ENGINE = "django.db.backends.sqlite3"
+python manage.py migrate
 pytest
 ```
 
@@ -56,13 +66,10 @@ pytest
 Flowdow enforces strict linting and formatting via **Ruff**:
 
 ```bash
-# Check code style & linting rules
 ruff check .
-
-# Check formatting
 ruff format --check .
 
-# Automatically apply fixes and format code
+# Auto-fix & format
 ruff check --fix .
 ruff format .
 ```
@@ -71,26 +78,21 @@ ruff format .
 
 ## 4. Testing Requirements
 
-- All pull requests must include automated tests in `tests/`.
-- Tests must pass cleanly with `pytest`:
+- All pull requests must include automated tests under `tests/`.
+- Run tests cleanly with `pytest`:
   ```bash
-  pytest
+  DB_ENGINE=django.db.backends.sqlite3 pytest
   ```
-- Coverage expectations:
-  - **Services:** Test all business logic paths, edge cases, and validation rules.
-  - **Models:** Test model constraints, string representations, and auto-generated fields.
-  - **Views:** Test authorization (`LoginRequiredMixin`), permission controls, form validation, and HTTP responses.
+- Coverage areas:
+  - **Services & Launcher:** Business logic, edge cases, backup/restore, Windows firewall/service & packaging contracts.
+  - **Models:** Model constraints, properties, migrations check (`python manage.py makemigrations --check --dry-run`).
+  - **Views:** Authorization (`LoginRequiredMixin` / RBAC roles), form handling, setup wizard guards, and HTTP status codes.
 
 ---
 
 ## 5. Pull Request Process
 
-1. Fork the repository and create a descriptive branch:
-   ```bash
-   git checkout -b feat/add-excel-multi-sheet
-   ```
-2. Implement your changes adhering to [AGENTS.md](AGENTS.md).
-3. Ensure all tests pass (`pytest`) and Ruff checks succeed (`ruff check . && ruff format --check .`).
-4. If your change alters database schemas, include a new Django migration. Never modify already committed migrations.
-5. Submit a pull request to `main` with a clear description of the problem solved and test coverage added.
-
+1. Fork [alexeysav9-stack/Flowdow](https://github.com/alexeysav9-stack/Flowdow) and create a focused branch (`git checkout -b feat/your-feature`).
+2. Follow [AGENTS.md](AGENTS.md).
+3. Ensure `pytest`, `ruff check .`, `ruff format --check .`, and `makemigrations --check --dry-run` pass cleanly.
+4. Submit a pull request targeting `main` describing the change and test coverage.

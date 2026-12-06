@@ -1,134 +1,130 @@
-# Flowdow — Open-Source Document Automation Platform
+<div align="center">
+
+**🌐 Language:** **🇬🇧 English** · [🇷🇺 Русский](README.ru.md)
+
+# ⚡ Flowdow
+
+### Self-Hosted Document Automation Platform — From `.docx` Templates & Spreadsheets to Ready Packages in Seconds
 
 [![CI](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/ci.yml/badge.svg)](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/ci.yml)
+[![Windows Installer Build](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/release-windows.yml/badge.svg)](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/release-windows.yml)
+[![Latest Release](https://img.shields.io/github/v/release/alexeysav9-stack/Flowdow?label=Release&color=2563eb)](https://github.com/alexeysav9-stack/Flowdow/releases/latest)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/Python-3.12%2B-blue.svg)](https://www.python.org/)
-[![Django](https://img.shields.io/badge/Django-5.1-green.svg)](https://www.djangoproject.com/)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776ab.svg)](https://www.python.org/)
+[![Django](https://img.shields.io/badge/Django-5.1-092e20.svg)](https://www.djangoproject.com/)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
-**Flowdow** is a self-hosted, open-source web platform that automates repetitive document preparation from custom Word (`.docx`) templates and tabular datasets (`.csv`, `.xlsx`).
+**Generate contracts, HR certificates, acts, invoices, and personalized document packs from Word (`.docx`) templates and Excel/CSV tables — completely privately on your own PC or office server.**
 
-Designed for HR, legal, sales, finance, and operations teams, Flowdow empowers non-technical users to visually map variables, validate datasets, and generate individual or bulk document packages without writing code.
+---
+
+### ⬇️ Download for Windows — No Python or Docker Needed
+
+[**📥 Download `Flowdow-Setup.exe` (Latest Release)**](https://github.com/alexeysav9-stack/Flowdow/releases/latest)
+
+*Open the **[GitHub Releases](https://github.com/alexeysav9-stack/Flowdow/releases/latest)** page ➔ scroll to **Assets** ➔ download and run **`Flowdow-Setup.exe`**.*
+
+</div>
+
+> [!TIP]
+> **What you get with `Flowdow-Setup.exe`:**
+> - **One-time install, zero admin password required** (`PrivilegesRequired=lowest` → installs into `%LOCALAPPDATA%\Programs\Flowdow`).
+> - **Start Menu & Desktop shortcuts (`Flowdow`)** — opens the **Flowdow Control Center** with system tray icon and **no black console window**.
+> - **Works offline out of the box** — includes an embedded Python 3.12 runtime, Tcl/Tk, `waitress`, `whitenoise`, and all libraries.
+> - **Also on the Releases page:** `Flowdow-0.2.0-win64-portable.zip` (unpack and double-click `Flowdow.bat`) + `SHA256SUMS.txt`.
+> - *Windows SmartScreen notice:* if Windows warns about an unsigned open-source installer on first launch, click **More info** ➔ **Run anyway**.
+
+<br>
 
 ![Flowdow Dashboard](docs/screenshots/dashboard.png)
 
 ---
 
-## ⚡ Quick Start (Ready-to-Use Full Stack)
+## 🎯 Why Teams Choose Flowdow
 
-Pre-built sample files are provided in [`examples/`](examples/).
-
-### Windows (Desktop / LAN GUI Installer & One-Click Scripts)
-
-#### Option 1 — Windows Installer (`Flowdow-Setup.exe`) or Repo Double-Click (`Flowdow-GUI.bat`)
-No Docker, terminal commands, or manual `.env` editing required:
-
-- **Recommended — One-time installer (`Flowdow-Setup.exe`):** download from GitHub Releases (built & verified by [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml)) — installs per-user with zero administrator rights (`PrivilegesRequired=lowest`) into `%LOCALAPPDATA%\Programs\Flowdow` and adds **Flowdow** to the **Start Menu** and **Desktop** (`pythonw.exe -m launcher.gui`, zero terminal window). Also available as `Flowdow-<version>-win64-portable.zip` (launch via `Flowdow.bat`).
-- **From this repository folder (instant double-click):** double-click **[`Flowdow-GUI.bat`](Flowdow-GUI.bat)** — on the first run it sets up `.venv` with GUI dependencies automatically (installing Python 3.12 via `winget` if needed) and on every launch opens the **Flowdow Control Center** with system tray and no terminal window.
-- **Two modes inside the GUI:**
-  - **This PC Only (`desktop`):** runs privately on `127.0.0.1` (Waitress + WhiteNoise + isolated SQLite WAL database in `%LOCALAPPDATA%\Flowdow`) with zero administrator prompts and one-click ZIP backup/restore.
-  - **Organization LAN Server (`lan`):** shares `http://<LAN-IP>:<port>` with team PCs, protects remote `/setup/` initialization with a one-time `.setup_token`, configures the `FlowdowServer` Windows background service (`Automatic` startup + crash recovery) and Windows Firewall rule (`Private, Domain` TCP port) via a single UAC prompt, and optionally connects to an external **PostgreSQL** server in **Service & DB...** settings.
-- For manual pre-release acceptance steps on clean Windows 10/11 VMs, see [`docs/WINDOWS_ACCEPTANCE_CHECKLIST.md`](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md).
-
-#### Option 2 — Repository Script Setup (`start_windows.bat`)
-
-No prior Docker, Python, or terminal experience required:
-
-1. Download the repository ZIP (`Code` ➔ `Download ZIP` on GitHub) and **extract it** into a normal folder (for example `C:\Flowdow`) — or clone it with Git:
-   ```powershell
-   git clone https://github.com/alexeysav9-stack/Flowdow.git
-   ```
-2. Double-click **[`start_windows.bat`](start_windows.bat)** in the extracted folder.
-   - **Docker mode (when Docker is healthy):** On 64-bit Windows 10/11 (build 19044+) with hardware virtualization, [`scripts/windows_setup.ps1`](scripts/windows_setup.ps1) detects the installed Docker Desktop, checks its version, Compose (v2 or legacy v1) and engine state, upgrades Docker when administrator rights are available, starts **PostgreSQL + Flowdow**, applies migrations, prompts to create an administrator account, and opens your browser.
-   - **Outdated or broken Docker:** If Docker Desktop is too old, Compose is missing, the engine cannot start, or the current user is not allowed to use Docker, the script reports the exact reason and automatically retries in Local Mode instead of failing.
-   - **Automatic Local Mode (always available):** On older Windows builds, Windows Server, 32-bit Windows, VMs without nested virtualization, unavailable WSL 2, or if UAC is declined, the script switches to standalone **Local Mode (Python 3.12 + SQLite)** — installing Python per-user, setting up `.venv`, running migrations, creating the admin user, and starting Flowdow locally with zero manual steps.
-   - **No administrator password?** Local Mode installs everything for the current user and needs **no administrator rights**. Run `start_windows.bat -Mode local` to skip Docker entirely; the script will not request elevation in that mode.
-   - **First run failed?** `start_windows.bat` offers an automatic retry in Local Mode, which works independently of Docker and admin rights.
-   - **Stop Flowdow anytime:** Double-click **[`stop_windows.bat`](stop_windows.bat)**.
-   - **Optional flags:** `start_windows.bat -Mode local` (skip Docker completely), `start_windows.bat -Mode docker` (require Docker), `start_windows.bat -Lang en`, `start_windows.bat -NoBrowser`.
-   - **Manual IDE + Docker launch (no scripts):** See [Windows 10 / 11 (VS Code / IDE + Docker Desktop)](#windows-10--11) below.
-   - *Note:* If Windows asks to reboot after installing WSL 2 / Docker Desktop, the script continues in Local Mode without rebooting; the reboot is only needed before using Docker mode again.
-
-### Linux & macOS (Docker Compose)
-
-1. Clone the repository and enter the directory:
-   ```bash
-   git clone https://github.com/alexeysav9-stack/Flowdow.git
-   cd Flowdow
-   cp .env.example .env
-   ```
-2. Ensure Docker is running (**Docker Desktop** on macOS; **Docker Engine + Compose v2** on Linux).
-3. Start PostgreSQL and Flowdow:
-   ```bash
-   docker compose up -d --build
-   ```
-4. Wait until the app finishes initializing (`http://localhost:8000/health/` returns `{"status": "healthy"}`), then create an administrator account:
-   ```bash
-   docker compose exec web python manage.py createsuperuser
-   ```
-5. Open **http://localhost:8000** and log in.
-
-### Try the Built-In Demo in 60 Seconds
-
-1. **Upload Template:** Create document type `Employment Certificate` and upload [`examples/sample_certificate_eng.docx`](examples/sample_certificate_eng.docx) (or Russian [`examples/sample_certificate_ru.docx`](examples/sample_certificate_ru.docx)). Flowdow automatically detects `full_name`, `position`, `department`, `salary`, and `current_date`.
-2. **Import Data:** Upload English dataset [`examples/sample_employees_eng.csv`](examples/sample_employees_eng.csv) / `.xlsx` (or Russian [`examples/sample_employees_ru.csv`](examples/sample_employees_ru.csv) / `.xlsx`).
-3. **Create Mapping:** Map variables to table columns (`full_name` ➔ `Full Name` or `ФИО`, etc.) and system variables (`current_date` ➔ `_system:current_date`).
-4. **Generate:** Generate certificates for all rows and download a single ZIP package containing personalized `.docx` files!
-
-See [`examples/README.md`](examples/README.md) for detailed step-by-step guidelines.
+| Manual Word Copy-Paste | Cloud SaaS Generators | ⚡ Flowdow |
+|---|---|---|
+| Hours spent replacing names, dates & amounts | Uploads sensitive HR/legal files to third-party servers | **100% on-premise & air-gapped ready** (even bundled Bootstrap assets — zero external CDN calls) |
+| Broken formatting when editing XML/fields | Per-seat subscriptions and document quotas | **Exact `.docx` styling preserved** via `docxtpl` Jinja2 AST inspection |
+| Mistakes in rows slip into final PDFs/DOCX | No control over local SQLite/PostgreSQL storage | **Pre-flight validation + per-row error isolation + full audit log** |
 
 ---
 
-## Key Features
+## 🖥️ Two Built-In Windows Modes (Switch Anytime)
 
-- **Document & Template Management:** Create document types, upload `.docx` templates with auto-incrementing version control (`v1`, `v2`, ...), and manage lifecycles (`draft`, `active`, `archived`).
-- **Deep Variable Discovery & Security:** Non-evaluating Jinja2 AST inspection (`find_undeclared_variables`) resolving Microsoft Word's split XML runs while rejecting arbitrary Python execution, dunder attributes, XXE, and ZIP bombs.
-- **Tabular Data Ingestion (CSV & XLSX):**
-  - **CSV:** Auto-detects delimiters (`,`, `;`, `\t`, `|`), handles UTF-8 / UTF-8 BOM, and gracefully falls back to Windows-1251.
-  - **XLSX:** Memory-efficient streaming parser (`openpyxl` with `read_only=True`) supporting multi-sheet selection.
-- **Dynamic Schema Storage:** Uses PostgreSQL `jsonb` (`DataRecord.data`) allowing arbitrary column layouts without running database migrations.
-- **Visual Mapping & Pre-Flight Validation:** Pair template variables to dataset columns, configure fallback defaults, enforce required fields, and use safe system variables (`current_date`, `current_datetime`, `current_year`, `system_platform`).
-- **Resilient Batch Generation:** Single document rendering or bulk generation with row-level error isolation and automated ZIP packaging.
-- **Built-In Admin UI & Audit Trail:**
-  - **Users & Roles (`/accounts/users/`):** Create and edit employee accounts, assign roles (`ADMIN`, `MANAGER`, `OPERATOR`, `VIEWER`), activate/deactivate users, and reset passwords with self-lockout and last-admin safeguards.
-  - **Audit Log UI & Export (`/audit/`):** Paginated, filterable compliance log for `ADMIN` and `MANAGER` with JSON detail inspection and formula-safe UTF-8 BOM CSV export.
-  - **Workspace Settings & Health (`/settings/`):** Organization profile, formatting defaults, retention settings, and live System Health summary.
-- **Multilingual UI (RU / EN) & Air-Gapped Ready:** Seamless language switching with locally vendored Bootstrap 5.3 & Bootstrap Icons (zero external CDN requests).
+When you launch **Flowdow** from the Start Menu or Desktop shortcut, the first-run wizard lets you choose how Flowdow runs:
+
+| Feature | 🖥️ **This PC Only (`desktop`)** | 🏢 **Organization Server (`lan`)** |
+|---|---|---|
+| **Best for** | Personal work, evaluation, one specialist PC | Office teams opening Flowdow via browser over LAN |
+| **Network binding** | Private `127.0.0.1` only | `0.0.0.0:<port>` with auto-discovered `http://<LAN-IP>:<port>` team link |
+| **Admin rights** | **Never required** | Single UAC prompt to configure 24/7 **Windows Service** (`FlowdowServer`) + **Windows Firewall** (`Private, Domain` TCP) |
+| **First-time security** | Opens `/setup/` locally to create workspace & admin | Remote `/setup/` is blocked (`403`) unless unlocked with a one-time `.setup_token` shown in the launcher |
+| **Database** | Isolated local SQLite WAL (`%LOCALAPPDATA%\Flowdow`) | SQLite WAL on local disk (`%PROGRAMDATA%\Flowdow`) **or** external **PostgreSQL** (`Service & DB...`) |
+| **Backup & Restore** | 1-click consistent ZIP backup & rollback-safe restore | 1-click ZIP backup (SQLite) or `pg_dump` / `pg_restore` (PostgreSQL) |
 
 ---
 
-## 📸 Screenshots
+## ⚡ Try It in 60 Seconds
 
-### 1. Template Version Control & Variable Extraction
-Upload `.docx` templates per document type, keep version history (`draft`, `active`, `archived`), and inspect automatically detected Jinja2 placeholders.
+Ready-made Russian and English sample templates and spreadsheets live in [`examples/`](examples/) ([English guide](examples/README.md) · [Русская инструкция](examples/README.ru.md)):
+
+1. **Create Document Type** (e.g. `Employment Certificate`) & upload [`examples/sample_certificate_eng.docx`](examples/sample_certificate_eng.docx) (or [`sample_certificate_ru.docx`](examples/sample_certificate_ru.docx)) — placeholders like `{{ full_name }}`, `{{ position }}`, `{{ salary }}`, `{{ current_date }}` are detected automatically.
+2. **Import Dataset** from [`examples/sample_employees_eng.csv`](examples/sample_employees_eng.csv) / `.xlsx` (or [`sample_employees_ru.csv`](examples/sample_employees_ru.csv) / `.xlsx`).
+3. **Map Variables** visually (`full_name` ➔ `Full Name`, `current_date` ➔ `_system:current_date`), optionally set fallback defaults and required rules.
+4. **Generate** a single document or the entire batch and download one tidy ZIP archive of personalized `.docx` files.
+
+---
+
+## ✨ Key Capabilities
+
+- **Template Version Control & Safe Parsing:** Draft → Active → Archived workflow per document type (`v1`, `v2`, …) with collision-free storage. Non-evaluating Jinja2 AST inspection (`find_undeclared_variables`) handles Microsoft Word's fragmented XML runs while blocking Python execution, dunder attributes, XXE, and ZIP bombs.
+- **CSV & XLSX Streaming Ingestion:** Auto-detects delimiters (`,`, `;`, `\t`, `|`) and UTF-8 / UTF-8 BOM / Windows-1251 encodings for CSV; reads Excel sheets with `openpyxl` (`read_only=True`, `data_only=True`) and multi-sheet selection.
+- **Dynamic JSON Record Storage:** Handles arbitrary organization-specific columns (`ФИО`, `Оклад`, `Contract Date`, etc.) without database migrations.
+- **Pre-Flight Mapping & Batch Resilience:** Validates both mapping completeness and per-row constraints before rendering; isolates individual bad rows so the rest of the batch succeeds cleanly.
+- **Role-Based Access & Compliance Audit:** Built-in user management (`/accounts/users/`) with `ADMIN`, `MANAGER`, `OPERATOR`, and `VIEWER` roles, plus filterable audit logs (`/audit/`) and formula-safe UTF-8 BOM CSV export.
+- **Bilingual UI (EN / RU) & Air-Gapped Ready:** Switch languages cleanly inside both the web platform and the desktop launcher; locally vendored Bootstrap 5.3 & Bootstrap Icons require zero internet access.
+
+---
+
+## 📸 Screenshots Showcase
+
+<details open>
+<summary><strong>1. Template Version Control & Variable Extraction</strong></summary>
 
 ![Template Version Control and Variable Extraction](docs/screenshots/template-detail.png)
 
-### 2. Tabular Data Source Import (CSV / XLSX)
-Parse spreadsheets into structured rows with column detection, encoding/delimiter handling, and paginated record previews.
+</details>
+
+<details>
+<summary><strong>2. Tabular Data Source Import (CSV / XLSX)</strong></summary>
 
 ![Data Source Preview](docs/screenshots/data-source.png)
 
-### 3. Visual Field Mapping & Pre-Flight Validation
-Map template variables to dataset columns, assign default fallback values, and bind built-in system variables (`current_date`, etc.) with pre-flight validation.
+</details>
+
+<details>
+<summary><strong>3. Visual Field Mapping & Pre-Flight Validation</strong></summary>
 
 ![Field Mapping Configuration](docs/screenshots/mapping-detail.png)
 
-### 4. Batch Document Generation & ZIP Packaging
-Generate personalized `.docx` files across all dataset rows with per-row status tracking and one-click ZIP archive download.
+</details>
+
+<details>
+<summary><strong>4. Batch Document Generation & ZIP Packaging</strong></summary>
 
 ![Batch Generation Results](docs/screenshots/generation-batch.png)
 
-### 5. Compliance Audit Trail & CSV Export
-Filterable activity log tracking logins, template uploads, data imports, mapping changes, and generation batches with JSON details and CSV export.
+</details>
+
+<details>
+<summary><strong>5. Compliance Audit Trail & CSV Export</strong></summary>
 
 ![Audit Trail](docs/screenshots/audit-log.png)
 
----
+</details>
 
 ### Supported DOCX Template Syntax
-
-Flowdow processes Word `.docx` documents using `docxtpl`. Simple Jinja2 placeholder variables are supported:
 
 ```jinja2
 {{ full_name }}
@@ -140,231 +136,96 @@ Flowdow processes Word `.docx` documents using `docxtpl`. Simple Jinja2 placehol
 
 ---
 
-## Tech Stack
+## 🚀 Other Ways to Run Flowdow
 
-- **Backend:** Python 3.12+, Django 5.1
-- **Database:** PostgreSQL 16+ (via `psycopg` 3) / SQLite (for fast local evaluation & CI)
-- **Document Engine:** `docxtpl`, `python-docx`, `openpyxl`, `lxml`
-- **Frontend:** Django Templates, Local Bootstrap 5.3, Bootstrap Icons, Vanilla JS
-- **Containerization:** Docker, Docker Compose
-- **Quality & Testing:** `pytest`, `pytest-django`, `ruff`
+### Option A — From Cloned Repository on Windows (`Flowdow-GUI.bat`)
+Want to run directly from source with the GUI Control Center and tray icon? Double-click **[`Flowdow-GUI.bat`](Flowdow-GUI.bat)** — on the first run it creates `.venv`, installs GUI dependencies (and Python 3.12 via `winget` if absent), and starts the Control Center cleanly.
 
----
+*(Legacy repository Docker/local script [`start_windows.bat`](start_windows.bat) / [`stop_windows.bat`](stop_windows.bat) is also available.)*
 
-## Platform-Specific Docker Setup Details
+### Option B — Docker Compose (Linux / macOS / Windows Dev Stack)
 
-### Windows 10 / 11
-- **Automatic (Recommended):** Run [`start_windows.bat`](start_windows.bat).
-- **Manual via VS Code / IDE + Docker Desktop (No Scripts):**
-  1. Launch **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** and wait until it shows **Engine running** (WSL 2 backend enabled; hardware virtualization VT-x / AMD-V enabled in BIOS/UEFI).
-  2. Open the `Flowdow` folder in **VS Code** (or any IDE) and open the integrated terminal (`Ctrl + ~` in VS Code).
-  3. Create `.env` from [`.env.example`](.env.example):
-     - **PowerShell:** `Copy-Item .env.example .env`
-     - **CMD:** `copy .env.example .env`
-     - **Linux / macOS / Git Bash:** `cp .env.example .env`
-     *(If `.env` already exists from a local SQLite run, make sure `DB_ENGINE=django.db.backends.postgresql`. If port `8000` or `5432` is already occupied, add `APP_PORT=8001` and/or `HOST_DB_PORT=5433` in `.env`.)*
-  4. Build and start the stack (`db` + `web`, migrations run automatically):
-     ```powershell
-     docker compose up -d --build
-     ```
-     *(Or right-click [`docker-compose.yml`](docker-compose.yml) in VS Code with the Docker / Container Tools extension and select **Compose Up**.)*
-  5. Verify startup logs or healthcheck, then create an administrator account (first run only):
-     ```powershell
-     docker compose logs -f web
-     # Wait for "Starting development server at http://0.0.0.0:8000/" (Ctrl+C to exit logs)
-     docker compose exec web python manage.py createsuperuser
-     ```
-  6. Open **http://localhost:8000** (healthcheck: `http://localhost:8000/health/`).
-  7. **Daily management commands:**
-     ```powershell
-     docker compose up -d              # Start again without rebuilding
-     docker compose down               # Stop containers (data persists in volumes)
-     docker compose ps                 # Check container status
-     docker compose logs --tail=50 web db
-     ```
+```bash
+git clone https://github.com/alexeysav9-stack/Flowdow.git
+cd Flowdow
+cp .env.example .env
+docker compose up -d --build
+docker compose exec web python manage.py createsuperuser
+```
+Open **http://localhost:8000** (`http://localhost:8000/health/` returns `{"status": "healthy"}`).
 
-### macOS (Apple Silicon & Intel)
-1. Install **[Docker Desktop for Mac](https://www.docker.com/products/docker-desktop/)** (or `brew install --cask docker`) and launch Docker Desktop until it reports *Engine running*.
-2. Clone, configure, and start:
-   ```bash
-   git clone https://github.com/alexeysav9-stack/Flowdow.git
-   cd Flowdow
-   cp .env.example .env
-   docker compose up -d --build
-   docker compose exec web python manage.py createsuperuser
-   ```
+> **Production & Air-Gapped Server Deployment:** Use [`Dockerfile.prod`](Dockerfile.prod), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`.env.production.example`](.env.production.example), and follow **[DEPLOYMENT.en.md](DEPLOYMENT.en.md)** ([🇷🇺 DEPLOYMENT.md](DEPLOYMENT.md)).
 
-### Linux (Ubuntu / Debian / Fedora / Arch)
-1. Install Docker Engine and the Docker Compose v2 plugin (`docker compose version`):
-   ```bash
-   sudo apt update && sudo apt install -y docker.io docker-compose-v2
-   sudo usermod -aG docker "$USER"
-   # Log out and log back in (or run: newgrp docker) so you can run docker without sudo
-   ```
-2. Clone, configure, and start:
-   ```bash
-   git clone https://github.com/alexeysav9-stack/Flowdow.git
-   cd Flowdow
-   cp .env.example .env
-   docker compose up -d --build
-   docker compose exec web python manage.py createsuperuser
-   ```
+### Option C — Local Python Development (Without Docker)
 
-> **Production & Air-Gapped Server Deployment:** Use [`Dockerfile.prod`](Dockerfile.prod), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`.env.production.example`](.env.production.example), and follow step-by-step instructions (including offline bundle transfer and PostgreSQL/media backup & restore) in [`DEPLOYMENT.md`](DEPLOYMENT.md).
-
----
-
-## Local Development Setup (Without Docker)
-
-### 1. Prerequisites
-- Python 3.12+
-- PostgreSQL 16+ (optional — you can use zero-setup SQLite instead)
-- `uv` (recommended) or `pip` / `venv`
-
-### 2. Virtual Environment & Dependencies
-
-**Linux / macOS:**
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -e ".[dev]"
+source .venv/bin/activate        # Windows PowerShell: .\.venv\Scripts\Activate.ps1
+pip install -e ".[dev,desktop]"
 cp .env.example .env
+
+# Run with SQLite (zero database setup)
+DB_ENGINE=django.db.backends.sqlite3 python manage.py migrate
+DB_ENGINE=django.db.backends.sqlite3 python manage.py createsuperuser
+DB_ENGINE=django.db.backends.sqlite3 python manage.py runserver
 ```
 
-**Windows (PowerShell):**
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-Copy-Item .env.example .env
-```
-*(If PowerShell blocks script activation, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once or use Windows CMD below.)*
+Verify tests and code quality:
 
-**Windows (CMD):**
-```bat
-python -m venv .venv
-.venv\Scripts\activate.bat
-pip install -e ".[dev]"
-copy .env.example .env
-```
-
-### 3. Database Migrations & Run
-
-**Option A — PostgreSQL (matches `.env.example` defaults):**
 ```bash
-python manage.py migrate
-python manage.py createsuperuser
-python manage.py runserver
+DB_ENGINE=django.db.backends.sqlite3 pytest
+ruff check .
+ruff format --check .
 ```
 
-**Option B — Standalone SQLite (zero database setup required):**
-* **Linux / macOS:**
-  ```bash
-  DB_ENGINE=django.db.backends.sqlite3 python manage.py migrate
-  DB_ENGINE=django.db.backends.sqlite3 python manage.py createsuperuser
-  DB_ENGINE=django.db.backends.sqlite3 python manage.py runserver
-  ```
-* **Windows (PowerShell):**
-  ```powershell
-  $env:DB_ENGINE="django.db.backends.sqlite3"
-  python manage.py migrate
-  python manage.py createsuperuser
-  python manage.py runserver
-  ```
-* **Windows (CMD):**
-  ```bat
-  set DB_ENGINE=django.db.backends.sqlite3
-  python manage.py migrate
-  python manage.py createsuperuser
-  python manage.py runserver
-  ```
-
-Open **http://127.0.0.1:8000** in your browser.
+*(PostgreSQL concurrency tests in `tests/test_modules/test_audit_concurrency.py` skip automatically on SQLite and execute in full on PostgreSQL.)*
 
 ---
 
-## Running Tests & Code Quality
+## 🗂️ Project Structure
 
-Flowdow uses `pytest` and `ruff`:
-
-* **Linux / macOS:**
-  ```bash
-  DB_ENGINE=django.db.backends.sqlite3 pytest
-  ruff check .
-  ruff format --check .
-  ```
-* **Windows (PowerShell):**
-  ```powershell
-  $env:DB_ENGINE="django.db.backends.sqlite3"
-  pytest
-  ruff check .
-  ruff format --check .
-  ```
-* **Windows (CMD):**
-  ```bat
-  set DB_ENGINE=django.db.backends.sqlite3
-  pytest
-  ruff check .
-  ruff format --check .
-  ```
-
-*(Note: PostgreSQL-specific concurrency tests in `tests/test_modules/test_audit_concurrency.py` are skipped automatically when running on SQLite and run in full against PostgreSQL.)*
-
----
-
-## Project Structure
-
-```
+```text
 Flowdow/
-├── Flowdow-GUI.bat            # Double-click Windows GUI launcher (desktop/LAN + system tray)
-├── start_windows.bat          # One-click Windows launcher (Docker or automatic local Python+SQLite)
-├── stop_windows.bat           # One-click Windows stopper (Docker or local background server)
-├── launcher/                  # Cross-platform runtime engine, ZIP backup, GUI launcher, tray & Win32 service
-├── packaging/                 # Portable Python 3.12 Embeddable bundle builder & Inno Setup script
-├── scripts/                   # Platform setup helpers (windows_setup.ps1, windows/, admin_bootstrap.py)
-├── config/                    # Core project configuration (settings, routing, wsgi, asgi)
-├── apps/
-│   ├── core/                  # Base models, RBAC permissions, pagination, security, health check
-│   ├── accounts/              # Custom User model, auth, profile, built-in user & role admin UI
-│   ├── organizations/         # Single-tenant organization profile, settings & health overview
-│   ├── documents/             # Document types catalog
-│   ├── templates_manager/     # DOCX template storage & variable inspection
-│   ├── data_sources/          # CSV / XLSX tabular data parser
-│   ├── mapping/               # Variable-to-column mapping & validation
-│   ├── generation/            # Single & batch document generation
-│   └── audit/                 # System audit trails, web UI & CSV export
-├── examples/                  # Ready-to-use sample templates & datasets (RU / EN)
-├── docs/                      # Documentation media & README screenshots
-├── locale/                    # Gettext translation catalogs (RU / EN)
-├── static/                    # CSS, JS, and locally vendored Bootstrap 5.3 + Icons
-├── templates/                 # Bootstrap 5 server-rendered HTML templates
-├── tests/                     # Pytest test suite (270+ tests)
-├── docker/                    # Production container entrypoint & healthcheck scripts
-├── .github/workflows/         # GitHub Actions CI pipeline
-├── Dockerfile                 # Development container specification
-├── Dockerfile.prod            # Hardened multi-stage production container
-├── docker-compose.yml         # Development Docker Compose stack
-├── docker-compose.prod.yml    # Hardened production Docker Compose stack
-├── DEPLOYMENT.md              # Production & Air-Gapped deployment guide
-└── pyproject.toml             # Build metadata, dependencies & tool configs
+├── Flowdow-GUI.bat            # Double-click Windows GUI launcher from repo
+├── start_windows.bat          # Windows Docker / automatic local Python+SQLite setup script
+├── stop_windows.bat           # Windows script stopper
+├── launcher/                  # Desktop/LAN runtime, Waitress supervisor, ZIP backup, GUI, tray & Win32 service
+├── packaging/                 # Portable Python 3.12 Embeddable bundler, smoke verifier & Inno Setup script
+├── scripts/                   # Windows PowerShell helpers & admin bootstrap
+├── config/                    # Django settings, runtime profile/network/storage modules, URLs, WSGI/ASGI
+├── apps/                      # Modular monolith domain apps (core, accounts, organizations, documents,
+│                              # templates_manager, data_sources, mapping, generation, audit)
+├── examples/                  # 60-second demo DOCX/CSV/XLSX samples (EN / RU)
+├── docs/                      # Screenshots & Windows acceptance checklist (EN / RU)
+├── locale/                    # Gettext translation catalogs (EN / RU)
+├── static/                    # Locally vendored Bootstrap 5.3, Bootstrap Icons, CSS & JS
+├── templates/                 # Server-rendered Bootstrap 5 HTML templates
+├── tests/                     # Comprehensive pytest & pytest-django suite (320+ tests)
+├── docker/                    # Production container entrypoint & healthcheck
+├── .github/workflows/         # CI checks & automated Flowdow-Setup.exe GitHub Release pipeline
+├── Dockerfile / Dockerfile.prod
+├── docker-compose.yml / docker-compose.prod.yml
+└── pyproject.toml
 ```
 
 ---
 
-## Documentation
+## 📚 Documentation (English / Русский)
 
-- [DEPLOYMENT.md](DEPLOYMENT.md) — Production & Air-Gapped Deployment, Storage, Backup & Restore Guide
-- [docs/WINDOWS_ACCEPTANCE_CHECKLIST.md](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md) — Windows 10 / 11 Offline, Cyrillic Paths, LAN Service & Upgrade Acceptance Checklist
-- [ARCHITECTURE.md](ARCHITECTURE.md) — System Architecture, Boundaries & Layering
-- [PRD.md](PRD.md) — Product Requirements Document
-- [ROADMAP.md](ROADMAP.md) — Development Roadmap & Horizons
-- [CONTRIBUTING.md](CONTRIBUTING.md) — Contribution Guidelines
-- [CHANGELOG.md](CHANGELOG.md) — Release Notes & Version History
-- [DECISIONS.md](DECISIONS.md) — Architecture Decision Records (ADRs)
-- [AGENTS.md](AGENTS.md) — Architectural Rules for Developers & AI Agents
+| Topic | 🇬🇧 English | 🇷🇺 Русский |
+|---|---|---|
+| **Overview & Quick Start** | [README.md](README.md) | [README.ru.md](README.ru.md) |
+| **Deployment (Windows & Docker / Air-Gapped)** | [DEPLOYMENT.en.md](DEPLOYMENT.en.md) | [DEPLOYMENT.md](DEPLOYMENT.md) |
+| **Windows Pre-Release Acceptance Checklist** | [docs/WINDOWS_ACCEPTANCE_CHECKLIST.en.md](docs/WINDOWS_ACCEPTANCE_CHECKLIST.en.md) | [docs/WINDOWS_ACCEPTANCE_CHECKLIST.md](docs/WINDOWS_ACCEPTANCE_CHECKLIST.md) |
+| **System Architecture** | [ARCHITECTURE.md](ARCHITECTURE.md) | [ARCHITECTURE.ru.md](ARCHITECTURE.ru.md) |
+| **Development Roadmap** | [ROADMAP.md](ROADMAP.md) | [ROADMAP.ru.md](ROADMAP.ru.md) |
+| **Release Notes / Changelog** | [CHANGELOG.md](CHANGELOG.md) | [CHANGELOG.ru.md](CHANGELOG.ru.md) |
+| **Contributing Guide** | [CONTRIBUTING.md](CONTRIBUTING.md) | [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md) |
+| **60-Second Demo Guide** | [examples/README.md](examples/README.md) | [examples/README.ru.md](examples/README.ru.md) |
+| **Architectural Decisions & Rules** | [DECISIONS.md](DECISIONS.md) · [PRD.md](PRD.md) · [AGENTS.md](AGENTS.md) | — |
 
 ---
 
-## License
+## 📄 License
 
-This project is licensed under the Apache 2.0 License. See [LICENSE](LICENSE) for details.
+This project is licensed under the **Apache 2.0 License** — see [LICENSE](LICENSE) for details.

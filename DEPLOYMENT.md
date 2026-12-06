@@ -1,10 +1,41 @@
-# Руководство по развёртыванию Flowdow (Production и Air-Gapped)
+**🌐 Язык:** [🇬🇧 English](DEPLOYMENT.en.md) · **🇷🇺 Русский** | [⬅️ README](README.ru.md)
 
-Документ описывает развёртывание одного экземпляра **Flowdow** на сервере организации (включая закрытый контур без доступа к интернету), хранение файлов, а также резервное копирование и восстановление данных.
+# Руководство по развёртыванию Flowdow (Windows Desktop/LAN, Docker Production и Air-Gapped)
+
+Документ описывает развёртывание одного экземпляра **Flowdow** как на Windows (через автономный установщик `Flowdow-Setup.exe`), так и на Linux-сервере в Docker (включая закрытый контур без доступа к интернету), хранение файлов, а также резервное копирование и восстановление данных.
 
 ---
 
-## 1. Требования к серверу
+## Часть I. Развёртывание на Windows (`Flowdow-Setup.exe`)
+
+### 1. Варианты поставки
+Скачайте релиз со страницы **[GitHub Releases](https://github.com/alexeysav9-stack/Flowdow/releases/latest)**:
+- **`Flowdow-Setup.exe` (рекомендуется)** — автономный установщик Inno Setup 6 (`PrivilegesRequired=lowest`, установка без прав администратора в `%LOCALAPPDATA%\Programs\Flowdow`, ярлыки **Flowdow** в меню «Пуск» и на Рабочем столе).
+- **`Flowdow-<версия>-win64-portable.zip`** — портативный архив со встроенным Python 3.12 Embeddable; запуск двойным кликом по `Flowdow.bat`.
+
+### 2. Режим «Только на этом ПК» (`desktop`)
+- Не требует прав администратора, Docker или отдельно установленного Python.
+- Встроенный WSGI-сервер **Waitress** + **WhiteNoise** слушает строго `127.0.0.1:<порт>` (`8000` по умолчанию с автопоиском `8001–8030`).
+- Все пользовательские данные хранятся изолированно в `%LOCALAPPDATA%\Flowdow`:
+  - `flowdow.sqlite3` (SQLite в режиме `WAL`, `PRAGMA synchronous=NORMAL`, `busy_timeout=15000`, `IMMEDIATE`-транзакции);
+  - `media/` (шаблоны, CSV/XLSX, сгенерированные DOCX/ZIP);
+  - `.secret_key`, `launcher_prefs.json`, `logs/flowdow.log`, `logs/server.log`, `backups/`.
+
+### 3. Режим «Сервер организации по сети» (`lan`)
+- Слушает `0.0.0.0:<порт>` и отображает приоритетную LAN-ссылку вида `http://<LAN-IP>:<порт>` (виртуальные адаптеры Docker/WSL/VPN понижаются в приоритете).
+- Первый вход с удалённого ПК в ЛВС на `/setup/` защищён одноразовым токеном `.setup_token` (403 без токена; локальный доступ с `127.0.0.1` проходит напрямую). После создания первого администратора `/setup/` закрывается (`404`).
+- **Автозапуск 24/7 (Служба Windows + Брандмауэр):** кнопка **«Настроить автозапуск и сеть»** за один запрос UAC регистрирует службу **`FlowdowServer`** (`Automatic`, политика перезапуска при сбоях, бэкенд `NSSM` или `pywin32` через `pythonservice.exe`) и открывает входящий TCP-порт в брандмауэре Windows строго для профилей **`Private, Domain`** (профиль `Public` не разрешается).
+- **Внешний PostgreSQL (опционально):** в окне **«Служба и БД...»** можно переключиться со встроенной SQLite на внешний сервер PostgreSQL (`psycopg` 3), проверить подключение и сохранить настройки в `<FLOWDOW_DATA_DIR>\.env`.
+
+### 4. Обновление и резервные копии на Windows
+- **Обновление:** запустите новый `Flowdow-Setup.exe` поверх установленной версии — хук `launcher.packaging_hooks stop-before-update` остановит процессы/службу, обновит `app\` и `python\`, не затрагивая `%LOCALAPPDATA%\Flowdow` и `%PROGRAMDATA%\Flowdow`, а `post-update` перезапустит службу при автозапуске.
+- **Бэкап SQLite:** в окне лаунчера или в трее нажмите **«Создать бэкап»** (консистентная копия через `sqlite3.Connection.backup()` + файлы `media/` в ZIP с SHA-256 манифестом) и **«Восстановить бэкап...»** (проверка SHA-256 и ZIP-Slip + автоматический откат при сбое миграций). Для внешнего PostgreSQL используйте `pg_dump` / `pg_restore`.
+
+---
+
+## Часть II. Серверное развёртывание в Docker (Production и Air-Gapped Linux)
+
+### 1. Требования к серверу
 
 На целевом сервере не требуется устанавливать Python, PostgreSQL или Node.js вручную. Достаточно:
 - Linux-сервер с установленным **Docker Engine** и плагином **Docker Compose v2** (`docker compose version`);
@@ -13,7 +44,7 @@
 
 ---
 
-## 2. Подготовка конфигурации Production
+### 2. Подготовка конфигурации Production
 
 1. Скопируйте шаблон production-переменных (отдельный от `.env` для разработки):
    ```bash
@@ -47,9 +78,9 @@
 
 ---
 
-## 3. Сборка и запуск Production-стека
+### 3. Сборка и запуск Production-стека
 
-### Сценарий A: Сервер с доступом к registry/PyPI на этапе сборки
+#### Сценарий A: Сервер с доступом к registry/PyPI на этапе сборки
 
 ```bash
 # Сборка production-образа и запуск PostgreSQL + Gunicorn
@@ -63,7 +94,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec web \
 docker compose -f docker-compose.prod.yml --env-file .env.production ps
 ```
 
-### Сценарий B: Полностью изолированный сервер без интернета (Air-Gapped)
+#### Сценарий B: Полностью изолированный сервер без интернета (Air-Gapped)
 
 Все фронтенд-ресурсы (`Bootstrap 5.3.3`, `Bootstrap Icons 1.11.3`, шрифты и стили) уже размещены локально в `static/vendor/` и собираются в контейнер статических файлов на этапе сборки образа — обращений во внешнюю сеть интерфейс не совершает.
 
@@ -104,7 +135,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec web \
 
 ---
 
-## 4. Архитектура контейнеров, сеть и хранение данных
+### 4. Архитектура контейнеров, сеть и хранение данных
 
 - **`Dockerfile.prod`:** multi-stage сборка (`builder` + минимальный `runtime` с `libpq5`), отдельный системный пользователь `flowdow` (`UID/GID 10001`), без `tests/`, `examples/`, `dev`-инструментов (`pytest`, `ruff`) и без `.env` внутри образа. Статические файлы предварительно собраны и сжаты через `WhiteNoise` в `/app/staticfiles`.
 - **Разделение сред:** development-конфигурация (`Dockerfile`, `docker-compose.yml`, `.env.example`, `runserver` с hot-reload) не затронута.
@@ -117,7 +148,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec web \
 
 ---
 
-## 5. Проверка работоспособности после запуска
+### 5. Проверка работоспособности после запуска
 
 ```bash
 # Состояние сервисов (должен быть статус healthy)
@@ -136,9 +167,9 @@ docker compose -f docker-compose.prod.yml --env-file .env.production logs -f web
 
 ---
 
-## 6. Резервное копирование и восстановление (Backup & Restore)
+### 6. Резервное копирование и восстановление (Backup & Restore)
 
-### Создание резервной копии (PostgreSQL + медиа-хранилище)
+#### Создание резервной копии (PostgreSQL + медиа-хранилище)
 
 ```bash
 mkdir -p backups
@@ -157,20 +188,16 @@ docker run --rm \
   tar -czf "/backup/flowdow_media_${BACKUP_TS}.tar.gz" -C /source .
 ```
 
-> Примечание: фактическое имя Docker volume зависит от имени каталога проекта (проверьте через `docker volume ls`). Если каталог называется `flowdow`, имя тома будет `flowdow_flowdow_media_data`; подставьте точное имя тома из `docker volume ls`. Образ `alpine:3.20` (или `postgres:16-alpine` / `busybox`, уже загруженный для offline-среды) можно заменить на `postgres:16-alpine`, чтобы не переносить лишний образ в air-gapped контур.
-
-Вариант без дополнительного образа (через `postgres:16-alpine` и `tar` внутри `web`):
+> Примечание: фактическое имя Docker volume зависит от имени каталога проекта (проверьте через `docker volume ls`). Если каталог называется `flowdow`, имя тома будет `flowdow_flowdow_media_data`. В полностью изолированном окружении можно выгрузить архив напрямую через `web` без дополнительного образа:
 
 ```bash
-# Архив медиа-хранилища напрямую из контейнера web
 docker compose -f docker-compose.prod.yml --env-file .env.production exec -T web \
   tar -czf - -C /app/media . > "backups/flowdow_media_${BACKUP_TS}.tar.gz"
 ```
 
-### Восстановление из резервной копии
+#### Восстановление из резервной копии
 
 ```bash
-# Задайте имена файлов нужного бэкапа
 DUMP_FILE="backups/flowdow_db_YYYYMMDD_HHMMSS.dump"
 MEDIA_ARCHIVE="backups/flowdow_media_YYYYMMDD_HHMMSS.tar.gz"
 
@@ -185,7 +212,7 @@ docker compose -f docker-compose.prod.yml --env-file .env.production exec -T db 
   sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --no-privileges' \
   < "${DUMP_FILE}"
 
-# 4. Очистите текущие файлы в /app/media и распакуйте архив (сохраняя владельца flowdow:10001)
+# 4. Очистите /app/media и распакуйте архив (сохраняя владельца flowdow:10001)
 docker compose -f docker-compose.prod.yml --env-file .env.production run --rm --no-deps \
   -T --entrypoint sh web -c 'find /app/media -mindepth 1 -delete && tar --no-same-owner -xzf - -C /app/media' \
   < "${MEDIA_ARCHIVE}"
