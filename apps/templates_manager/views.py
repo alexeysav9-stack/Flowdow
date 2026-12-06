@@ -49,38 +49,22 @@ class TemplateListView(LoginRequiredMixin, View):
 
 
 class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, View):
-    """Handles upload and inspection of a new DOCX template version."""
+    """Handles upload and inspection of a new DOCX template version via PRG."""
+
+    @staticmethod
+    def _session_state_key(doc_type_id: int) -> str:
+        return f"upload_template_form_state_{doc_type_id}"
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        return redirect("documents:detail", pk=pk)
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         doc_type = get_object_or_404(DocumentType, pk=pk)
         form = TemplateUploadForm(request.POST, request.FILES)
 
         if not form.is_valid():
-            # If form is invalid, re-render detail page with errors
-            templates_qs = doc_type.templates.all().order_by("-version")
-            page_obj = paginate_queryset(
-                templates_qs,
-                request,
-                setting_name="FLOWDOW_TEMPLATES_PAGE_SIZE",
-            )
-            active_template = doc_type.active_template
-            for errors in form.errors.values():
-                for err in errors:
-                    messages.error(request, f"{err}")
-            return render(
-                request,
-                "documents/detail.html",
-                {
-                    "title": doc_type.name,
-                    "active_nav": "documents",
-                    "doc_type": doc_type,
-                    "active_template": active_template,
-                    "total_templates": page_obj.paginator.count,
-                    "templates": page_obj,
-                    "page_obj": page_obj,
-                    "upload_form": form,
-                },
-            )
+            request.session[self._session_state_key(doc_type.pk)] = form.serialize_error_state()
+            return redirect("documents:detail", pk=doc_type.pk)
 
         uploaded_file = form.cleaned_data["file"]
         custom_name = form.cleaned_data.get("name")
@@ -124,13 +108,15 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
                 )
 
         except TemplateValidationError as exc:
-            messages.error(request, str(exc))
+            form.add_error("file", str(exc))
+            request.session[self._session_state_key(doc_type.pk)] = form.serialize_error_state()
         except Exception:
             logger.exception("Unexpected error during template upload for doc_type #%s", pk)
-            messages.error(
-                request,
+            form.add_error(
+                None,
                 _("Произошла непредвиденная ошибка при обработке файла шаблона."),
             )
+            request.session[self._session_state_key(doc_type.pk)] = form.serialize_error_state()
 
         return redirect("documents:detail", pk=doc_type.pk)
 

@@ -3,7 +3,7 @@
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import Count
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -57,44 +57,40 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
         )
 
 
+class MappingPreviewRulesView(LoginRequiredMixin, MappingPermissionMixin, View):
+    """Returns JSON variable/column preview metadata for dynamic mapping UI."""
+
+    def get(self, request: HttpRequest) -> JsonResponse:
+        selected_template, selected_data_source = MappingService.resolve_selection_for_user(
+            user=request.user,
+            template_id=request.GET.get("template_id"),
+            data_source_id=request.GET.get("data_source_id"),
+        )
+        payload = MappingService.build_preview_payload(
+            template=selected_template,
+            data_source=selected_data_source,
+        )
+        return JsonResponse(payload)
+
+
 class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
     """Wizard for configuring template variable to data source column rules."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        template_id = request.GET.get("template_id")
-        data_source_id = request.GET.get("data_source_id")
+        selected_template, selected_data_source = MappingService.resolve_selection_for_user(
+            user=request.user,
+            template_id=request.GET.get("template_id"),
+            data_source_id=request.GET.get("data_source_id"),
+        )
         name = request.GET.get("name", "").strip()
         description = request.GET.get("description", "").strip()
 
-        selected_template = None
-        selected_data_source = None
-
-        if template_id and str(template_id).isdigit():
-            selected_template = Template.objects.filter(
-                pk=int(template_id), status=TemplateStatus.ACTIVE
-            ).first()
-
-        if data_source_id and str(data_source_id).isdigit():
-            ds_candidate = DataSource.objects.filter(pk=int(data_source_id)).first()
-            if ds_candidate is not None:
-                require_permission(
-                    can_view_data_source(request.user, ds_candidate),
-                    _("Недостаточно прав для использования выбранного источника данных."),
-                )
-                if ds_candidate.status == DataSourceStatus.READY:
-                    selected_data_source = ds_candidate
-
-        if not name and selected_template and selected_data_source:
-            doc_type_name = getattr(
-                getattr(selected_template, "document_type", None), "name", selected_template.name
-            )
-            name = str(
-                _("Маппинг: %(doc_type)s — %(data_source)s")
-                % {
-                    "doc_type": doc_type_name,
-                    "data_source": selected_data_source.name,
-                }
-            )
+        preview = MappingService.build_preview_payload(
+            template=selected_template,
+            data_source=selected_data_source,
+        )
+        if not name and preview["auto_name"]:
+            name = preview["auto_name"]
 
         form = MappingConfigForm(
             initial={
@@ -106,23 +102,6 @@ class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
             user=request.user,
         )
 
-        template_variables = selected_template.detected_variables if selected_template else []
-        data_columns = selected_data_source.headers if selected_data_source else []
-        system_vars = get_system_variables()
-
-        variable_rows = []
-        for var in template_variables:
-            is_sys = var in system_vars
-            variable_rows.append(
-                {
-                    "name": var,
-                    "is_system": is_sys,
-                    "source_column": var if var in data_columns else "",
-                    "default_value": "",
-                    "required": not is_sys,
-                }
-            )
-
         return render(
             request,
             "mapping/create.html",
@@ -132,10 +111,10 @@ class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
                 "form": form,
                 "selected_template": selected_template,
                 "selected_data_source": selected_data_source,
-                "template_variables": template_variables,
-                "variable_rows": variable_rows,
-                "data_columns": data_columns,
-                "system_vars": system_vars,
+                "template_variables": preview["template_variables"],
+                "variable_rows": preview["rows"],
+                "data_columns": preview["data_columns"],
+                "system_vars": get_system_variables(),
             },
         )
 

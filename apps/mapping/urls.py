@@ -7,6 +7,7 @@ from apps.mapping.views import (
     MappingDeleteView,
     MappingDetailView,
     MappingListView,
+    MappingPreviewRulesView,
 )
 
 app_name = "mapping"
@@ -14,6 +15,7 @@ app_name = "mapping"
 urlpatterns = [
     path("", MappingListView.as_view(), name="list"),
     path("create/", MappingCreateView.as_view(), name="create"),
+    path("preview-rules/", MappingPreviewRulesView.as_view(), name="preview_rules"),
     path("<int:pk>/", MappingDetailView.as_view(), name="detail"),
     path("<int:pk>/delete/", MappingDeleteView.as_view(), name="delete"),
 ]

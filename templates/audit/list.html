@@ -106,7 +106,7 @@
             <td>
               {% if entry.user %}
                 <div class="fw-semibold text-dark">{{ entry.user.get_full_name|default:entry.user.username }}</div>
-                <div class="text-muted font-monospace" style="font-size: 0.78rem;">@{{ entry.user.username }}</div>
+                <div class="text-muted font-monospace fd-text-xs">@{{ entry.user.username }}</div>
               {% else %}
                 <span class="badge bg-light text-secondary border">{% trans "Система" %}</span>
               {% endif %}
@@ -148,7 +148,7 @@
                           {% if entry.user %}{{ entry.user.username }}{% else %}{% trans "Система" %}{% endif %}
                           {% if entry.ip_address %} &bull; {{ entry.ip_address }}{% endif %}
                         </div>
-                        <pre class="bg-light border rounded p-3 mb-0 small font-monospace" style="max-height: 320px; overflow-y: auto;">{{ entry.details_pretty }}</pre>
+                        <pre class="bg-light border rounded p-3 mb-0 small font-monospace fd-pre-scroll">{{ entry.details_pretty }}</pre>
                       </div>
                       <div class="modal-footer">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{% trans "Закрыть" %}</button>

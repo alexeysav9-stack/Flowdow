@@ -1,14 +1,24 @@
 {% load i18n %}
-<aside class="fd-sidebar" id="sidebar">
-  <a href="{% url 'core:dashboard' %}" class="fd-brand">
-    <span class="fd-brand-badge">
-      <i class="bi bi-file-earmark-diff"></i>
-    </span>
-    <span>Flowdow</span>
-  </a>
+<aside class="fd-sidebar offcanvas-md offcanvas-start" id="sidebar" tabindex="-1" aria-labelledby="sidebarBrandLabel">
+  <div class="offcanvas-body fd-sidebar-body">
+    <div class="fd-brand-row">
+      <a href="{% url 'core:dashboard' %}" class="fd-brand flex-grow-1" id="sidebarBrandLabel">
+        <span class="fd-brand-badge">
+          <i class="bi bi-file-earmark-diff" aria-hidden="true"></i>
+        </span>
+        <span>Flowdow</span>
+      </a>
+      <button
+        type="button"
+        class="btn-close btn-close-white d-md-none me-3"
+        data-bs-dismiss="offcanvas"
+        data-bs-target="#sidebar"
+        aria-label="{% trans 'Закрыть' %}"
+      ></button>
+    </div>
 
-  <nav class="fd-nav">
-    <div class="text-uppercase small fw-bold px-3 mb-2" style="font-size: 0.72rem; color: #64748b; letter-spacing: 0.05em;">
+    <nav class="fd-nav">
+      <div class="text-uppercase small fw-bold px-3 mb-2 fd-sidebar-heading">
       {% trans "Операции" %}
     </div>
     <a href="{% url 'core:dashboard' %}" class="fd-nav-item {% if active_nav == 'dashboard' %}active{% endif %}">
@@ -43,7 +53,7 @@
     {% endif %}
 
     {% if user_permissions.can_manage_users or user_permissions.can_view_audit_logs or user_permissions.can_manage_settings %}
-    <div class="text-uppercase small fw-bold px-3 mt-4 mb-2" style="font-size: 0.72rem; color: #64748b; letter-spacing: 0.05em;">
+    <div class="text-uppercase small fw-bold px-3 mt-4 mb-2 fd-sidebar-heading">
       {% trans "Администрирование" %}
     </div>
     {% if user_permissions.can_manage_users %}
@@ -65,23 +75,24 @@
     </a>
     {% endif %}
     {% endif %}
-  </nav>
+    </nav>
 
-  <div class="fd-sidebar-footer">
-    <div class="fd-user-pill">
-      <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center" style="width: 34px; height: 34px;">
-        <i class="bi bi-person"></i>
+    <div class="fd-sidebar-footer">
+      <div class="fd-user-pill">
+        <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center fd-avatar-sm">
+          <i class="bi bi-person" aria-hidden="true"></i>
+        </div>
+        <div class="flex-grow-1 overflow-hidden fd-user-meta">
+          <div class="text-white text-truncate fw-medium small">{{ user.get_full_name|default:user.username }}</div>
+          <div class="fd-user-role text-truncate">{{ user.get_role_display|default:user.role }}</div>
+        </div>
+        <form method="post" action="{% url 'accounts:logout' %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-link fd-logout-btn p-0" title="{% trans 'Выйти' %}" aria-label="{% trans 'Выйти' %}">
+            <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+          </button>
+        </form>
       </div>
-      <div class="flex-grow-1 overflow-hidden" style="line-height: 1.2;">
-        <div class="text-white text-truncate fw-medium small">{{ user.get_full_name|default:user.username }}</div>
-        <div class="fd-user-role text-truncate">{{ user.get_role_display|default:user.role }}</div>
-      </div>
-      <form method="post" action="{% url 'accounts:logout' %}">
-        {% csrf_token %}
-        <button type="submit" class="btn btn-link fd-logout-btn p-0" title="{% trans 'Выйти' %}">
-          <i class="bi bi-box-arrow-right"></i>
-        </button>
-      </form>
     </div>
   </div>
 </aside>

@@ -41,29 +41,40 @@
   </div>
 
   <div class="text-center mb-4">
-    <div class="fd-brand-badge mx-auto mb-3" style="width: 48px; height: 48px; font-size: 1.5rem;">
-      <i class="bi bi-file-earmark-diff"></i>
+    <div class="fd-brand-badge fd-brand-badge-lg mx-auto mb-3">
+      <i class="bi bi-file-earmark-diff" aria-hidden="true"></i>
     </div>
     <h4 class="fw-bold mb-1">{% trans "Вход в Flowdow" %}</h4>
     <p class="text-muted small">{% trans "Автоматизация подготовки документов" %}</p>
   </div>
 
-  {% if form.errors %}
+  {% if form.non_field_errors %}
     <div class="alert alert-danger py-2 small" role="alert">
-      {% trans "Неверное имя пользователя или пароль. Попробуйте еще раз." %}
+      {% for error in form.non_field_errors %}
+        <div>{{ error }}</div>
+      {% endfor %}
     </div>
   {% endif %}
 
-  <form method="post" action="{% url 'accounts:login' %}">
+  <form method="post" action="{% url 'accounts:login' %}" novalidate>
     {% csrf_token %}
+    {% if next %}
+      <input type="hidden" name="next" value="{{ next }}">
+    {% endif %}
     <div class="mb-3">
       <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold text-muted">{% trans "Имя пользователя" %}</label>
       {{ form.username }}
+      {% for error in form.username.errors %}
+        <div class="text-danger small mt-1">{{ error }}</div>
+      {% endfor %}
     </div>
 
     <div class="mb-4">
       <label for="{{ form.password.id_for_label }}" class="form-label small fw-semibold text-muted">{% trans "Пароль" %}</label>
       {{ form.password }}
+      {% for error in form.password.errors %}
+        <div class="text-danger small mt-1">{{ error }}</div>
+      {% endfor %}
     </div>
 
     <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">

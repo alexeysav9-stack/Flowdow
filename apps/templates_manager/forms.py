@@ -1,6 +1,9 @@
 """Forms for uploading and managing DOCX templates."""
 
+from typing import Any
+
 from django import forms
+from django.forms.utils import ErrorDict, ErrorList
 from django.utils.translation import gettext_lazy as _
 
 from apps.templates_manager.models import Template, TemplateStatus
@@ -44,6 +47,29 @@ class TemplateUploadForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         self.fields["name"].required = False
         self.fields["status"].initial = TemplateStatus.ACTIVE
+
+    def serialize_error_state(self) -> dict[str, Any]:
+        """Serializes non-file values and validation errors for PRG modal restoration."""
+        return {
+            "data": {
+                "name": str(self.data.get("name", "")),
+                "status": str(self.data.get("status", TemplateStatus.ACTIVE)),
+                "description": str(self.data.get("description", "")),
+            },
+            "errors": {field: [str(msg) for msg in msgs] for field, msgs in self.errors.items()},
+        }
+
+    @classmethod
+    def restore_from_session_state(cls, state: dict[str, Any]) -> "TemplateUploadForm":
+        """Rebuilds a form instance with preserved values and restored field errors."""
+        data = state.get("data") or {}
+        form = cls(initial=data)
+        raw_errors = state.get("errors") or {}
+        restored = ErrorDict()
+        for field, msgs in raw_errors.items():
+            restored[field] = ErrorList([str(msg) for msg in msgs])
+        form._errors = restored
+        return form
 
     def clean_file(self):
         uploaded_file = self.cleaned_data.get("file")

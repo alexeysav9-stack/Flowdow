@@ -16,21 +16,29 @@ class LoginForm(AuthenticationForm):
     """Standard B2B styled login form."""
 
     username = forms.CharField(
+        label=_("Имя пользователя"),
         widget=forms.TextInput(
             attrs={
                 "class": "form-control form-control-lg",
-                "placeholder": "Username or Email",
+                "placeholder": _("Имя пользователя"),
+                "autocomplete": "username",
+                "autocorrect": "off",
+                "autocapitalize": "none",
+                "spellcheck": "false",
                 "autofocus": True,
             }
-        )
+        ),
     )
     password = forms.CharField(
+        label=_("Пароль"),
+        strip=False,
         widget=forms.PasswordInput(
             attrs={
                 "class": "form-control form-control-lg",
-                "placeholder": "Password",
+                "placeholder": _("Пароль"),
+                "autocomplete": "current-password",
             }
-        )
+        ),
     )
 
 

@@ -92,7 +92,13 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
             setting_name="FLOWDOW_TEMPLATES_PAGE_SIZE",
         )
         active_template = doc_type.active_template
-        upload_form = TemplateUploadForm()
+        saved_upload_state = request.session.pop(f"upload_template_form_state_{doc_type.pk}", None)
+        if saved_upload_state:
+            upload_form = TemplateUploadForm.restore_from_session_state(saved_upload_state)
+            open_upload_modal = True
+        else:
+            upload_form = TemplateUploadForm()
+            open_upload_modal = False
 
         return render(
             request,
@@ -106,5 +112,6 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
                 "templates": page_obj,
                 "page_obj": page_obj,
                 "upload_form": upload_form,
+                "open_upload_modal": open_upload_modal,
             },
         )

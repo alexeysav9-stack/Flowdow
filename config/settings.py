@@ -149,6 +149,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.middleware.ContentSecurityPolicyMiddleware",
     "apps.core.middleware.FirstRunSetupMiddleware",
 ]
 
@@ -317,6 +318,7 @@ SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
 SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
+FLOWDOW_ENABLE_CSP = _env_bool("FLOWDOW_ENABLE_CSP", default=True)
 
 USE_X_FORWARDED_HOST = _env_bool("USE_X_FORWARDED_HOST", default=False)
 

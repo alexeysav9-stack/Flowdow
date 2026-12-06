@@ -69,7 +69,7 @@
         <i class="bi bi-file-earmark-word"></i>
       </div>
       <div>
-        <div class="fd-stat-number text-truncate" style="max-width: 140px;">{{ mapping_config.template.name }}</div>
+        <div class="fd-stat-number text-truncate fd-stat-truncate">{{ mapping_config.template.name }}</div>
         <div class="fd-stat-label">{% trans "Шаблон (v" %}{{ mapping_config.template.version }})</div>
       </div>
     </div>
@@ -81,7 +81,7 @@
         <i class="bi bi-table"></i>
       </div>
       <div>
-        <div class="fd-stat-number text-truncate" style="max-width: 140px;">{{ mapping_config.data_source.name }}</div>
+        <div class="fd-stat-number text-truncate fd-stat-truncate">{{ mapping_config.data_source.name }}</div>
         <div class="fd-stat-label">{{ mapping_config.data_source.row_count }} {% trans "строк данных" %}</div>
       </div>
     </div>

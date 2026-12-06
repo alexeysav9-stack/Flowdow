@@ -93,7 +93,7 @@
     <div class="p-3">
       <div class="d-flex flex-wrap gap-2">
         {% for var in active_template.detected_variables %}
-          <span class="badge bg-light text-dark border font-monospace py-2 px-2" style="font-size: 0.85rem;">
+          <span class="badge bg-light text-dark border font-monospace py-2 px-2 fd-badge-mono-md">
             <span class="text-primary fw-bold">&#123;&#123;</span> {{ var }} <span class="text-primary fw-bold">&#125;&#125;</span>
           </span>
         {% endfor %}
@@ -116,9 +116,9 @@
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th style="width: 90px;">{% trans "Версия" %}</th>
+          <th class="fd-col-w-90">{% trans "Версия" %}</th>
           <th>{% trans "Название шаблона" %}</th>
-          <th style="width: 120px;">{% trans "Статус" %}</th>
+          <th class="fd-col-w-120">{% trans "Статус" %}</th>
           <th>{% trans "Обнаруженные переменные" %}</th>
           <th>{% trans "Дата загрузки" %}</th>
           <th class="text-end">{% trans "Действия" %}</th>
@@ -135,7 +135,7 @@
             <td>
               <div class="fw-semibold text-dark">{{ tpl.name }}</div>
               {% if tpl.description %}
-                <div class="text-muted small" style="font-size: 0.775rem;">{{ tpl.description }}</div>
+                <div class="text-muted small fd-text-xs">{{ tpl.description }}</div>
               {% endif %}
             </td>
             <td>
@@ -157,7 +157,7 @@
               {% if tpl.detected_variables %}
                 <div class="d-flex flex-wrap gap-1 align-items-center">
                   {% for var in tpl.detected_variables|slice:":5" %}
-                    <span class="badge bg-light text-dark border font-monospace small" style="font-size: 0.75rem;">
+                    <span class="badge bg-light text-dark border font-monospace small fd-badge-mono-sm">
                       &#123;&#123; {{ var }} &#125;&#125;
                     </span>
                   {% endfor %}
@@ -221,18 +221,25 @@
 
 <!-- Upload Template Modal -->
 {% if user_permissions.can_manage_documents %}
-<div class="modal fade" id="uploadTemplateModal" tabindex="-1" aria-labelledby="uploadTemplateModalLabel" aria-hidden="true">
+<div class="modal fade" id="uploadTemplateModal" tabindex="-1" aria-labelledby="uploadTemplateModalLabel" aria-hidden="true"{% if open_upload_modal %} data-auto-open="true"{% endif %}>
   <div class="modal-dialog modal-dialog-centered">
     <div class="modal-content border-0 shadow">
       <div class="modal-header">
         <h5 class="modal-title fw-bold" id="uploadTemplateModalLabel">
           <i class="bi bi-cloud-arrow-up text-primary me-2"></i>{% trans "Загрузка нового DOCX-шаблона" %}
         </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Закрыть' %}"></button>
       </div>
-      <form method="post" action="{% url 'documents:template_upload' doc_type.pk %}" enctype="multipart/form-data">
+      <form method="post" action="{% url 'documents:template_upload' doc_type.pk %}" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         <div class="modal-body">
+          {% if upload_form.non_field_errors %}
+            <div class="alert alert-danger py-2 small mb-3" role="alert">
+              {% for error in upload_form.non_field_errors %}
+                <div>{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
           <div class="alert alert-info py-2 small mb-3">
             <i class="bi bi-info-circle me-1"></i>
             {% trans "Шаблон будет привязан к типу документа:" %} <strong>{{ doc_type.name }}</strong>.
@@ -244,6 +251,9 @@
               {% trans "Файл DOCX" %} <span class="text-danger">*</span>
             </label>
             {{ upload_form.file }}
+            {% for error in upload_form.file.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
             <div class="form-text small">
               {% trans "Поддерживаются переменные вида {{ full_name }}, {{ group }}, {{ specialty }}, {{ issue_date }}. Максимальный размер: 10 МБ." %}
             </div>
@@ -254,6 +264,9 @@
               {% trans "Название шаблона (необязательно)" %}
             </label>
             {{ upload_form.name }}
+            {% for error in upload_form.name.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
           </div>
 
           <div class="mb-3">
@@ -261,6 +274,9 @@
               {% trans "Начальный статус" %}
             </label>
             {{ upload_form.status }}
+            {% for error in upload_form.status.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
             <div class="form-text small">
               {% trans "При выборе «Активен» предыдущие активные шаблоны этого типа будут перемещены в архив." %}
             </div>
@@ -271,6 +287,9 @@
               {% trans "Описание изменений в этой версии" %}
             </label>
             {{ upload_form.description }}
+            {% for error in upload_form.description.errors %}
+              <div class="text-danger small mt-1">{{ error }}</div>
+            {% endfor %}
           </div>
         </div>
         <div class="modal-footer bg-light">

@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n data_sources_tags %}
+{% load i18n static data_sources_tags %}
 
 {% block title %}{% trans "Мастер генерации документов" %} — Flowdow{% endblock %}
 
@@ -29,7 +29,7 @@
   <div class="p-3">
     <form method="get" class="row g-2 align-items-center">
       <div class="col-md-9">
-        <select name="mapping_id" class="form-select" onchange="this.form.submit()">
+        <select name="mapping_id" id="mappingSelect" class="form-select">
           <option value="">{% trans "— Выберите схему маппинга для генерации —" %}</option>
           {% for m in mappings %}
             <option value="{{ m.id }}" {% if selected_mapping and selected_mapping.id == m.id %}selected{% endif %}>
@@ -91,10 +91,10 @@
         <table class="table table-hover align-middle mb-0 font-monospace small">
           <thead class="table-light">
             <tr>
-              <th style="width: 40px;" class="text-center">
-                <input class="form-check-input" type="checkbox" id="masterCheckbox" checked onclick="toggleAllRecords(this)">
+              <th class="text-center fd-col-w-40">
+                <input class="form-check-input" type="checkbox" id="masterCheckbox" checked>
               </th>
-              <th style="width: 70px;" class="text-center">#</th>
+              <th class="text-center fd-col-w-70">#</th>
               {% for h in selected_mapping.data_source.headers|slice:":5" %}
                 <th class="text-nowrap">{{ h }}</th>
               {% endfor %}
@@ -146,25 +146,10 @@
     </div>
   </form>
 
-  <script>
-  function toggleAllRecords(master) {
-    const checkboxes = document.querySelectorAll(".record-checkbox");
-    checkboxes.forEach(cb => cb.checked = master.checked);
-  }
-
-  document.addEventListener("DOMContentLoaded", function () {
-    const master = document.getElementById("masterCheckbox");
-    const checkboxes = document.querySelectorAll(".record-checkbox");
-    if (!master || !checkboxes.length) return;
-    function syncMaster() {
-      const checkedCount = Array.from(checkboxes).filter(cb => cb.checked).length;
-      master.checked = checkedCount === checkboxes.length;
-      master.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
-    }
-    checkboxes.forEach(cb => cb.addEventListener("change", syncMaster));
-    syncMaster();
-  });
-  </script>
 {% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/generation-wizard.js' %}"></script>
 {% endblock %}
 

@@ -284,6 +284,89 @@ class MappingValidationService:
 class MappingService:
     """Service managing MappingConfig and MappingRule entities."""
 
+    @staticmethod
+    def build_default_mapping_name(template: Template, data_source: DataSource) -> str:
+        """Builds a localized default mapping name from template document type and dataset."""
+        doc_type_name = getattr(getattr(template, "document_type", None), "name", template.name)
+        return str(
+            _("Маппинг: %(doc_type)s — %(data_source)s")
+            % {
+                "doc_type": doc_type_name,
+                "data_source": data_source.name,
+            }
+        )
+
+    @classmethod
+    def resolve_selection_for_user(
+        cls,
+        *,
+        user: Any,
+        template_id: str | None,
+        data_source_id: str | None,
+    ) -> tuple[Template | None, DataSource | None]:
+        """Resolves active Template and authorized READY DataSource for mapping UI."""
+        selected_template = None
+        selected_data_source = None
+
+        if template_id and str(template_id).isdigit():
+            selected_template = (
+                Template.objects.select_related("document_type")
+                .filter(pk=int(template_id), status=TemplateStatus.ACTIVE)
+                .first()
+            )
+
+        if data_source_id and str(data_source_id).isdigit():
+            ds_candidate = DataSource.objects.filter(pk=int(data_source_id)).first()
+            if ds_candidate is not None:
+                require_permission(
+                    can_view_data_source(user, ds_candidate),
+                    _("Недостаточно прав для использования выбранного источника данных."),
+                )
+                if ds_candidate.status == DataSourceStatus.READY:
+                    selected_data_source = ds_candidate
+
+        return selected_template, selected_data_source
+
+    @classmethod
+    def build_preview_payload(
+        cls,
+        *,
+        template: Template | None,
+        data_source: DataSource | None,
+    ) -> dict[str, Any]:
+        """Builds variable-to-column preview rows and default metadata for mapping UI."""
+        template_variables = template.detected_variables if template else []
+        data_columns = data_source.headers if data_source else []
+        system_vars = get_system_variables()
+
+        variable_rows = []
+        for var in template_variables:
+            is_sys = var in system_vars
+            suggested_col = var if var in data_columns else ""
+            variable_rows.append(
+                {
+                    "name": var,
+                    "is_system": is_sys,
+                    "source_column": suggested_col,
+                    "suggested_column": suggested_col,
+                    "default_value": "",
+                    "required": not is_sys,
+                }
+            )
+
+        auto_name = (
+            cls.build_default_mapping_name(template, data_source)
+            if template and data_source
+            else ""
+        )
+        return {
+            "auto_name": auto_name,
+            "template_variables": template_variables,
+            "data_columns": data_columns,
+            "system_variables": sorted(system_vars.keys()),
+            "rows": variable_rows,
+        }
+
     @classmethod
     def create_or_update_mapping_config(
         cls,
