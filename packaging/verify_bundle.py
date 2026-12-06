@@ -35,6 +35,7 @@ def verify_portable_bundle(
     *,
     check_tk: bool = False,
     startup_timeout: float = 35.0,
+    python_override: Path | None = None,
 ) -> dict[str, Any]:
     """Verifies bundled assets, Tkinter init via pythonw.exe, migrate, and live Waitress HTTP."""
     bundle = Path(bundle_dir).resolve()
@@ -57,6 +58,9 @@ def verify_portable_bundle(
         if not req_file.is_file():
             raise FileNotFoundError(f"Expected bundled runtime file missing: {req_file}")
 
+    run_py = Path(python_override) if python_override is not None else py_exe
+    run_pyw = Path(python_override) if python_override is not None else pyw_exe
+
     with tempfile.TemporaryDirectory(prefix="flowdow_bundle_smoke_") as tmp_data:
         env = {
             k: v
@@ -77,7 +81,7 @@ def verify_portable_bundle(
         if check_tk:
             tk_res = subprocess.run(
                 [
-                    str(pyw_exe),
+                    str(run_pyw),
                     "-c",
                     "import tkinter as tk; r = tk.Tk(); r.withdraw(); r.update_idletasks(); r.destroy()",
                 ],
@@ -95,7 +99,7 @@ def verify_portable_bundle(
             tk_checked = True
 
         chk = subprocess.run(
-            [str(py_exe), "manage.py", "check"],
+            [str(run_py), "manage.py", "check"],
             cwd=app_dir,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -109,7 +113,7 @@ def verify_portable_bundle(
             raise RuntimeError(f"Bundled manage.py check failed:\n{detail[-1200:]}")
 
         mig = subprocess.run(
-            [str(py_exe), "manage.py", "migrate", "--noinput"],
+            [str(run_py), "manage.py", "migrate", "--noinput"],
             cwd=app_dir,
             env=env,
             stdin=subprocess.DEVNULL,
@@ -126,7 +130,7 @@ def verify_portable_bundle(
         srv_env = {**env, "FLOWDOW_PORT": str(port)}
         srv = subprocess.Popen(
             [
-                str(pyw_exe),
+                str(run_pyw),
                 "manage.py",
                 "run_waitress",
                 "--host",

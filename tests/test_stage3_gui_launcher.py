@@ -260,10 +260,15 @@ def test_webview_host_and_os_explorer_helpers(tmp_path: Path):
 
     # OS explorer helper creates folder and delegates cleanly
     target = tmp_path / "open_me"
-    with patch("launcher.gui.os_actions.subprocess.Popen") as mock_popen:
+    with (
+        patch("launcher.gui.os_actions.subprocess.Popen") as mock_popen,
+        patch("launcher.gui.os_actions.os.startfile", MagicMock(), create=True) as mock_startfile,
+    ):
         os_actions.open_path_in_os_explorer(target)
         assert target.is_dir()
-        if sys.platform != "win32":
+        if sys.platform == "win32":
+            mock_startfile.assert_called_once_with(str(target))
+        else:
             mock_popen.assert_called_once()
 
 
@@ -450,9 +455,15 @@ def test_tk_subclasses_never_shadow_tkinter_internals_and_crash_log(tmp_path: Pa
 
     prefs_file = tmp_path / "prefs.json"
     monkeypatch.setenv("FLOWDOW_LAUNCHER_PREFS", str(prefs_file))
-    with patch("launcher.gui.__main__.launch_gui_app", side_effect=RuntimeError("boom startup")):
+    with (
+        patch("launcher.gui.__main__.launch_gui_app", side_effect=RuntimeError("boom startup")),
+        patch("launcher.gui.__main__._show_native_error_dialog") as mock_dlg,
+    ):
         rc = gui_cli.main([])
         assert rc == 1
+        if sys.platform == "win32":
+            mock_dlg.assert_called_once()
+            assert "boom startup" in mock_dlg.call_args.args[0]
     crash_log = prefs_file.with_name("launcher_crash.log")
     assert crash_log.is_file()
     assert "RuntimeError: boom startup" in crash_log.read_text(encoding="utf-8")

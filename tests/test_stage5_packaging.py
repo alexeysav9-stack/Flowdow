@@ -6,7 +6,6 @@ import ast
 import hashlib
 import json
 import os
-import stat
 import sys
 import zipfile
 from pathlib import Path
@@ -199,10 +198,13 @@ def test_build_portable_bundle_end_to_end_collectstatic_and_exclusions(tmp_path:
     assert "-m launcher.gui" in bat_bytes.decode("ascii")
 
     # Live bundle smoke verification (manage check, migrate, Waitress HTTP + static CSS)
-    py_shim = py_dir / ("python.exe" if os.name == "nt" else "python")
-    py_shim.write_text(f'#!/bin/sh\nexec {sys.executable!r} "$@"\n', encoding="utf-8")
-    py_shim.chmod(py_shim.stat().st_mode | stat.S_IXUSR)
-    smoke_report = verify_bundle.verify_portable_bundle(bundle_out, check_tk=False)
+    if os.name != "nt":
+        (py_dir / "python").write_bytes(b"exe")
+    smoke_report = verify_bundle.verify_portable_bundle(
+        bundle_out,
+        check_tk=False,
+        python_override=Path(sys.executable),
+    )
     assert smoke_report["migrate_ok"] is True
     assert smoke_report["http_health_ok"] is True
     assert smoke_report["http_setup_ok"] is True

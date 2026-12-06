@@ -51,10 +51,8 @@ def _can_bind_tcp(host: str, port: int) -> bool:
         with socket.socket(family, socket.SOCK_STREAM) as sock:
             if os.name != "nt":
                 # POSIX TIME_WAIT sockets can be safely reused, whereas on Windows
-                # SO_REUSEADDR permits hijacking an active port; omit it on Windows.
+                # SO_REUSEADDR allows hijacking and SO_EXCLUSIVEADDRUSE rejects TIME_WAIT.
                 sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-            elif hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
-                sock.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
             sock.bind((bind_host, port))
         return True
     except OSError:

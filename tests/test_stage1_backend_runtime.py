@@ -49,12 +49,28 @@ def _find_free_port() -> int:
 
 
 def _clean_subprocess_env(extra: dict[str, str]) -> dict[str, str]:
-    """Builds a minimal env without inherited .env/pytest DB overrides."""
-    base = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "HOME": os.environ.get("HOME", "/tmp"),
-        "DJANGO_SETTINGS_MODULE": "config.settings",
-    }
+    """Builds a minimal env preserving OS runtime vars without inherited .env/pytest DB overrides."""
+    keep_keys = (
+        "PATH",
+        "HOME",
+        "USERPROFILE",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "APPDATA",
+        "SYSTEMROOT",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "WINDIR",
+        "LANG",
+        "LC_ALL",
+    )
+    base = {k: os.environ[k] for k in keep_keys if k in os.environ}
+    base.setdefault("PATH", "/usr/bin:/bin")
+    base.setdefault("HOME", "/tmp")
+    base["DJANGO_SETTINGS_MODULE"] = "config.settings"
+    base["PYTHONUTF8"] = "1"
+    base["PYTHONIOENCODING"] = "utf-8"
     base.update(extra)
     return base
 

@@ -23,6 +23,19 @@ def _write_crash_log(exc_text: str) -> Path | None:
         return None
 
 
+def _show_native_error_dialog(msg: str) -> None:
+    if (
+        os.name != "nt"
+        or os.getenv("PYTEST_CURRENT_TEST")
+        or os.getenv("FLOWDOW_NO_DIALOGS") == "1"
+    ):
+        return
+    try:
+        ctypes.windll.user32.MessageBoxW(0, msg, "Flowdow Launcher Error", 0x10)  # type: ignore[attr-defined]
+    except Exception:
+        pass
+
+
 def _report_fatal_error(exc: BaseException) -> None:
     exc_text = traceback.format_exc()
     crash_file = _write_crash_log(exc_text)
@@ -35,10 +48,7 @@ def _report_fatal_error(exc: BaseException) -> None:
         msg = f"Flowdow failed to start:\n{exc}\n"
         if crash_file is not None:
             msg += f"\nCrash log saved to:\n{crash_file}"
-        try:
-            ctypes.windll.user32.MessageBoxW(0, msg, "Flowdow Launcher Error", 0x10)  # type: ignore[attr-defined]
-        except Exception:
-            pass
+        _show_native_error_dialog(msg)
 
 
 def main(argv: list[str] | None = None) -> int:

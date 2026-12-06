@@ -270,7 +270,7 @@ class FlowdowRuntimeManager:
 
         self._close_log_handle()
         if isinstance(last_port, int) and 1 <= last_port <= 65535:
-            port_deadline = time.monotonic() + 2.0
+            port_deadline = time.monotonic() + 5.0
             while time.monotonic() < port_deadline and not is_port_available(last_host, last_port):
                 time.sleep(0.1)
 

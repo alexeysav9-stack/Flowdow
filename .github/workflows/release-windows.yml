@@ -22,6 +22,7 @@ jobs:
   build-windows:
     name: Build Portable Bundle & Flowdow-Setup.exe
     runs-on: windows-latest
+    timeout-minutes: 25
 
     env:
       PYTHON_EMBED_VERSION: ${{ github.event.inputs.python_embed_version || '3.12.8' }}
@@ -60,6 +61,7 @@ jobs:
           DB_ENGINE: django.db.backends.sqlite3
           SECRET_KEY: ci-windows-test-secret-key-not-for-production-use-50chars
           DEBUG: "True"
+          PYTHONUNBUFFERED: "1"
         run: |
           pytest tests/test_stage1_backend_runtime.py tests/test_stage2_launcher_runtime.py tests/test_stage3_gui_launcher.py tests/test_stage4_service_firewall_db.py tests/test_stage5_packaging.py tests/test_stage6_acceptance.py tests/test_windows_scripts.py
 
