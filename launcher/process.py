@@ -69,6 +69,40 @@ def is_pid_running(pid: int) -> bool:
     return True
 
 
+def _terminate_windows_pid(pid: int, *, stop_timeout: float = 10.0) -> None:
+    """Terminates a detached Windows PID (and child tree) and waits until the handle exits."""
+    try:
+        subprocess.run(
+            ["taskkill", "/PID", str(pid), "/T", "/F"],
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            check=False,
+            timeout=min(10.0, max(2.0, float(stop_timeout))),
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+
+    if is_pid_running(pid):
+        try:
+            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            process_terminate_sync = 0x00100001  # PROCESS_TERMINATE | SYNCHRONIZE
+            handle = kernel32.OpenProcess(process_terminate_sync, False, pid)
+            if handle:
+                try:
+                    kernel32.TerminateProcess(handle, 1)
+                    timeout_ms = max(500, int(float(stop_timeout) * 1000))
+                    kernel32.WaitForSingleObject(handle, timeout_ms)
+                finally:
+                    kernel32.CloseHandle(handle)
+        except Exception:
+            pass
+
+    deadline = time.monotonic() + min(5.0, float(stop_timeout))
+    while time.monotonic() < deadline and is_pid_running(pid):
+        time.sleep(0.05)
+
+
 def terminate_managed_process(
     pid: int,
     *,
@@ -88,12 +122,7 @@ def terminate_managed_process(
         return
 
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/PID", str(pid), "/T", "/F"],
-            capture_output=True,
-            check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
+        _terminate_windows_pid(pid, stop_timeout=stop_timeout)
         return
 
     try:

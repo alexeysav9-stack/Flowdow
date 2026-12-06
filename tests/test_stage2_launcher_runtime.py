@@ -39,18 +39,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def _reserve_port_block(count: int = 4) -> tuple[list[socket.socket], int]:
-    """Allocates contiguous free ports starting from an OS-assigned port, returning closed or open test helpers."""
+    """Allocates contiguous free ports safely avoiding high ephemeral / Hyper-V reserved ranges."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as probe:
         probe.bind(("127.0.0.1", 0))
         base_port = int(probe.getsockname()[1])
-    # Fallback search for a clean contiguous range so parallel OS ports never interfere
-    for start in range(max(20000, base_port), 60000):
+
+    offset = 20000 + (base_port % 25000)
+    candidate_starts = [
+        *range(offset, 48000),
+        *range(20000, offset),
+        *range(48000, 65000 - count),
+    ]
+    for start in candidate_starts:
         socks: list[socket.socket] = []
         ok = True
-        for offset in range(count):
+        for i in range(count):
             s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
             try:
-                s.bind(("127.0.0.1", start + offset))
+                s.bind(("127.0.0.1", start + i))
                 socks.append(s)
             except OSError:
                 s.close()
@@ -520,3 +526,62 @@ def test_restore_rollback_preserves_live_data_if_migration_fails(tmp_path: Path)
         check_conn.close()
     assert not list(live_dir.glob(".restore_rollback_*"))
     assert not list(live_dir.glob(".restore_staging_*"))
+
+
+def test_windows_pid_termination_and_high_ephemeral_port_block_reservation(monkeypatch):
+    """Detached Windows PID termination falls back to Win32 TerminateProcess + wait cleanly."""
+    from unittest.mock import MagicMock
+
+    from launcher import process as launcher_process
+
+    fake_kernel32 = MagicMock()
+    fake_kernel32.OpenProcess.return_value = 777
+    pid_alive = iter([True, True, False])
+
+    with (
+        patch.object(launcher_process.os, "name", "nt"),
+        patch.object(launcher_process.subprocess, "run") as mock_taskkill,
+        patch.object(
+            launcher_process,
+            "is_pid_running",
+            side_effect=lambda _pid: next(pid_alive, False),
+        ),
+        patch.object(
+            launcher_process.ctypes,
+            "windll",
+            MagicMock(kernel32=fake_kernel32),
+            create=True,
+        ),
+    ):
+        launcher_process.terminate_managed_process(43210, proc=None, stop_timeout=2.0)
+
+    mock_taskkill.assert_called_once()
+    fake_kernel32.OpenProcess.assert_called_once_with(0x00100001, False, 43210)
+    fake_kernel32.TerminateProcess.assert_called_once_with(777, 1)
+    fake_kernel32.WaitForSingleObject.assert_called_once_with(777, 2000)
+    fake_kernel32.CloseHandle.assert_called_once_with(777)
+
+    # Simulate Windows ephemeral port >= 60000 in _reserve_port_block without raising
+    class FakeProbeSocket:
+        def __init__(self, *_a, **_kw):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            return False
+
+        def bind(self, addr):
+            self._port = 63500 if addr[1] == 0 else addr[1]
+
+        def getsockname(self):
+            return ("127.0.0.1", self._port)
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(socket, "socket", FakeProbeSocket)
+    socks, start = _reserve_port_block(4)
+    assert len(socks) == 4
+    assert 20000 <= start < 65000
