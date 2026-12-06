@@ -355,7 +355,7 @@ def build_portable_bundle(cfg: BundleConfig) -> BundleResult:
 
     copied_app_files = stage_clean_app_tree(project_root, app_dir)
     bundle_py = python_dir / ("python.exe" if os.name == "nt" else "python")
-    static_runner = bundle_py if bundle_py.is_file() else cfg.host_python
+    static_runner = bundle_py if (cfg.install_deps and bundle_py.is_file()) else cfg.host_python
 
     if cfg.run_collectstatic:
         run_bundle_collectstatic(python_exe=static_runner, app_dir=app_dir)
@@ -373,7 +373,7 @@ def build_portable_bundle(cfg: BundleConfig) -> BundleResult:
         encoding="ascii",
     )
 
-    if cfg.verify_imports and bundle_py.is_file():
+    if cfg.verify_imports and cfg.install_deps and bundle_py.is_file():
         verify_bundle_runtime_imports(python_exe=bundle_py, app_dir=app_dir)
 
     manifest_path = output_dir / "bundle_manifest.json"

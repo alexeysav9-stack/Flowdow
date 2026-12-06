@@ -108,6 +108,7 @@ def test_build_portable_bundle_end_to_end_collectstatic_and_exclusions(tmp_path:
     embed_zip = tmp_path / "python-3.12.8-embed-amd64.zip"
     with zipfile.ZipFile(embed_zip, "w") as zf:
         zf.writestr("python312.dll", b"dll")
+        zf.writestr("python", b"exe")
         zf.writestr("python.exe", b"exe")
         zf.writestr("pythonw.exe", b"exew")
         zf.writestr("python312.zip", b"zip")
