@@ -18,6 +18,24 @@ from config.runtime.storage import assert_local_sqlite_storage
 from launcher.exceptions import DatabaseLockedError, MigrationError
 
 
+def _get_win32_kernel32() -> Any:
+    """Returns a kernel32 WinDLL instance with explicit 64-bit HANDLE/DWORD signatures."""
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+    kernel32.GetExitCodeProcess.restype = wintypes.BOOL
+    kernel32.TerminateProcess.argtypes = [wintypes.HANDLE, wintypes.UINT]
+    kernel32.TerminateProcess.restype = wintypes.BOOL
+    kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+    kernel32.WaitForSingleObject.restype = wintypes.DWORD
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+    return kernel32
+
+
 def is_pid_running(pid: int) -> bool:
     """Checks OS-level liveness of a managed Flowdow process, ignoring zombies/reused PIDs."""
     if pid <= 0:
@@ -27,12 +45,14 @@ def is_pid_running(pid: int) -> bool:
         process_query_limited = 0x1000
         still_active = 259
         try:
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            handle = kernel32.OpenProcess(process_query_limited, False, pid)
+            from ctypes import wintypes
+
+            kernel32 = _get_win32_kernel32()
+            handle = kernel32.OpenProcess(process_query_limited, False, int(pid))
             if not handle:
                 return False
             try:
-                exit_code = ctypes.c_ulong()
+                exit_code = wintypes.DWORD()
                 if not kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
                     return False
                 return int(exit_code.value) == still_active
@@ -83,20 +103,20 @@ def _terminate_windows_pid(pid: int, *, stop_timeout: float = 10.0) -> None:
     except (OSError, subprocess.TimeoutExpired):
         pass
 
-    if is_pid_running(pid):
-        try:
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-            process_terminate_sync = 0x00100001  # PROCESS_TERMINATE | SYNCHRONIZE
-            handle = kernel32.OpenProcess(process_terminate_sync, False, pid)
-            if handle:
-                try:
+    try:
+        kernel32 = _get_win32_kernel32()
+        process_terminate_sync = 0x00100001  # PROCESS_TERMINATE | SYNCHRONIZE
+        handle = kernel32.OpenProcess(process_terminate_sync, False, int(pid))
+        if handle:
+            try:
+                if is_pid_running(pid):
                     kernel32.TerminateProcess(handle, 1)
-                    timeout_ms = max(500, int(float(stop_timeout) * 1000))
-                    kernel32.WaitForSingleObject(handle, timeout_ms)
-                finally:
-                    kernel32.CloseHandle(handle)
-        except Exception:
-            pass
+                timeout_ms = max(500, int(float(stop_timeout) * 1000))
+                kernel32.WaitForSingleObject(handle, timeout_ms)
+            finally:
+                kernel32.CloseHandle(handle)
+    except Exception:
+        pass
 
     deadline = time.monotonic() + min(5.0, float(stop_timeout))
     while time.monotonic() < deadline and is_pid_running(pid):

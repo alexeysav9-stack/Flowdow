@@ -541,16 +541,11 @@ def test_windows_pid_termination_and_high_ephemeral_port_block_reservation(monke
     with (
         patch.object(launcher_process.os, "name", "nt"),
         patch.object(launcher_process.subprocess, "run") as mock_taskkill,
+        patch.object(launcher_process, "_get_win32_kernel32", return_value=fake_kernel32),
         patch.object(
             launcher_process,
             "is_pid_running",
             side_effect=lambda _pid: next(pid_alive, False),
-        ),
-        patch.object(
-            launcher_process.ctypes,
-            "windll",
-            MagicMock(kernel32=fake_kernel32),
-            create=True,
         ),
     ):
         launcher_process.terminate_managed_process(43210, proc=None, stop_timeout=2.0)

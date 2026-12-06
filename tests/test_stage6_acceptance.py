@@ -30,6 +30,7 @@ from launcher.diagnostics import collect_diagnostics
 from launcher.gui.controller import LauncherController
 from launcher.gui.settings_store import LauncherPreferences, LauncherPrefsStore
 from launcher.models import DatabaseConfig, RuntimeConfig
+from launcher.process import is_pid_running
 from launcher.runtime import FlowdowRuntimeManager
 from packaging.bundle import BundleConfig, build_portable_bundle
 
@@ -277,6 +278,7 @@ def test_bundle_upgrade_v1_to_v2_preserves_data_media_and_secret_key(tmp_path: P
                 custom_data_dir=str(data_dir),
             )
         )
+        assert st1.pid is not None and is_pid_running(st1.pid) is True
         with patch("launcher.packaging_hooks.LauncherPrefsStore", return_value=store):
             packaging_hooks.stop_running_instances(project_root=bundle_v1.app_dir)
         assert mgr1.get_status().state == "stopped"
