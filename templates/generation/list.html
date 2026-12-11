@@ -92,40 +92,17 @@
               {% endif %}
             </td>
             <td>
-              <div class="d-flex align-items-center gap-2 fd-num">
-                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle" title="{% trans 'Успешно' %}">
-                  <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ batch.successful_records }}
-                </span>
-                {% if batch.failed_records > 0 %}
-                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" title="{% trans 'Ошибок' %}">
-                    <i class="bi bi-x me-1" aria-hidden="true"></i>{{ batch.failed_records }}
-                  </span>
-                {% endif %}
-                <span class="text-muted small">/ {{ batch.total_records }}</span>
-              </div>
+              <div class="fw-medium text-dark fd-num">{{ batch.outcome.ready_summary }}</div>
+              {% if batch.outcome.error_summary %}
+                <div class="fd-text-xs">
+                  <a href="{% url 'generation:detail' batch.pk %}#batch-documents" class="text-danger-emphasis text-decoration-none">{{ batch.outcome.error_summary }}</a>
+                </div>
+              {% endif %}
             </td>
             <td>
-              {% if batch.status == "COMPLETED" and batch.failed_records == 0 %}
-                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-                  {% trans "Завершено" %}
-                </span>
-              {% elif batch.status == "COMPLETED" and batch.failed_records > 0 %}
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                  {% trans "Завершено с ошибками" %}
-                </span>
-              {% elif batch.status == "FAILED" %}
-                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">
-                  {% trans "Ошибка" %}
-                </span>
-              {% elif batch.status == "PROCESSING" %}
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-                  {% trans "Обработка" %}
-                </span>
-              {% else %}
-                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
-                  {{ batch.get_status_display }}
-                </span>
-              {% endif %}
+              <span class="badge {{ batch.outcome.badge_class }}">
+                {{ batch.outcome.status_label }}
+              </span>
             </td>
             <td class="text-muted small">
               <div class="text-nowrap">{{ batch.created_at|date:"d.m.Y H:i" }}</div>
@@ -139,7 +116,7 @@
                   <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
                 {% if batch.output_file and user_permissions.can_generate_documents %}
-                  <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-sm btn-outline-success" title="{% trans 'Скачать ZIP архив' %}" aria-label="{% trans 'Скачать ZIP архив пакета' %} #{{ batch.id }}">
+                  <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-sm btn-outline-success" title="{{ batch.outcome.zip_button_label }}" aria-label="{{ batch.outcome.zip_button_label }} #{{ batch.id }}">
                     <i class="bi bi-file-earmark-zip" aria-hidden="true"></i>
                   </a>
                 {% endif %}

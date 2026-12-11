@@ -50,6 +50,15 @@ from apps.generation.models import (
     GenerationBatch,
     GenerationDocumentStatus,
 )
+from apps.generation.preflight_services import (
+    BatchOutcomeSummary,
+    RecordPreflightIssue,
+    SelectionPreflightResult,
+    describe_batch_outcome,
+)
+from apps.generation.preflight_services import (
+    validate_selected_records as _validate_selected_records,
+)
 from apps.mapping.models import MappingConfig
 from apps.mapping.services import MappingValidationService, get_system_variables
 from apps.organizations.services import OrganizationService
@@ -98,11 +107,14 @@ class SelectedDataRecords:
 
 
 __all__ = [
+    "BatchOutcomeSummary",
     "DocumentGenerationService",
     "GenerationError",
     "GenerationPermissionMixin",
     "GenerationValidationError",
+    "RecordPreflightIssue",
     "SelectedDataRecords",
+    "SelectionPreflightResult",
     "can_generate_documents",
     "sanitize_filename",
 ]
@@ -807,10 +819,51 @@ class DocumentGenerationService:
                 {
                     "row_number": rec.row_number,
                     "items": [
-                        {"variable": var, "value": str(context.get(var, ""))}
+                        {
+                            "variable": var,
+                            "source_column": rules_dict.get(var, {}).get("source_column", ""),
+                            "value": str(context.get(var, "")),
+                        }
                         for var in template_vars
                     ],
                     "errors": row_errors,
                 }
             )
         return previews
+
+    @classmethod
+    def validate_selected_records(
+        cls,
+        mapping_config: MappingConfig,
+        data_records: Iterable[DataRecord] | SelectedDataRecords,
+        *,
+        preview_limit: int = 20,
+    ) -> SelectionPreflightResult:
+        """Evaluates selected records against active mapping rules without generating files."""
+        return _validate_selected_records(
+            mapping_config,
+            data_records,
+            preview_limit=preview_limit,
+            stream_chunk_size=cls.DATA_RECORD_STREAM_CHUNK_SIZE,
+        )
+
+    @classmethod
+    def describe_batch_outcome(
+        cls,
+        batch: GenerationBatch,
+        *,
+        verify_zip_contents: bool = False,
+    ) -> BatchOutcomeSummary:
+        """Builds a single authoritative summary for displaying batch results everywhere."""
+        return describe_batch_outcome(batch, verify_zip_contents=verify_zip_contents)
+
+    @classmethod
+    def attach_batch_outcomes(
+        cls,
+        batches: Iterable[GenerationBatch],
+    ) -> list[GenerationBatch]:
+        """Attaches unified outcome summaries onto a sequence/page of GenerationBatch rows."""
+        result = list(batches)
+        for batch in result:
+            batch.outcome = cls.describe_batch_outcome(batch)
+        return result

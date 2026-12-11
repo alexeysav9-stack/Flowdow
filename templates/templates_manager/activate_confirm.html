@@ -1,0 +1,182 @@
+{% extends "base.html" %}
+{% load i18n l10n %}
+
+{% block title %}
+  {% if is_activated_view %}{% trans "Версия шаблона опубликована" %}{% else %}{% trans "Подтверждение публикации версии" %}{% endif %}
+{% endblock %}
+
+{% block content %}
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{% url 'documents:list' %}" class="text-decoration-none">{% trans "Типы документов" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'documents:detail' template.document_type_id %}" class="text-decoration-none">{{ template.document_type.name }}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">
+      {% blocktrans with ver=template.version %}Публикация v{{ ver }}{% endblocktrans %}
+    </li>
+  </ol>
+</nav>
+
+<div class="fd-page-header">
+  <div>
+    <h1 class="fd-page-title">
+      {% if is_activated_view %}
+        {% blocktrans with name=template.name ver=template.version %}Версия «{{ name }}» v{{ ver }} опубликована{% endblocktrans %}
+      {% else %}
+        {% blocktrans with name=template.name ver=template.version %}Публикация «{{ name }}» v{{ ver }}{% endblocktrans %}
+      {% endif %}
+    </h1>
+    <p class="fd-page-subtitle">
+      {% if impact.current_active %}
+        {% blocktrans with old_ver=impact.current_active.version new_ver=template.version %}Переход активной версии: v{{ old_ver }} &rarr; v{{ new_ver }}.{% endblocktrans %}
+      {% else %}
+        {% blocktrans with new_ver=template.version %}Версия v{{ new_ver }} станет активным шаблоном для этого типа документа.{% endblocktrans %}
+      {% endif %}
+    </p>
+  </div>
+</div>
+
+{% if not is_activated_view and impact.current_active %}
+  <div class="alert alert-warning d-flex align-items-start gap-2 mb-4" role="status">
+    <i class="bi bi-exclamation-triangle-fill fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
+    <div>
+      <div class="fw-bold mb-1">
+        {% blocktrans with old_ver=impact.current_active.version new_ver=template.version %}Текущая активная версия v{{ old_ver }} будет перемещена в архив после публикации v{{ new_ver }}.{% endblocktrans %}
+      </div>
+      <div class="small">
+        {% blocktrans with count=impact.total_affected_count old_ver=impact.current_active.version %}Затронуто схем сопоставления на старой версии: {{ count }}. Ранее сформированные пакеты сохранят привязку к v{{ old_ver }} и прежнее содержимое.{% endblocktrans %}
+      </div>
+    </div>
+  </div>
+{% endif %}
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="fd-card h-100 mb-0">
+      <div class="fd-card-header">
+        <h2 class="fd-card-title">
+          <i class="bi bi-diff text-primary" aria-hidden="true"></i>
+          <span>{% trans "Различия переменных" %}</span>
+        </h2>
+        <span class="badge bg-light text-dark border fd-num">
+          {% if impact.current_active %}v{{ impact.current_active.version }} &rarr; {% endif %}v{{ template.version }}
+        </span>
+      </div>
+      <div class="p-3 small">
+        {% if impact.added_variables %}
+          <div class="mb-3">
+            <div class="fw-semibold text-success-emphasis mb-1">{% trans "Добавлены в новой версии (потребуют настройки):" %}</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for var in impact.added_variables %}
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle font-monospace">+ {{ var }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if impact.removed_variables %}
+          <div class="mb-3">
+            <div class="fw-semibold text-danger-emphasis mb-1">{% trans "Удалены из новой версии:" %}</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for var in impact.removed_variables %}
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle font-monospace">- {{ var }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if impact.unchanged_variables %}
+          <div>
+            <div class="fw-semibold text-muted mb-1">{% trans "Сохраняются без изменений:" %}</div>
+            <div class="d-flex flex-wrap gap-1">
+              {% for var in impact.unchanged_variables %}
+                <span class="fd-code-token fd-badge-mono-sm">{{ var }}</span>
+              {% endfor %}
+            </div>
+          </div>
+        {% endif %}
+
+        {% if not impact.added_variables and not impact.removed_variables and not impact.unchanged_variables %}
+          <div class="text-muted">{% trans "В шаблоне не обнаружено переменных." %}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="fd-card h-100 mb-0">
+      <div class="fd-card-header">
+        <h2 class="fd-card-title">
+          <i class="bi bi-diagram-3 text-primary" aria-hidden="true"></i>
+          <span>
+            {% if is_activated_view %}
+              {% trans "Перенос ваших схем на новую версию" %}
+            {% else %}
+              {% trans "Затронутые схемы сопоставления" %}
+            {% endif %}
+          </span>
+        </h2>
+        <span class="badge bg-light text-dark border fd-num">{{ impact.total_affected_count }}</span>
+      </div>
+      <div class="p-3 small">
+        {% if impact.visible_mappings %}
+          <p class="text-muted mb-2">
+            {% if is_activated_view %}
+              {% trans "Создайте новую схему для активной версии — совместимые правила, обязательность и значения по умолчанию будут скопированы автоматически." %}
+            {% else %}
+              {% trans "После публикации эти схемы потребуют создания обновлённой схемы для новой версии шаблона:" %}
+            {% endif %}
+          </p>
+          <ul class="list-group list-group-flush mb-3">
+            {% for m in impact.visible_mappings %}
+              <li class="list-group-item px-0 d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div>
+                  <div class="fw-semibold text-dark">{{ m.name }}</div>
+                  <div class="text-muted fd-text-xs">{{ m.data_source.name }} ({{ m.data_source.row_count }})</div>
+                </div>
+                {% if is_activated_view and user_permissions.can_manage_mappings %}
+                  <a href="{% url 'mapping:create' %}?migrate_from={{ m.pk|unlocalize }}&template_id={{ template.pk|unlocalize }}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>
+                    {% blocktrans with ver=template.version %}Создать схему для v{{ ver }}{% endblocktrans %}
+                  </a>
+                {% else %}
+                  <a href="{% url 'mapping:detail' m.pk|unlocalize %}" class="btn btn-sm btn-outline-secondary">{% trans "Открыть" %}</a>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% elif impact.hidden_mappings_count == 0 %}
+          <p class="text-muted mb-0">{% trans "На заменяемой версии нет зависимых схем сопоставления." %}</p>
+        {% endif %}
+
+        {% if impact.hidden_mappings_count > 0 %}
+          <div class="alert alert-secondary small py-2 mb-0" role="status">
+            <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
+            {% blocktrans with count=impact.hidden_mappings_count %}Также затронуты ещё {{ count }} схем других пользователей (названия и таблицы скрыты политикой доступа).{% endblocktrans %}
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if is_activated_view %}
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ next_url }}" class="btn btn-outline-primary">
+      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{% trans "Вернуться к типу документа" %}
+    </a>
+    <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary">{% trans "Все схемы сопоставления" %}</a>
+  </div>
+{% else %}
+  <form method="post" action="{% url 'templates_manager:activate' template.pk|unlocalize %}" class="d-flex flex-wrap gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="expected_active_id" value="{% if impact.expected_active_id %}{{ impact.expected_active_id|unlocalize }}{% endif %}">
+    <input type="hidden" name="confirm_preview" value="1">
+    <input type="hidden" name="next" value="{{ next_url }}">
+    <button type="submit" class="btn btn-success">
+      <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
+      {% blocktrans with ver=template.version %}Опубликовать версию v{{ ver }}{% endblocktrans %}
+    </button>
+    <a href="{{ next_url }}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
+  </form>
+{% endif %}
+{% endblock %}

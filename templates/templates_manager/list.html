@@ -134,13 +134,9 @@
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
                 {% elif user_permissions.can_manage_documents and template.status != "active" %}
-                  <form method="post" action="{% url 'templates_manager:activate' template.pk %}" class="d-inline">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-                    <button type="submit" class="btn btn-sm btn-outline-success" title="{% trans 'Активировать версию' %}" aria-label="{% trans 'Активировать' %} {{ template.name }} v{{ template.version }}">
-                      <i class="bi bi-check-lg" aria-hidden="true"></i>
-                    </button>
-                  </form>
+                  <a href="{% url 'templates_manager:activate' template.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-outline-success" title="{% trans 'Активировать версию' %}" aria-label="{% trans 'Активировать' %} {{ template.name }} v{{ template.version }}">
+                    <i class="bi bi-check-lg" aria-hidden="true"></i>
+                  </a>
                 {% endif %}
                 {% if user_permissions.can_download_templates %}
                   <a href="{% url 'templates_manager:download' template.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Скачать DOCX' %}" aria-label="{% trans 'Скачать DOCX' %} {{ template.name }}">

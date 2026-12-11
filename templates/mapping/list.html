@@ -77,7 +77,14 @@
             </td>
             <td>
               <div class="fw-medium text-dark">{{ mapping.template.name }}</div>
-              <span class="badge bg-light text-dark border small">v{{ mapping.template.version }}</span>
+              <div class="d-flex flex-wrap align-items-center gap-1 mt-1">
+                <span class="badge bg-light text-dark border small">v{{ mapping.template.version }}</span>
+                {% if mapping.readiness.needs_template_update %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle small">{{ mapping.readiness.badge_label }}</span>
+                {% elif not mapping.readiness.is_valid %}
+                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle small">{{ mapping.readiness.badge_label }}</span>
+                {% endif %}
+              </div>
             </td>
             <td>
               <div class="fw-medium text-dark">{{ mapping.data_source.name }}</div>
@@ -94,7 +101,11 @@
             </td>
             <td class="text-end">
               <div class="fd-actions-row">
-                {% if user_permissions.can_generate_documents %}
+                {% if mapping.readiness.needs_template_update and mapping.readiness.active_template and user_permissions.can_manage_mappings %}
+                  <a href="{% url 'mapping:create' %}?migrate_from={{ mapping.pk }}&template_id={{ mapping.readiness.active_template.pk }}" class="btn btn-sm btn-warning text-nowrap" title="{{ mapping.readiness.action_label }}">
+                    <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{{ mapping.readiness.action_label }}
+                  </a>
+                {% elif user_permissions.can_generate_documents %}
                   <a href="{% url 'generation:wizard' %}?mapping_id={{ mapping.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Перейти к генерации' %}" aria-label="{% trans 'Перейти к генерации по схеме' %} {{ mapping.name }}">
                     <i class="bi bi-play-circle" aria-hidden="true"></i>
                   </a>

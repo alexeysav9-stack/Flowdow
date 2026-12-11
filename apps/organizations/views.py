@@ -3,10 +3,12 @@
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.views import View
 
 from apps.accounts.services import UserService
+from apps.core.date_formats import resolve_date_strftime
 from apps.core.logging import get_client_ip
 from apps.core.permissions import AdminRequiredMixin
 from apps.core.services import HealthCheckService
@@ -26,6 +28,16 @@ class OrganizationSettingsView(AdminRequiredMixin, View):
         org_form: OrganizationForm,
         settings_form: OrganizationSettingsForm,
     ) -> HttpResponse:
+        now = timezone.localtime(timezone.now())
+        raw_format = (
+            settings_form.data.get("default_date_format")
+            if settings_form.is_bound
+            else org.settings.default_date_format
+        )
+        try:
+            date_preview = now.strftime(resolve_date_strftime(raw_format))
+        except ValueError:
+            date_preview = now.strftime("%d.%m.%Y")
         return render(
             request,
             "organizations/settings.html",
@@ -35,6 +47,8 @@ class OrganizationSettingsView(AdminRequiredMixin, View):
                 "org_form": org_form,
                 "settings_form": settings_form,
                 "org": org,
+                "date_format_preview": date_preview,
+                "preview_now": now,
                 "system_health": HealthCheckService.check_health(),
                 "user_summary": UserService.get_role_summary(),
             },

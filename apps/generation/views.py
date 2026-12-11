@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -57,6 +57,7 @@ class GenerationHistoryView(LoginRequiredMixin, GenerationPermissionMixin, View)
             request,
             setting_name="FLOWDOW_GENERATION_HISTORY_PAGE_SIZE",
         )
+        DocumentGenerationService.attach_batch_outcomes(page_obj.object_list)
         return render(
             request,
             "generation/list.html",
@@ -76,12 +77,13 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
     """Selects a mapping and records, and launches a batch with the saved selection."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
+        mappings = MappingValidationService.attach_readiness_statuses(
+            scope_mapping_configs(self._mapping_queryset(), request.user).order_by("-created_at")
+        )
         context = {
             "title": _("Мастер генерации документов"),
             "active_nav": "generation_wizard",
-            "mappings": scope_mapping_configs(self._mapping_queryset(), request.user).order_by(
-                "-created_at"
-            ),
+            "mappings": mappings,
         }
         form = WizardMappingForm(request.GET)
         if form.is_valid():
@@ -145,13 +147,27 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         except GenerationValidationError as err:
             messages.error(request, str(err))
             selection = WizardSelection(request.session, mapping)
-        is_valid, validation_errors = MappingValidationService.validate_mapping_config(mapping)
+        readiness = MappingValidationService.get_readiness_status(mapping)
+        is_valid = readiness.is_valid
+        validation_errors = readiness.errors
+        page_ctx = selection.page_context()
+        preflight = None
+        if is_valid and page_ctx["selected_count"] > 0:
+            try:
+                preflight = DocumentGenerationService.validate_selected_records(
+                    mapping, selection.records_for_launch()
+                )
+            except GenerationValidationError as err:
+                messages.error(request, str(err))
+                page_ctx = selection.page_context()
         return {
-            **selection.page_context(),
+            **page_ctx,
             "selected_mapping": mapping,
+            "readiness": readiness,
             "is_valid": is_valid,
             "validation_errors": validation_errors,
             "sample_previews": DocumentGenerationService.build_wizard_sample_preview(mapping),
+            "preflight": preflight,
             "max_search_length": MAX_SEARCH_LENGTH,
         }
 
@@ -163,15 +179,74 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             messages.error(request, _("Не удалось обновить выбор записей. Повторите действие."))
             return redirect(wizard_url)
 
+        action = form.cleaned_data["action"]
+        confirm_partial = bool(form.cleaned_data["confirm_partial"])
+        checked_ids = request.POST.getlist("record_ids")
         try:
-            selection.update(**form.cleaned_data, checked_ids=request.POST.getlist("record_ids"))
-            if form.cleaned_data["action"] != "launch":
+            valid_ids = self._resolve_valid_ids_if_needed(
+                mapping, selection, action, form.cleaned_data["page_token"], checked_ids
+            )
+            selection.update(
+                page_token=form.cleaned_data["page_token"],
+                search=form.cleaned_data["search"],
+                target_page=form.cleaned_data["target_page"],
+                action=action,
+                checked_ids=checked_ids,
+                valid_ids=valid_ids,
+            )
+            if action == "exclude_invalid":
+                messages.info(request, _("Строки с ошибками исключены из текущего выбора."))
+                return redirect(f"{wizard_url}#wizardPreflightPanel")
+            if action != "launch":
                 return redirect(f"{wizard_url}#wizard-records")
             records = selection.records_for_launch()
         except GenerationValidationError as err:
             messages.error(request, str(err))
             return redirect(wizard_url)
+
+        if self._requires_partial_confirmation(mapping, records, confirm_partial=confirm_partial):
+            messages.warning(
+                request,
+                _(
+                    "В выбранных строках обнаружены ошибки. Исключите проблемные строки или подтвердите формирование допустимой части."
+                ),
+            )
+            return redirect(f"{wizard_url}#wizardPreflightPanel")
         return self._launch(request, mapping, records, selection)
+
+    @staticmethod
+    def _resolve_valid_ids_if_needed(
+        mapping: MappingConfig,
+        selection: WizardSelection,
+        action: str,
+        page_token: str,
+        checked_ids: list[str],
+    ) -> tuple[int, ...] | None:
+        if action != "exclude_invalid":
+            return None
+        effective = selection.resolve_effective_selection(
+            page_token=page_token, checked_ids=checked_ids
+        )
+        if effective is None:
+            return ()
+        return DocumentGenerationService.validate_selected_records(
+            mapping, effective
+        ).valid_record_ids
+
+    @staticmethod
+    def _requires_partial_confirmation(
+        mapping: MappingConfig,
+        records: SelectedDataRecords,
+        *,
+        confirm_partial: bool,
+    ) -> bool:
+        if confirm_partial:
+            return False
+        is_valid, _errs = MappingValidationService.validate_mapping_config(mapping)
+        if not is_valid:
+            return False
+        preflight = DocumentGenerationService.validate_selected_records(mapping, records)
+        return preflight.invalid_count > 0
 
     def _launch(
         self,
@@ -274,6 +349,9 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
             request,
             setting_name="FLOWDOW_BATCH_DOCUMENTS_PAGE_SIZE",
         )
+        batch_outcome = DocumentGenerationService.describe_batch_outcome(
+            batch, verify_zip_contents=True
+        )
 
         return render(
             request,
@@ -282,10 +360,48 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 "title": _("Пакет генерации #%(id)d") % {"id": batch.id},
                 "active_nav": "generation",
                 "batch": batch,
+                "batch_outcome": batch_outcome,
                 "documents": page_obj,
                 "page_obj": page_obj,
             },
         )
+
+
+class GenerationWizardPreflightView(LoginRequiredMixin, GenerationPermissionMixin, View):
+    """Read-only JSON pre-flight check for the currently selected wizard rows."""
+
+    def post(self, request: HttpRequest) -> JsonResponse:
+        form = WizardMappingForm(request.POST)
+        if not form.is_valid():
+            return JsonResponse({"error": str(_("Необходимо выбрать схему маппинга."))}, status=400)
+        mapping = get_object_or_404(
+            GenerationWizardView._mapping_queryset().prefetch_related("rules"),
+            pk=form.cleaned_data["mapping_id"],
+        )
+        GenerationWizardView._require_mapping_access(request, mapping)
+        is_valid, validation_errors = MappingValidationService.validate_mapping_config(mapping)
+        if not is_valid:
+            return JsonResponse({"error": "; ".join(str(e) for e in validation_errors)}, status=400)
+        try:
+            selection = WizardSelection(request.session, mapping, request.POST.get("draft"))
+            effective = selection.resolve_effective_selection(
+                page_token=request.POST.get("page_token", ""),
+                checked_ids=request.POST.getlist("record_ids"),
+            )
+            if effective is None:
+                return JsonResponse(
+                    {
+                        "total_count": 0,
+                        "valid_count": 0,
+                        "invalid_count": 0,
+                        "truncated": False,
+                        "issues": [],
+                    }
+                )
+            preflight = DocumentGenerationService.validate_selected_records(mapping, effective)
+            return JsonResponse(preflight.to_dict())
+        except GenerationValidationError as err:
+            return JsonResponse({"error": str(err)}, status=400)
 
 
 class GenerationBatchDownloadView(LoginRequiredMixin, GenerationPermissionMixin, View):

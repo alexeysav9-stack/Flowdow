@@ -51,6 +51,28 @@
 >
   {% csrf_token %}
 
+  {% if migration %}
+    <div class="alert alert-info mb-4" role="status">
+      <div class="fw-bold mb-1">
+        <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>
+        {% blocktrans with src_name=migration.source_mapping.name old_ver=migration.source_template.version new_ver=migration.target_template.version %}Перенос правил из «{{ src_name }}» (v{{ old_ver }} &rarr; v{{ new_ver }}){% endblocktrans %}
+      </div>
+      <div class="small">
+        {% blocktrans with count=migration.carried_variables|length %}Скопированы совместимые правила ({{ count }}), включая обязательность и значения по умолчанию.{% endblocktrans %}
+        {% if migration.added_variables %}
+          <span class="fw-semibold text-primary-emphasis">
+            {% trans "Новые поля (требуют настройки):" %} {{ migration.added_variables|join:", " }}.
+          </span>
+        {% endif %}
+        {% if migration.removed_variables %}
+          <span class="text-muted">
+            {% trans "Удалены в новой версии:" %} {{ migration.removed_variables|join:", " }}.
+          </span>
+        {% endif %}
+      </div>
+    </div>
+  {% endif %}
+
   <div class="row g-4 mb-4">
     <!-- Main Configuration Column -->
     <div class="col-lg-8">
@@ -207,6 +229,9 @@
                     <tr data-variable="{{ item.name }}" data-is-system="{% if item.is_system %}true{% else %}false{% endif %}">
                       <td>
                         <span class="fd-code-token">&#123;&#123; {{ item.name }} &#125;&#125;</span>
+                        {% if item.is_new_in_v2 %}
+                          <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle ms-1">{% blocktrans with ver=selected_template.version %}Новое в v{{ ver }}{% endblocktrans %}</span>
+                        {% endif %}
                         {% if item.is_system %}
                           <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" title="{% trans 'Системная переменная — вычисляется автоматически' %}">
                             <i class="bi bi-cpu me-1" aria-hidden="true"></i>{% trans "Системная" %}

@@ -178,7 +178,19 @@ def test_wizard_can_restore_selection_after_a_batch_with_row_errors(client, wiza
     page = post_selection(client, page, action="search", search="150")
     draft = page.context["draft_id"]
 
-    response = post_selection(client, page, action="launch", checked_rows=[last.pk], follow=False)
+    # Unconfirmed launch with invalid rows does not create a batch and preserves selection
+    blocked = post_selection(client, page, action="launch", checked_rows=[last.pk])
+    assert not GenerationBatch.objects.exists()
+    assert blocked.context["selected_ids"] == {last.pk}
+
+    response = post_selection(
+        client,
+        blocked,
+        action="launch",
+        checked_rows=[last.pk],
+        confirm_partial="1",
+        follow=False,
+    )
     batch = GenerationBatch.objects.get(mapping_config=mapping)
     assert response.url == reverse("generation:detail", args=[batch.pk])
     assert batch.status == BatchStatus.FAILED
@@ -219,3 +231,154 @@ def test_wizard_searches_past_5000_and_resolves_bulk_ids_in_bounded_queries(clie
     records = selection.records_for_launch()
     assert records.count() == 5_051
     assert [record.row_number for record in records] == list(range(1, 5_052))
+
+
+@pytest.mark.django_db
+def test_ux05_preflight_four_of_five_and_unified_batch_outcome(client, standard_user):
+    """UX-05 + Finding #1: Pre-flight checks exact selected rows, isolates row 4, and aligns batch display."""
+    doc_type = DocumentType.objects.create(name="Справка о зарплате")
+    template = TemplateService.create_template_version(
+        doc_type,
+        make_uploaded_docx(
+            "salary.docx",
+            ["Сотрудник {{ full_name }} · Оклад {{ salary }} · Дата {{ current_date }}"],
+        ),
+        name="Справка оклад",
+        user=standard_user,
+    )
+    rows = [
+        ["ФИО", "Оклад"],
+        ["Иванов <А&Б>", "100000"],
+        ["Петрова Мария", "120000"],
+        ["Сидоров Алексей", "150000"],
+        ["Козлова Анна", ""],
+        ["Смирнов Дмитрий", "110000"],
+    ]
+    source = DataSourceService.create_data_source(
+        name="Сотрудники 5",
+        uploaded_file=make_uploaded_csv("five.csv", rows),
+        user=standard_user,
+    )
+    mapping = MappingService.create_or_update_mapping_config(
+        name="Схема оклада",
+        template=template,
+        data_source=source,
+        rules_data=[
+            {"template_variable": "full_name", "source_column": "ФИО", "required": True},
+            {"template_variable": "salary", "source_column": "Оклад", "required": True},
+            {"template_variable": "current_date", "source_column": "", "required": False},
+        ],
+        user=standard_user,
+    )
+
+    client.force_login(standard_user)
+    page = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    html_initial = page.content.decode("utf-8")
+    assert "Правила схемы проверены." in html_initial
+    assert "Примеры подстановки для первых 3 из 5 строк таблицы" in html_initial
+    assert "Конфигурация проверена и готова к генерации." not in html_initial
+
+    ids = dict(source.records.values_list("row_number", "pk"))
+    preflight_url = reverse("generation:wizard_preflight")
+
+    # 1. Selecting rows 1 and 5 has zero errors and leaves no batch/files
+    res_1_5 = client.post(
+        preflight_url,
+        {
+            "mapping_id": mapping.pk,
+            "draft": page.context["draft_id"],
+            "page_token": page.context["page_token"],
+            "record_ids": [ids[1], ids[5]],
+        },
+    )
+    assert res_1_5.status_code == 200
+    assert res_1_5.json() == {
+        "total_count": 2,
+        "valid_count": 2,
+        "invalid_count": 0,
+        "truncated": False,
+        "issues": [],
+    }
+    assert not GenerationBatch.objects.exists()
+
+    # 2. Selecting all 5 identifies row 4 and column «Оклад» without creating a batch
+    res_all_5 = client.post(
+        preflight_url,
+        {
+            "mapping_id": mapping.pk,
+            "draft": page.context["draft_id"],
+            "page_token": page.context["page_token"],
+            "record_ids": [ids[1], ids[2], ids[3], ids[4], ids[5]],
+        },
+    )
+    assert res_all_5.status_code == 200
+    payload_5 = res_all_5.json()
+    assert payload_5["total_count"] == 5
+    assert payload_5["valid_count"] == 4
+    assert payload_5["invalid_count"] == 1
+    assert payload_5["issues"][0]["row_number"] == 4
+    assert payload_5["issues"][0]["variable"] == "salary"
+    assert payload_5["issues"][0]["source_column"] == "Оклад"
+    assert not GenerationBatch.objects.exists()
+
+    # 3. Unconfirmed launch with all 5 rows blocks batch creation
+    blocked = post_selection(
+        client,
+        page,
+        action="launch",
+        checked_rows=[ids[1], ids[2], ids[3], ids[4], ids[5]],
+    )
+    assert not GenerationBatch.objects.exists()
+    assert blocked.context["preflight"].invalid_count == 1
+    assert "Козлова Анна" in blocked.content.decode("utf-8")
+
+    # 4. Exclude invalid leaves 4 valid rows
+    excluded = post_selection(
+        client,
+        blocked,
+        action="exclude_invalid",
+        checked_rows=[ids[1], ids[2], ids[3], ids[4], ids[5]],
+    )
+    assert excluded.context["selected_ids"] == {ids[1], ids[2], ids[3], ids[5]}
+    assert excluded.context["preflight"].invalid_count == 0
+    assert not GenerationBatch.objects.exists()
+
+    # 5. Re-select all 5 and explicitly confirm 4-of-5 launch
+    all_page = post_selection(client, excluded, action="select_all")
+    launch_res = post_selection(
+        client,
+        all_page,
+        action="launch",
+        checked_rows=[ids[1], ids[2], ids[3], ids[4], ids[5]],
+        confirm_partial="1",
+        follow=False,
+    )
+    batch = GenerationBatch.objects.get(mapping_config=mapping)
+    assert launch_res.url == reverse("generation:detail", args=[batch.pk])
+    assert (batch.total_records, batch.successful_records, batch.failed_records) == (5, 4, 1)
+
+    # Verify ZIP contains exactly 4 valid DOCX and preserves Cyrillic + XML special characters
+    dl_zip = client.get(reverse("generation:download_zip", args=[batch.pk]))
+    with zipfile.ZipFile(io.BytesIO(b"".join(dl_zip.streaming_content))) as archive:
+        assert len(archive.namelist()) == 4
+        texts = [
+            Document(io.BytesIO(archive.read(name))).paragraphs[0].text
+            for name in archive.namelist()
+        ]
+        assert any("Иванов <А&Б>" in text for text in texts)
+        assert not any("Козлова Анна" in text for text in texts)
+
+    # Dashboard, History, and Detail all display unified 4-of-5 summary
+    for url in (
+        reverse("core:dashboard"),
+        reverse("generation:history"),
+        reverse("generation:detail", args=[batch.pk]),
+    ):
+        body = client.get(url).content.decode("utf-8")
+        assert "Завершено с ошибками" in body
+        assert "Готовы 4 из 5 документов" in body
+        assert "1 строка с ошибкой" in body
+        assert "5 / 5" not in body
+
+    detail_body = client.get(reverse("generation:detail", args=[batch.pk])).content.decode("utf-8")
+    assert "4 файла" in detail_body or "4 файлов" in detail_body

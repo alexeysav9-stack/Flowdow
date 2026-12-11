@@ -95,27 +95,35 @@
           </h2>
         </div>
         <div class="p-4">
-          <div class="row g-3">
-            <div class="col-md-4">
+          <div class="row g-3 align-items-start">
+            <div class="col-md-5">
               <label for="{{ settings_form.default_date_format.id_for_label }}" class="form-label small fw-semibold">{% trans "Формат даты" %}</label>
               {{ settings_form.default_date_format }}
               {% for error in settings_form.default_date_format.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
               {% endfor %}
+              <div
+                id="dateFormatPreviewHelp"
+                class="form-text small"
+                data-date-preview-for="{{ settings_form.default_date_format.id_for_label }}"
+                data-year="{{ preview_now|date:'Y' }}"
+                data-month="{{ preview_now|date:'m' }}"
+                data-day="{{ preview_now|date:'d' }}"
+              >
+                {% trans "Пример в DOCX" %} (<code>&#123;&#123; current_date &#125;&#125;</code>):
+                <strong id="dateFormatPreviewValue">{{ date_format_preview }}</strong>.
+                <span class="d-block text-muted mt-1">{% trans "Поддерживаются: DD.MM.YYYY, YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY." %}</span>
+              </div>
             </div>
-            <div class="col-md-4">
-              <label for="{{ settings_form.default_currency.id_for_label }}" class="form-label small fw-semibold">{% trans "Валюта по умолчанию" %}</label>
-              {{ settings_form.default_currency }}
-              {% for error in settings_form.default_currency.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
-            </div>
-            <div class="col-md-4">
-              <label for="{{ settings_form.retention_days.id_for_label }}" class="form-label small fw-semibold">{% trans "Срок хранения файлов (дней)" %}</label>
-              {{ settings_form.retention_days }}
-              {% for error in settings_form.retention_days.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+            <div class="col-md-7">
+              <div class="alert alert-light border small mb-0" role="status">
+                <div class="fw-semibold text-dark mb-1">
+                  <i class="bi bi-archive me-1" aria-hidden="true"></i>{% trans "Хранение сформированных файлов" %}
+                </div>
+                <p class="mb-0 text-muted">
+                  {% trans "Автоматическая очистка не настроена: сформированные документы и ZIP-архивы сохраняются на сервере бессрочно. Ранее записанные служебные параметры хранения и валюты не изменяются при сохранении формы." %}
+                </p>
+              </div>
             </div>
           </div>
 

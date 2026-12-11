@@ -42,9 +42,12 @@ class OrganizationForm(forms.ModelForm):
 class OrganizationSettingsForm(forms.ModelForm):
     class Meta:
         model = OrganizationSettings
-        fields = ["default_date_format", "default_currency", "retention_days"]
+        fields = ["default_date_format"]
         widgets = {
-            "default_date_format": forms.TextInput(attrs={"class": "form-control"}),
-            "default_currency": forms.TextInput(attrs={"class": "form-control"}),
-            "retention_days": forms.NumberInput(attrs={"class": "form-control"}),
+            "default_date_format": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "aria-describedby": "dateFormatPreviewHelp",
+                }
+            ),
         }

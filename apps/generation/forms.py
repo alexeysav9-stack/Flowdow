@@ -16,6 +16,7 @@ class WizardSelectionForm(forms.Form):
     page_token = forms.CharField(max_length=8192)
     search = forms.CharField(required=False, max_length=MAX_SEARCH_LENGTH)
     target_page = forms.IntegerField(required=False, min_value=1, max_value=2**31 - 1)
+    confirm_partial = forms.BooleanField(required=False)
     action = forms.ChoiceField(
         required=False,
         choices=[
@@ -25,6 +26,7 @@ class WizardSelectionForm(forms.Form):
                 "reset_search",
                 "select_matches",
                 "select_all",
+                "exclude_invalid",
                 "clear",
                 "save",
                 "launch",

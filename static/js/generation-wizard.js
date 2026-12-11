@@ -1,6 +1,6 @@
 /**
- * Keeps the current page controls and batch summary in sync.
- * The server changes pages, applies filters, and saves the selection.
+ * Keeps the current page controls, pre-flight validation, and batch summary in sync.
+ * The server changes pages, applies filters, validates rows, and saves the selection.
  */
 document.addEventListener("DOMContentLoaded", function () {
   const wizardForm = document.getElementById("generationWizardForm");
@@ -17,13 +17,303 @@ document.addEventListener("DOMContentLoaded", function () {
   const checkboxes = Array.from(wizardForm.querySelectorAll(".record-checkbox"));
   const offPageCount = Number(wizardForm.dataset.selectedOffPage);
   const mappingValid = wizardForm.dataset.mappingValid === "true";
+  const preflightUrl = wizardForm.dataset.preflightUrl || "";
+  const editMappingUrl = wizardForm.dataset.editMappingUrl || "";
   const selectedSummary = document.getElementById("wizardSelectedSummary");
   const submitCount = document.getElementById("wizardSubmitCount");
   const emptySelection = document.getElementById("wizardEmptySelection");
+  const preflightPanel = document.getElementById("wizardPreflightPanel");
   const launch = document.getElementById("wizardLaunch");
   const clearSelection = document.getElementById("wizardClearSelection");
 
-  function syncSelection() {
+  let preflightState = {
+    validCount: preflightPanel ? Number(preflightPanel.dataset.validCount || 0) : 0,
+    invalidCount: preflightPanel ? Number(preflightPanel.dataset.invalidCount || 0) : 0,
+    checking: false,
+  };
+  let preflightTimer = null;
+  let preflightController = null;
+
+  function clearChildren(node) {
+    while (node.firstChild) {
+      node.removeChild(node.firstChild);
+    }
+  }
+
+  function updateLaunchDisabledState(totalSelected) {
+    const partialConfirm = document.getElementById("wizardConfirmPartial");
+    const partialConfirmed = Boolean(partialConfirm && partialConfirm.checked);
+    const blockedByErrors =
+      preflightState.checking ||
+      (preflightState.invalidCount > 0 && (preflightState.validCount === 0 || !partialConfirmed));
+    launch.disabled = !mappingValid || totalSelected === 0 || blockedByErrors;
+  }
+
+  function bindPartialConfirmListener() {
+    const partialConfirm = document.getElementById("wizardConfirmPartial");
+    if (partialConfirm) {
+      partialConfirm.addEventListener("change", function () {
+        const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+        updateLaunchDisabledState(offPageCount + checkedCount);
+      });
+    }
+  }
+
+  function renderPreflightPayload(data) {
+    if (!preflightPanel) return;
+    clearChildren(preflightPanel);
+
+    const total = Number(data.total_count || 0);
+    const valid = Number(data.valid_count || 0);
+    const invalid = Number(data.invalid_count || 0);
+    preflightState.validCount = valid;
+    preflightState.invalidCount = invalid;
+    preflightPanel.dataset.validCount = String(valid);
+    preflightPanel.dataset.invalidCount = String(invalid);
+
+    if (total === 0 || !mappingValid) {
+      return;
+    }
+
+    const box = document.createElement("div");
+    box.setAttribute("role", "status");
+
+    if (invalid === 0) {
+      box.className = "alert alert-success small mb-0";
+      const icon = document.createElement("i");
+      icon.className = "bi bi-check-circle-fill me-1";
+      icon.setAttribute("aria-hidden", "true");
+      const strong = document.createElement("strong");
+      strong.textContent = (wizardForm.dataset.labelPreflightOk || "") + " ";
+      const text = document.createElement("span");
+      text.textContent =
+        valid +
+        " " +
+        (wizardForm.dataset.labelFrom || "из") +
+        " " +
+        total +
+        " " +
+        (wizardForm.dataset.labelPreflightOkSuffix || "");
+      box.appendChild(icon);
+      box.appendChild(strong);
+      box.appendChild(text);
+      preflightPanel.appendChild(box);
+      return;
+    }
+
+    box.className = "alert alert-warning small mb-0";
+    const heading = document.createElement("div");
+    heading.className = "fw-bold mb-2";
+    const icon = document.createElement("i");
+    icon.className = "bi bi-exclamation-triangle-fill me-1";
+    icon.setAttribute("aria-hidden", "true");
+    heading.appendChild(icon);
+    if (valid === 0) {
+      heading.appendChild(
+        document.createTextNode(" " + (wizardForm.dataset.labelPreflightZero || ""))
+      );
+    } else {
+      heading.appendChild(
+        document.createTextNode(
+          " " +
+            (wizardForm.dataset.labelPreflightWarn || "") +
+            " " +
+            (wizardForm.dataset.labelReadyOf || "готовы") +
+            " " +
+            valid +
+            " " +
+            (wizardForm.dataset.labelFrom || "из") +
+            " " +
+            total +
+            ", " +
+            invalid +
+            " " +
+            (wizardForm.dataset.labelWithErrors || "с ошибкой") +
+            "."
+        )
+      );
+    }
+    box.appendChild(heading);
+
+    const issues = Array.isArray(data.issues) ? data.issues : [];
+    if (issues.length > 0) {
+      const list = document.createElement("ul");
+      list.className = "mb-2 ps-3";
+      issues.forEach(function (issue) {
+        const li = document.createElement("li");
+        const strong = document.createElement("strong");
+        strong.textContent = String(issue.record_identifier || "");
+        li.appendChild(strong);
+        li.appendChild(
+          document.createTextNode(" · " + (wizardForm.dataset.labelVariable || "переменная") + " ")
+        );
+        const code = document.createElement("code");
+        code.textContent = String(issue.variable || "");
+        li.appendChild(code);
+        li.appendChild(
+          document.createTextNode(
+            " (" +
+              (wizardForm.dataset.labelColumn || "колонка") +
+              " «" +
+              String(issue.source_column || "") +
+              "») — " +
+              String(issue.message || "")
+          )
+        );
+        list.appendChild(li);
+      });
+      box.appendChild(list);
+    }
+
+    if (data.truncated) {
+      const note = document.createElement("div");
+      note.className = "text-muted mb-2";
+      note.textContent = (wizardForm.dataset.labelTruncated || "") + " " + invalid + ".";
+      box.appendChild(note);
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "d-flex flex-wrap gap-2 mb-2";
+    const backLink = document.createElement("a");
+    backLink.href = "#wizard-records";
+    backLink.className = "btn btn-sm btn-outline-secondary";
+    backLink.textContent = wizardForm.dataset.labelBackToSelection || "";
+    actions.appendChild(backLink);
+
+    if (editMappingUrl) {
+      const editLink = document.createElement("a");
+      editLink.href = editMappingUrl;
+      editLink.className = "btn btn-sm btn-outline-secondary";
+      editLink.textContent = wizardForm.dataset.labelEditRules || "";
+      actions.appendChild(editLink);
+    }
+
+    if (valid > 0) {
+      const excludeBtn = document.createElement("button");
+      excludeBtn.type = "submit";
+      excludeBtn.name = "action";
+      excludeBtn.value = "exclude_invalid";
+      excludeBtn.className = "btn btn-sm btn-outline-primary";
+      excludeBtn.textContent =
+        (wizardForm.dataset.labelExcludeInvalid || "") +
+        " (" +
+        (wizardForm.dataset.labelLeave || "") +
+        " " +
+        valid +
+        ")";
+      actions.appendChild(excludeBtn);
+    }
+    box.appendChild(actions);
+
+    if (valid > 0) {
+      const confirmWrap = document.createElement("div");
+      confirmWrap.className = "form-check mt-2 pt-2 border-top border-warning-subtle";
+      const confirmCb = document.createElement("input");
+      confirmCb.type = "checkbox";
+      confirmCb.className = "form-check-input";
+      confirmCb.id = "wizardConfirmPartial";
+      confirmCb.name = "confirm_partial";
+      confirmCb.value = "1";
+      const confirmLabel = document.createElement("label");
+      confirmLabel.className = "form-check-label fw-semibold";
+      confirmLabel.setAttribute("for", "wizardConfirmPartial");
+      confirmLabel.textContent =
+        (wizardForm.dataset.labelConfirmPartial || "") + " (" + valid + " / " + total + ")";
+      confirmWrap.appendChild(confirmCb);
+      confirmWrap.appendChild(confirmLabel);
+      box.appendChild(confirmWrap);
+    }
+
+    preflightPanel.appendChild(box);
+    bindPartialConfirmListener();
+  }
+
+  function renderPreflightLoading() {
+    if (!preflightPanel) return;
+    clearChildren(preflightPanel);
+    const box = document.createElement("div");
+    box.className = "alert alert-light border small text-muted mb-0";
+    box.setAttribute("role", "status");
+    box.textContent = wizardForm.dataset.labelChecking || "";
+    preflightPanel.appendChild(box);
+  }
+
+  async function runPreflightCheck() {
+    const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+    const total = offPageCount + checkedCount;
+    if (!mappingValid || !preflightUrl || !preflightPanel) return;
+
+    if (total === 0) {
+      preflightState = { validCount: 0, invalidCount: 0, checking: false };
+      clearChildren(preflightPanel);
+      updateLaunchDisabledState(0);
+      return;
+    }
+
+    if (preflightController) {
+      preflightController.abort();
+    }
+    preflightController = new AbortController();
+    preflightState.checking = true;
+    updateLaunchDisabledState(total);
+    renderPreflightLoading();
+
+    const body = new FormData();
+    const csrfInput = wizardForm.querySelector('input[name="csrfmiddlewaretoken"]');
+    const mappingInput = wizardForm.elements.namedItem("mapping_id");
+    const tokenInput = wizardForm.elements.namedItem("page_token");
+    if (mappingInput) body.append("mapping_id", mappingInput.value);
+    body.append("draft", draft);
+    if (tokenInput) body.append("page_token", tokenInput.value);
+    checkboxes.forEach(function (checkbox) {
+      if (checkbox.checked) {
+        body.append("record_ids", checkbox.value);
+      }
+    });
+
+    try {
+      const response = await fetch(preflightUrl, {
+        method: "POST",
+        headers: {
+          "X-CSRFToken": csrfInput ? csrfInput.value : "",
+          Accept: "application/json",
+        },
+        body: body,
+        signal: preflightController.signal,
+      });
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(payload.error || "Preflight error");
+      }
+      preflightState.checking = false;
+      renderPreflightPayload(payload);
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      preflightState = { validCount: total, invalidCount: 0, checking: false };
+      clearChildren(preflightPanel);
+      const errBox = document.createElement("div");
+      errBox.className = "alert alert-secondary small mb-0";
+      errBox.textContent = wizardForm.dataset.labelPreflightError || "";
+      preflightPanel.appendChild(errBox);
+    }
+    const nowChecked = checkboxes.filter((checkbox) => checkbox.checked).length;
+    updateLaunchDisabledState(offPageCount + nowChecked);
+  }
+
+  function schedulePreflightCheck() {
+    if (preflightTimer !== null) {
+      clearTimeout(preflightTimer);
+    }
+    const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+    const total = offPageCount + checkedCount;
+    if (mappingValid && preflightUrl && preflightPanel && total > 0) {
+      preflightState.checking = true;
+      updateLaunchDisabledState(total);
+    }
+    preflightTimer = setTimeout(runPreflightCheck, 120);
+  }
+
+  function syncSelection(triggerPreflight) {
     const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
     const total = offPageCount + checkedCount;
     master.checked = checkedCount > 0 && checkedCount === checkboxes.length;
@@ -31,15 +321,26 @@ document.addEventListener("DOMContentLoaded", function () {
     selectedSummary.textContent = String(total);
     submitCount.textContent = String(total);
     emptySelection.hidden = total > 0;
-    launch.disabled = !mappingValid || total === 0;
     clearSelection.disabled = total === 0;
+    updateLaunchDisabledState(total);
+    if (triggerPreflight) {
+      schedulePreflightCheck();
+    }
   }
 
+  bindPartialConfirmListener();
+
   master.addEventListener("change", function () {
-    checkboxes.forEach((checkbox) => { checkbox.checked = master.checked; });
-    syncSelection();
+    checkboxes.forEach((checkbox) => {
+      checkbox.checked = master.checked;
+    });
+    syncSelection(true);
   });
-  checkboxes.forEach((checkbox) => checkbox.addEventListener("change", syncSelection));
+  checkboxes.forEach((checkbox) =>
+    checkbox.addEventListener("change", function () {
+      syncSelection(true);
+    })
+  );
 
   const searchInput = document.getElementById("wizardRowSearch");
   const searchButton = document.getElementById("wizardSearchButton");
@@ -60,9 +361,9 @@ document.addEventListener("DOMContentLoaded", function () {
   });
   window.addEventListener("pageshow", function () {
     submitting = false;
-    syncSelection();
+    syncSelection(false);
   });
-  syncSelection();
+  syncSelection(false);
 
   const toggleColsBtn = document.getElementById("toggleAllColumnsBtn");
   if (toggleColsBtn) {

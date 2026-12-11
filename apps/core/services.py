@@ -28,7 +28,9 @@ class DashboardService:
         from apps.data_sources.models import DataSource, DataSourceStatus
         from apps.documents.models import DocumentType
         from apps.generation.models import GenerationBatch
+        from apps.generation.services import DocumentGenerationService
         from apps.mapping.models import MappingConfig
+        from apps.mapping.services import MappingValidationService
         from apps.templates_manager.models import DocumentTemplate, TemplateStatus
 
         total_document_types = DocumentType.objects.count()
@@ -55,7 +57,9 @@ class DashboardService:
         total_mappings = mapping_qs.count()
 
         if user is None or can_manage_mappings(user):
-            recent_mappings = list(mapping_qs.order_by("-updated_at", "-created_at")[:4])
+            recent_mappings = MappingValidationService.attach_readiness_statuses(
+                mapping_qs.order_by("-updated_at", "-created_at")[:4]
+            )
         else:
             recent_mappings = []
 
@@ -65,7 +69,7 @@ class DashboardService:
         )
         total_batches = batch_stats["total_batches"] or 0
         completed_batches = batch_stats["completed_batches"] or 0
-        recent_batches = list(
+        recent_batches = DocumentGenerationService.attach_batch_outcomes(
             batch_qs.select_related("template", "data_source", "mapping_config").order_by(
                 "-created_at"
             )[:5]

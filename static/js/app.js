@@ -213,4 +213,32 @@ document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll('.modal[data-auto-open="true"]').forEach(function (modalEl) {
     bootstrap.Modal.getOrCreateInstance(modalEl).show();
   });
+
+  // 9. Live date format preview on organization settings
+  const datePreviewHelp = document.querySelector("[data-date-preview-for]");
+  if (datePreviewHelp) {
+    const formatInput = document.getElementById(datePreviewHelp.dataset.datePreviewFor || "");
+    const previewVal = document.getElementById("dateFormatPreviewValue");
+    const year = datePreviewHelp.dataset.year || "2026";
+    const month = datePreviewHelp.dataset.month || "12";
+    const day = datePreviewHelp.dataset.day || "11";
+    const formatExamples = {
+      "DD.MM.YYYY": day + "." + month + "." + year,
+      "d.m.Y": day + "." + month + "." + year,
+      "YYYY-MM-DD": year + "-" + month + "-" + day,
+      "Y-m-d": year + "-" + month + "-" + day,
+      "DD/MM/YYYY": day + "/" + month + "/" + year,
+      "d/m/Y": day + "/" + month + "/" + year,
+      "MM/DD/YYYY": month + "/" + day + "/" + year,
+      "m/d/Y": month + "/" + day + "/" + year,
+    };
+    if (formatInput && previewVal) {
+      const updateDatePreview = function () {
+        const cleaned = formatInput.value.trim();
+        previewVal.textContent = formatExamples[cleaned] || formatExamples["DD.MM.YYYY"];
+      };
+      formatInput.addEventListener("input", updateDatePreview);
+      updateDatePreview();
+    }
+  }
 });

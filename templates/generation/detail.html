@@ -34,26 +34,25 @@
     <div class="d-flex flex-wrap align-items-center gap-2">
       <h1 class="fd-page-title">{% blocktrans with batch_id=batch.id %}Пакет генерации #{{ batch_id }}{% endblocktrans %}</h1>
       <span class="badge bg-light text-dark border">{{ batch.template.name }} (v{{ batch.template.version }})</span>
-      {% if batch.status == "COMPLETED" and batch.failed_records == 0 %}
-        <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
-          <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% trans "Завершено" %}
-        </span>
-      {% elif batch.status == "COMPLETED" and batch.failed_records > 0 %}
-        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-          <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{% trans "Завершено с ошибками" %}
-        </span>
-      {% elif batch.status == "FAILED" %}
-        <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">
-          <i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>{% trans "Ошибка" %}
-        </span>
-      {% else %}
-        <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
-          <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{{ batch.get_status_display }}
-        </span>
-      {% endif %}
+      <span class="badge {{ batch_outcome.badge_class }}">
+        {% if batch_outcome.status_key == "completed" %}
+          <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
+        {% elif batch_outcome.status_key == "partial" %}
+          <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+        {% elif batch_outcome.status_key == "failed" %}
+          <i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>
+        {% else %}
+          <i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>
+        {% endif %}
+        {{ batch_outcome.status_label }}
+      </span>
     </div>
     <p class="fd-page-subtitle">
-      {% trans "Источник данных:" %} <strong>{{ batch.data_source.name|default:"—" }}</strong> &bull;
+      <strong>{{ batch_outcome.ready_summary }}</strong>
+      {% if batch_outcome.error_summary %}
+        &bull; <a href="#batch-documents" class="text-danger-emphasis fw-semibold text-decoration-none">{{ batch_outcome.error_summary }}</a>
+      {% endif %}
+      &bull; {% trans "Источник данных:" %} <strong>{{ batch.data_source.name|default:"—" }}</strong> &bull;
       {% trans "Запущено:" %} {{ batch.created_at|date:"d.m.Y H:i" }} &bull;
       {% trans "Инициатор:" %} {{ batch.initiated_by.get_full_name|default:batch.initiated_by.username|default:_("Система") }}
     </p>
@@ -63,7 +62,7 @@
     {% if batch.output_file and user_permissions.can_generate_documents %}
       <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-success d-inline-flex align-items-center gap-2">
         <i class="bi bi-file-earmark-zip-fill fs-5" aria-hidden="true"></i>
-        <span>{% trans "Скачать архив (ZIP)" %}</span>
+        <span>{{ batch_outcome.zip_button_label }}</span>
       </a>
     {% endif %}
     {% if user_permissions.can_generate_documents %}
@@ -144,7 +143,7 @@
 </div>
 
 <!-- Generated Documents Table -->
-<div class="fd-card">
+<div class="fd-card" id="batch-documents">
   <div class="fd-card-header">
     <h2 class="fd-card-title">
       <i class="bi bi-files text-primary" aria-hidden="true"></i>

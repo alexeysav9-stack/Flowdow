@@ -1,19 +1,23 @@
 """Service layer for variable mapping, data validation, and system variables."""
 
+from collections.abc import Iterable
+from dataclasses import dataclass
 from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, OuterRef, Q, QuerySet, Subquery, prefetch_related_objects
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.services import AuditService
+from apps.core.date_formats import DATE_FORMAT_STRFTIME_MAP, resolve_date_strftime
 from apps.core.permissions import (
     MappingPermissionMixin,
     can_delete_mapping_config,
     can_manage_mappings,
     can_view_data_source,
+    can_view_mapping_config,
     require_permission,
     scope_mapping_configs,
 )
@@ -21,30 +25,6 @@ from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig, MappingRule
 from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template, TemplateStatus
-
-DATE_FORMAT_STRFTIME_MAP: dict[str, str] = {
-    "DD.MM.YYYY": "%d.%m.%Y",
-    "d.m.Y": "%d.%m.%Y",
-    "YYYY-MM-DD": "%Y-%m-%d",
-    "Y-m-d": "%Y-%m-%d",
-    "DD/MM/YYYY": "%d/%m/%Y",
-    "d/m/Y": "%d/%m/%Y",
-    "MM/DD/YYYY": "%m/%d/%Y",
-    "m/d/Y": "%m/%d/%Y",
-}
-
-
-def resolve_date_strftime(date_format: str | None = None) -> str:
-    """Translates workspace date format labels to Python strftime directives."""
-    if not date_format:
-        return "%d.%m.%Y"
-    cleaned = date_format.strip()
-    if cleaned in DATE_FORMAT_STRFTIME_MAP:
-        return DATE_FORMAT_STRFTIME_MAP[cleaned]
-    if "%" in cleaned:
-        return cleaned
-    return "%d.%m.%Y"
-
 
 UserModel = get_user_model()
 
@@ -56,12 +36,28 @@ class MappingValidationError(Exception):
 
 
 __all__ = [
+    "DATE_FORMAT_STRFTIME_MAP",
     "MappingPermissionMixin",
+    "MappingReadinessStatus",
     "MappingService",
     "MappingValidationError",
     "can_manage_mappings",
     "get_system_variables",
+    "resolve_date_strftime",
 ]
+
+
+@dataclass(frozen=True)
+class MappingReadinessStatus:
+    """Unified readiness state for a MappingConfig across dashboard, lists, and wizard."""
+
+    is_valid: bool
+    errors: tuple[str, ...]
+    needs_template_update: bool
+    active_template: Template | None
+    badge_label: str
+    action_label: str
+    action_kind: str  # "ready" | "migrate_v2" | "fix_rules"
 
 
 def get_system_variables(
@@ -134,16 +130,12 @@ class MappingValidationService:
         return len(errors) == 0, errors
 
     @classmethod
-    def validate_mapping_config(cls, mapping_config: MappingConfig) -> tuple[bool, list[str]]:
-        """Performs complete validation on a MappingConfig.
-
-        Returns (is_valid, list_of_errors).
-        """
+    def _validate_base_resources(cls, mapping_config: MappingConfig) -> tuple[bool, list[str]]:
+        """Validates linked template and data source without querying mapping rules."""
         errors: list[str] = []
         template = mapping_config.template
         data_source = mapping_config.data_source
 
-        # 1. Template checks
         if not template:
             errors.append(_("В конфигурации маппинга отсутствует ссылка на шаблон."))
             return False, errors
@@ -161,7 +153,6 @@ class MappingValidationService:
         if not template.file:
             errors.append(_("Файл шаблона отсутствует."))
 
-        # 2. DataSource checks
         if not data_source:
             errors.append(_("В конфигурации маппинга отсутствует источник данных."))
             return False, errors
@@ -173,6 +164,21 @@ class MappingValidationService:
                 )
                 % {"name": data_source.name, "status": data_source.get_status_display()}
             )
+
+        return True, errors
+
+    @classmethod
+    def validate_mapping_config(cls, mapping_config: MappingConfig) -> tuple[bool, list[str]]:
+        """Performs complete validation on a MappingConfig.
+
+        Returns (is_valid, list_of_errors).
+        """
+        has_resources, errors = cls._validate_base_resources(mapping_config)
+        if not has_resources:
+            return False, errors
+
+        template = mapping_config.template
+        data_source = mapping_config.data_source
 
         # 3. Variable coverage checks
         rules_dict = mapping_config.get_rules_dict()
@@ -215,7 +221,143 @@ class MappingValidationService:
         return len(errors) == 0, errors
 
     @classmethod
-    def build_record_context(
+    def _resolve_active_template_ref(
+        cls,
+        mapping_config: MappingConfig,
+        active_templates_by_doc_type: dict[int, Template] | None,
+    ) -> Template | None:
+        template = mapping_config.template
+        if template is None or template.status == TemplateStatus.ACTIVE:
+            return None
+        if hasattr(mapping_config, "_active_template_id"):
+            active_id = getattr(mapping_config, "_active_template_id", None)
+            active_ver = getattr(mapping_config, "_active_template_version", None)
+            if active_id is not None and active_ver is not None:
+                return Template(
+                    pk=active_id,
+                    document_type_id=template.document_type_id,
+                    version=active_ver,
+                )
+            return None
+        if active_templates_by_doc_type is not None:
+            return active_templates_by_doc_type.get(template.document_type_id)
+        return (
+            Template.objects.filter(
+                document_type_id=template.document_type_id,
+                status=TemplateStatus.ACTIVE,
+            )
+            .order_by("-version")
+            .first()
+        )
+
+    @classmethod
+    def get_readiness_status(
+        cls,
+        mapping_config: MappingConfig,
+        *,
+        active_templates_by_doc_type: dict[int, Template] | None = None,
+        check_rules: bool = True,
+        system_vars: dict[str, str] | None = None,
+    ) -> MappingReadinessStatus:
+        """Evaluates mapping readiness and resolves the recommended recovery action."""
+        if check_rules:
+            is_valid, errors = cls.validate_mapping_config(mapping_config)
+        else:
+            has_resources, errors = cls._validate_base_resources(mapping_config)
+            if has_resources and not errors:
+                sys_vars = system_vars if system_vars is not None else get_system_variables()
+                template = mapping_config.template
+                rules_count = getattr(mapping_config, "_rules_count", None)
+                if (
+                    rules_count == 0
+                    and template is not None
+                    and any(var not in sys_vars for var in template.detected_variables)
+                ):
+                    errors.append(
+                        _("Не все переменные шаблона имеют настроенные правила маппинга.")
+                    )
+            is_valid = has_resources and not errors
+        template = mapping_config.template
+        active_template = cls._resolve_active_template_ref(
+            mapping_config, active_templates_by_doc_type
+        )
+        if not is_valid and active_template is not None:
+            return MappingReadinessStatus(
+                is_valid=False,
+                errors=tuple(str(err) for err in errors),
+                needs_template_update=True,
+                active_template=active_template,
+                badge_label=str(_("Нужна новая версия")),
+                action_label=str(
+                    _("Создать схему для v%(ver)d") % {"ver": active_template.version}
+                ),
+                action_kind="migrate_v2",
+            )
+        if not is_valid:
+            return MappingReadinessStatus(
+                is_valid=False,
+                errors=tuple(str(err) for err in errors),
+                needs_template_update=False,
+                active_template=None,
+                badge_label=str(_("Требует настройки")),
+                action_label=str(_("Исправить схему")),
+                action_kind="fix_rules",
+            )
+        return MappingReadinessStatus(
+            is_valid=True,
+            errors=(),
+            needs_template_update=False,
+            active_template=template,
+            badge_label=str(_("Готова")),
+            action_label=str(_("Сформировать")),
+            action_kind="ready",
+        )
+
+    @classmethod
+    def attach_readiness_statuses(
+        cls,
+        mappings: Iterable[MappingConfig],
+        *,
+        check_rules: bool = True,
+    ) -> list[MappingConfig]:
+        """Attaches MappingReadinessStatus onto each mapping in bounded queries."""
+        items = list(mappings)
+        if check_rules:
+            needing_rules = [
+                m
+                for m in items
+                if m.template_id
+                and m.data_source_id
+                and "rules" not in getattr(m, "_prefetched_objects_cache", {})
+            ]
+            if needing_rules:
+                prefetch_related_objects(needing_rules, "rules")
+        inactive_doc_type_ids = {
+            m.template.document_type_id
+            for m in items
+            if m.template_id
+            and m.template.status != TemplateStatus.ACTIVE
+            and not hasattr(m, "_active_template_id")
+        }
+        active_by_doc_type: dict[int, Template] = {}
+        if inactive_doc_type_ids:
+            for tpl in Template.objects.filter(
+                document_type_id__in=inactive_doc_type_ids,
+                status=TemplateStatus.ACTIVE,
+            ).order_by("-version"):
+                active_by_doc_type.setdefault(tpl.document_type_id, tpl)
+        system_vars = get_system_variables() if not check_rules else None
+        for mapping in items:
+            mapping.readiness = cls.get_readiness_status(
+                mapping,
+                active_templates_by_doc_type=active_by_doc_type,
+                check_rules=check_rules,
+                system_vars=system_vars,
+            )
+        return items
+
+    @classmethod
+    def evaluate_record_context(
         cls,
         mapping_config: MappingConfig,
         record_data: dict[str, Any],
@@ -224,13 +366,9 @@ class MappingValidationService:
         rules_dict: dict[str, dict[str, Any]] | None = None,
         template_vars: list[str] | tuple[str, ...] | None = None,
         system_vars: dict[str, str] | None = None,
-    ) -> tuple[dict[str, Any], list[str]]:
-        """Constructs rendering context for a single record row.
-
-        Accepts precomputed rules_dict, template_vars, and system_vars to avoid
-        repeating database queries and context construction during batch runs.
-        """
-        errors: list[str] = []
+    ) -> tuple[dict[str, Any], list[dict[str, str]]]:
+        """Constructs rendering context and returns structured per-variable issues."""
+        issues: list[dict[str, str]] = []
         context: dict[str, Any] = (
             dict(system_vars)
             if system_vars is not None
@@ -249,9 +387,15 @@ class MappingValidationService:
                 if var in context:
                     # Satisfied by system variable
                     continue
-                errors.append(
-                    _("Строка %(row)d: отсутствует правило для переменной «%(var)s».")
-                    % {"row": row_number, "var": var}
+                issues.append(
+                    {
+                        "variable": str(var),
+                        "source_column": "",
+                        "message": str(
+                            _("Строка %(row)d: отсутствует правило для переменной «%(var)s».")
+                            % {"row": row_number, "var": var}
+                        ),
+                    }
                 )
                 continue
 
@@ -271,32 +415,83 @@ class MappingValidationService:
                 val = context[var]
 
             if not val and is_req:
-                errors.append(
-                    _(
-                        "Строка %(row)d: обязательное поле «%(var)s» (колонка «%(col)s») не заполнено."
-                    )
-                    % {"row": row_number, "var": var, "col": src_col or _("по умолчанию")}
+                issues.append(
+                    {
+                        "variable": str(var),
+                        "source_column": src_col,
+                        "message": str(
+                            _(
+                                "Строка %(row)d: обязательное поле «%(var)s» (колонка «%(col)s») не заполнено."
+                            )
+                            % {"row": row_number, "var": var, "col": src_col or _("по умолчанию")}
+                        ),
+                    }
                 )
 
             context[var] = val
 
-        return context, errors
+        return context, issues
+
+    @classmethod
+    def build_record_context(
+        cls,
+        mapping_config: MappingConfig,
+        record_data: dict[str, Any],
+        row_number: int = 1,
+        *,
+        rules_dict: dict[str, dict[str, Any]] | None = None,
+        template_vars: list[str] | tuple[str, ...] | None = None,
+        system_vars: dict[str, str] | None = None,
+    ) -> tuple[dict[str, Any], list[str]]:
+        """Constructs rendering context for a single record row.
+
+        Accepts precomputed rules_dict, template_vars, and system_vars to avoid
+        repeating database queries and context construction during batch runs.
+        """
+        context, issues = cls.evaluate_record_context(
+            mapping_config,
+            record_data,
+            row_number=row_number,
+            rules_dict=rules_dict,
+            template_vars=template_vars,
+            system_vars=system_vars,
+        )
+        return context, [issue["message"] for issue in issues]
 
 
 class MappingService:
     """Service managing MappingConfig and MappingRule entities."""
 
+    @staticmethod
+    def with_active_template_annotations(qs: QuerySet[MappingConfig]) -> QuerySet[MappingConfig]:
+        """Annotates active template id/version per document type without extra SQL queries."""
+        active_template_sq = Template.objects.filter(
+            document_type_id=OuterRef("template__document_type_id"),
+            status=TemplateStatus.ACTIVE,
+        ).order_by("-version")
+        return qs.annotate(
+            _active_template_id=Subquery(active_template_sq.values("id")[:1]),
+            _active_template_version=Subquery(active_template_sq.values("version")[:1]),
+        )
+
+    @classmethod
+    def detail_queryset(cls) -> QuerySet[MappingConfig]:
+        """Returns queryset for mapping detail view with prefetched rules and active template info."""
+        return cls.with_active_template_annotations(
+            MappingConfig.objects.select_related(
+                "template", "data_source", "template__document_type", "created_by"
+            ).prefetch_related("rules")
+        )
+
     @classmethod
     def list_for_user(cls, user: Any, *, search: str = "") -> QuerySet[MappingConfig]:
         """Returns mapping configs accessible to user optionally filtered by search term."""
-        qs = scope_mapping_configs(
+        base_qs = cls.with_active_template_annotations(
             MappingConfig.objects.select_related(
                 "template", "data_source", "template__document_type", "created_by"
-            )
-            .annotate(_rules_count=Count("rules"))
-            .all(),
-            user,
-        ).order_by("-created_at")
+            ).annotate(_rules_count=Count("rules"))
+        )
+        qs = scope_mapping_configs(base_qs, user).order_by("-created_at")
         cleaned = (search or "").strip()
         if cleaned:
             qs = qs.filter(
@@ -368,6 +563,74 @@ class MappingService:
                     selected_data_source = ds_candidate
 
         return selected_template, selected_data_source
+
+    @classmethod
+    def inspect_template_dependents(
+        cls,
+        template: Template | None,
+        *,
+        user: Any,
+    ) -> tuple[list[MappingConfig], int, int]:
+        """Returns (visible_mappings, hidden_count, total_count) respecting RBAC isolation."""
+        if template is None:
+            return [], 0, 0
+        all_qs = (
+            MappingConfig.objects.filter(template=template)
+            .select_related("template", "template__document_type", "data_source", "created_by")
+            .order_by("name", "id")
+        )
+        total_count = all_qs.count()
+        if total_count == 0:
+            return [], 0, 0
+        scoped = scope_mapping_configs(all_qs, user)
+        visible = [m for m in scoped if can_view_mapping_config(user, m)]
+        hidden_count = max(0, total_count - len(visible))
+        return visible, hidden_count, total_count
+
+    @classmethod
+    def build_migration_payload(
+        cls,
+        *,
+        source_mapping: MappingConfig,
+        target_template: Template,
+        user: Any,
+    ) -> dict[str, Any]:
+        """Builds a prefilled builder payload migrating compatible rules to target_template."""
+        require_permission(
+            can_manage_mappings(user) and can_view_mapping_config(user, source_mapping),
+            _("Недостаточно прав для переноса выбранной схемы сопоставления."),
+        )
+        data_source = source_mapping.data_source
+        require_permission(
+            can_view_data_source(user, data_source),
+            _("Недостаточно прав для использования таблицы данных исходной схемы."),
+        )
+        payload = cls.build_preview_payload(
+            template=target_template,
+            data_source=data_source,
+            existing_config=source_mapping,
+        )
+        old_vars = set(source_mapping.template.detected_variables or [])
+        new_vars = list(target_template.detected_variables or [])
+        new_var_set = set(new_vars)
+        added_vars = [v for v in new_vars if v not in old_vars]
+        removed_vars = [
+            v for v in (source_mapping.template.detected_variables or []) if v not in new_var_set
+        ]
+        for row in payload["rows"]:
+            row["is_new_in_v2"] = row["name"] in added_vars
+        version_suffix = f" (v{target_template.version})"
+        base_name = source_mapping.name[: max(1, 200 - len(version_suffix))]
+        payload["auto_name"] = f"{base_name}{version_suffix}"
+        payload["migration"] = {
+            "source_mapping": source_mapping,
+            "source_template": source_mapping.template,
+            "target_template": target_template,
+            "added_variables": added_vars,
+            "removed_variables": removed_vars,
+            "carried_variables": [v for v in new_vars if v in old_vars],
+        }
+        return payload
 
     @classmethod
     def build_preview_payload(

@@ -92,15 +92,10 @@ class WizardSelection:
             "draft_id": self.draft_id,
         }
 
-    def update(
-        self,
-        *,
-        page_token: str,
-        checked_ids: Iterable[str],
-        action: str,
-        search: str,
-        target_page: int | None,
-    ) -> None:
+    def _resolve_page_selection(
+        self, *, page_token: str, checked_ids: Iterable[str]
+    ) -> tuple[int, set[int]]:
+        """Verifies signed page token and merges current-page checkboxes with off-page state."""
         try:
             draft_id, revision, page_ids = signing.loads(page_token, salt=PAGE_TOKEN_SALT)
         except signing.BadSignature:
@@ -118,6 +113,36 @@ class WizardSelection:
             )
         selected = set(self.state["selected"]).difference(page_ids)
         selected.update(page_ids_by_value[value] for value in checked)
+        return revision, selected
+
+    def _ordered_records(
+        self, selected: set[int], *, prune_missing: bool = False
+    ) -> SelectedDataRecords:
+        """Orders selected IDs by source row number and verifies none were deleted."""
+        source_ids = self.source.records.order_by("row_number").values_list("pk", flat=True)
+        ordered_ids = tuple(pk for pk in source_ids.iterator(chunk_size=500) if pk in selected)
+        if len(ordered_ids) != len(selected):
+            if prune_missing:
+                self.state["selected"] = sorted(ordered_ids)
+                self.save()
+            raise GenerationValidationError(
+                _("Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск.")
+            )
+        return SelectedDataRecords(self.source, ordered_ids)
+
+    def update(
+        self,
+        *,
+        page_token: str,
+        checked_ids: Iterable[str],
+        action: str,
+        search: str,
+        target_page: int | None,
+        valid_ids: Iterable[int] | None = None,
+    ) -> None:
+        revision, selected = self._resolve_page_selection(
+            page_token=page_token, checked_ids=checked_ids
+        )
 
         if action in {"search", "reset_search"}:
             self.state.update(search=search if action == "search" else "", page=1)
@@ -127,26 +152,33 @@ class WizardSelection:
             selected = set(DataSourceService.matching_record_ids(self.source, self.state["search"]))
         elif action == "select_all":
             selected = set(DataSourceService.matching_record_ids(self.source, ""))
+        elif action == "exclude_invalid" and valid_ids is not None:
+            selected = selected.intersection(valid_ids)
         elif action == "clear":
             selected.clear()
 
         self.state.update(selected=sorted(selected), revision=revision + 1)
         self.save()
 
+    def resolve_effective_selection(
+        self,
+        *,
+        page_token: str,
+        checked_ids: Iterable[str],
+    ) -> SelectedDataRecords | None:
+        """Computes current effective selection without mutating session draft or revision."""
+        _revision, selected = self._resolve_page_selection(
+            page_token=page_token, checked_ids=checked_ids
+        )
+        if not selected:
+            return None
+        return self._ordered_records(selected, prune_missing=False)
+
     def records_for_launch(self) -> SelectedDataRecords:
         selected = set(self.state["selected"])
         if not selected:
             raise GenerationValidationError(_("Не выбрано ни одной строки данных для генерации."))
-
-        source_ids = self.source.records.order_by("row_number").values_list("pk", flat=True)
-        ordered_ids = tuple(pk for pk in source_ids.iterator(chunk_size=500) if pk in selected)
-        if len(ordered_ids) != len(selected):
-            self.state["selected"] = sorted(ordered_ids)
-            self.save()
-            raise GenerationValidationError(
-                _("Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск.")
-            )
-        return SelectedDataRecords(self.source, ordered_ids)
+        return self._ordered_records(selected, prune_missing=True)
 
 
 def get_legacy_launch_records(

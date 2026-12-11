@@ -190,12 +190,9 @@
                 {% endif %}
                 {% if user_permissions.can_manage_documents %}
                   {% if tpl.status != "active" %}
-                    <form method="post" action="{% url 'templates_manager:activate' tpl.pk %}" class="d-inline">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-sm btn-outline-success text-nowrap" title="{% trans 'Сделать активным' %}">
-                        <i class="bi bi-check-lg" aria-hidden="true"></i> {% trans "Активировать" %}
-                      </button>
-                    </form>
+                    <a href="{% url 'templates_manager:activate' tpl.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-outline-success text-nowrap" title="{% trans 'Сделать активным' %}">
+                      <i class="bi bi-check-lg" aria-hidden="true"></i> {% trans "Активировать" %}
+                    </a>
                   {% elif user_permissions.can_manage_mappings %}
                     <a href="{% url 'mapping:create' %}?template_id={{ tpl.pk }}" class="btn btn-sm btn-outline-primary text-nowrap" title="{% trans 'Настроить сопоставление' %}">
                       <i class="bi bi-diagram-3" aria-hidden="true"></i> {% trans "Маппинг" %}

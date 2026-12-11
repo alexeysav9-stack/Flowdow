@@ -78,6 +78,7 @@ def test_shell_landmarks_headings_labels_contrast_and_polish_across_pages(
         reverse("documents:detail", args=[doc_type.pk]),
         reverse("templates_manager:list"),
         reverse("templates_manager:upload"),
+        reverse("templates_manager:activate", args=[template.pk]),
         reverse("data_sources:list"),
         reverse("data_sources:upload"),
         reverse("data_sources:detail", args=[ds.pk]),
@@ -388,7 +389,8 @@ def test_generation_wizard_preview_extra_columns_and_no_auto_submit(client, stan
     res = client.get(f"{reverse('generation:wizard')}?mapping_id={mapping.pk}")
     assert res.status_code == 200
     html = res.content.decode("utf-8")
-    assert "Предпросмотр подстановки переменных" in html
+    assert "Правила схемы проверены." in html
+    assert "Примеры подстановки для первых" in html
     assert "ШестоеЗначение" in html
     assert 'id="toggleAllColumnsBtn"' in html
     assert 'data-extra-col="true"' in html

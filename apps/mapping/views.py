@@ -25,6 +25,7 @@ from apps.mapping.services import (
     MappingValidationService,
     get_system_variables,
 )
+from apps.templates_manager.models import Template, TemplateStatus
 
 
 def _render_mapping_builder(
@@ -40,6 +41,7 @@ def _render_mapping_builder(
     variable_rows: list[dict] | None = None,
     data_columns: list[str] | None = None,
     sample_values: dict[str, str] | None = None,
+    migration: dict[str, Any] | None = None,
 ) -> HttpResponse:
     """Shared renderer for MappingCreateView and MappingEditView."""
     return render(
@@ -58,6 +60,7 @@ def _render_mapping_builder(
             "data_columns": data_columns or [],
             "sample_values": sample_values or {},
             "system_vars": get_system_variables(),
+            "migration": migration,
         },
     )
 
@@ -135,6 +138,7 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
             request,
             setting_name="FLOWDOW_MAPPINGS_PAGE_SIZE",
         )
+        MappingValidationService.attach_readiness_statuses(page_obj.object_list, check_rules=False)
         return render(
             request,
             "mapping/list.html",
@@ -167,7 +171,64 @@ class MappingPreviewRulesView(LoginRequiredMixin, MappingPermissionMixin, View):
 class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
     """Wizard for configuring template variable to data source column rules."""
 
+    @staticmethod
+    def _resolve_migration_target(
+        request: HttpRequest, source_mapping: MappingConfig
+    ) -> Template | None:
+        raw_tpl_id = (request.GET.get("template_id") or "").strip()
+        if raw_tpl_id.isdigit():
+            explicit = Template.objects.filter(
+                pk=int(raw_tpl_id), status=TemplateStatus.ACTIVE
+            ).first()
+            if explicit is not None:
+                return explicit
+        return (
+            Template.objects.filter(
+                document_type_id=source_mapping.template.document_type_id,
+                status=TemplateStatus.ACTIVE,
+            )
+            .order_by("-version")
+            .first()
+        )
+
     def get(self, request: HttpRequest) -> HttpResponse:
+        migrate_from = (request.GET.get("migrate_from") or "").strip()
+        if migrate_from.isdigit():
+            source_mapping = get_object_or_404(
+                MappingConfig.objects.select_related(
+                    "template", "data_source", "template__document_type"
+                ).prefetch_related("rules"),
+                pk=int(migrate_from),
+            )
+            target_template = self._resolve_migration_target(request, source_mapping)
+            if target_template is not None:
+                preview = MappingService.build_migration_payload(
+                    source_mapping=source_mapping,
+                    target_template=target_template,
+                    user=request.user,
+                )
+                form = MappingConfigForm(
+                    initial={
+                        "name": preview["auto_name"],
+                        "description": source_mapping.description,
+                        "template": target_template,
+                        "data_source": source_mapping.data_source,
+                    },
+                    user=request.user,
+                )
+                return _render_mapping_builder(
+                    request,
+                    form=form,
+                    title=_("Новая схема для активной версии шаблона"),
+                    selected_template=target_template,
+                    selected_data_source=source_mapping.data_source,
+                    template_variables=preview["template_variables"],
+                    variable_rows=preview["rows"],
+                    data_columns=preview["data_columns"],
+                    sample_values=preview["sample_values"],
+                    migration=preview["migration"],
+                )
+
         selected_template, selected_data_source = MappingService.resolve_selection_for_user(
             user=request.user,
             template_id=request.GET.get("template_id"),
@@ -256,9 +317,7 @@ class MappingDetailView(LoginRequiredMixin, MappingPermissionMixin, View):
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:
         mapping_config = get_object_or_404(
-            MappingConfig.objects.select_related(
-                "template", "data_source", "template__document_type", "created_by"
-            ).prefetch_related("rules"),
+            MappingService.detail_queryset(),
             pk=pk,
         )
         require_permission(
@@ -266,9 +325,7 @@ class MappingDetailView(LoginRequiredMixin, MappingPermissionMixin, View):
             _("Недостаточно прав для просмотра этой схемы маппинга."),
         )
 
-        is_valid, validation_errors = MappingValidationService.validate_mapping_config(
-            mapping_config
-        )
+        readiness = MappingValidationService.get_readiness_status(mapping_config)
         system_vars = get_system_variables()
 
         return render(
@@ -278,8 +335,9 @@ class MappingDetailView(LoginRequiredMixin, MappingPermissionMixin, View):
                 "title": mapping_config.name,
                 "active_nav": "mapping",
                 "mapping_config": mapping_config,
-                "is_valid": is_valid,
-                "validation_errors": validation_errors,
+                "readiness": readiness,
+                "is_valid": readiness.is_valid,
+                "validation_errors": readiness.errors,
                 "system_vars": system_vars,
             },
         )

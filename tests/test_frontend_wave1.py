@@ -97,9 +97,7 @@ def test_fe003_profile_and_settings_render_validation_errors(client, admin_user)
         {
             "name": "Corp",
             "website": "not-a-url",
-            "default_date_format": "DD.MM.YYYY",
-            "default_currency": "RUB",
-            "retention_days": "-5",
+            "default_date_format": "",
         },
     )
     assert res_settings.status_code == 200
@@ -107,7 +105,7 @@ def test_fe003_profile_and_settings_render_validation_errors(client, admin_user)
     assert res_settings.context["settings_form"].errors
     settings_html = res_settings.content.decode("utf-8")
     assert "Введите правильный URL." in settings_html
-    assert "Убедитесь, что это значение больше либо равно 0." in settings_html
+    assert "Обязательное поле." in settings_html
 
 
 @pytest.mark.django_db

@@ -1,6 +1,7 @@
 """Views for uploading, versioning, inspecting, and managing DOCX templates."""
 
 import logging
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
@@ -17,6 +18,8 @@ from apps.documents.models import DocumentType
 from apps.templates_manager.forms import GlobalTemplateUploadForm, TemplateUploadForm
 from apps.templates_manager.models import Template, TemplateStatus
 from apps.templates_manager.services import (
+    _UNSET,
+    TemplateActivationConflictError,
     TemplateService,
     TemplateValidationError,
 )
@@ -101,15 +104,32 @@ class GlobalTemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionM
             return self._render_upload(request, form)
 
         try:
+            requested_status = form.cleaned_data.get("status") or TemplateStatus.ACTIVE
             template = TemplateService.create_template_from_catalog(
                 document_type=form.cleaned_data.get("document_type"),
                 new_document_type_name=form.cleaned_data.get("new_document_type_name", ""),
                 file_obj=form.cleaned_data["file"],
                 name=form.cleaned_data.get("name", ""),
                 description=form.cleaned_data.get("description", ""),
-                status=form.cleaned_data.get("status") or TemplateStatus.ACTIVE,
+                status=requested_status,
                 user=request.user,
+                defer_activation_if_exists=True,
             )
+            if (
+                requested_status == TemplateStatus.ACTIVE
+                and template.status == TemplateStatus.DRAFT
+            ):
+                messages.info(
+                    request,
+                    _(
+                        "Шаблон «%(name)s» v%(ver)d загружен как черновик. Проверьте последствия и подтвердите публикацию."
+                    )
+                    % {"name": template.name, "ver": template.version},
+                )
+                next_url = reverse("documents:detail", kwargs={"pk": template.document_type_id})
+                return redirect(
+                    f"{reverse('templates_manager:activate', kwargs={'pk': template.pk})}?{urlencode({'next': next_url})}"
+                )
             messages.success(request, _build_template_upload_message(template))
             return redirect("documents:detail", pk=template.document_type_id)
         except TemplateValidationError as exc:
@@ -140,14 +160,31 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
             return redirect("documents:detail", pk=doc_type.pk)
 
         try:
+            requested_status = form.cleaned_data.get("status") or TemplateStatus.ACTIVE
             template = TemplateService.create_template_version(
                 document_type=doc_type,
                 file_obj=form.cleaned_data["file"],
                 name=form.cleaned_data.get("name"),
                 description=form.cleaned_data.get("description", ""),
-                status=form.cleaned_data.get("status"),
+                status=requested_status,
                 user=request.user,
+                defer_activation_if_exists=True,
             )
+            if (
+                requested_status == TemplateStatus.ACTIVE
+                and template.status == TemplateStatus.DRAFT
+            ):
+                messages.info(
+                    request,
+                    _(
+                        "Шаблон «%(name)s» v%(ver)d загружен как черновик. Проверьте последствия и подтвердите публикацию."
+                    )
+                    % {"name": template.name, "ver": template.version},
+                )
+                next_url = reverse("documents:detail", kwargs={"pk": doc_type.pk})
+                return redirect(
+                    f"{reverse('templates_manager:activate', kwargs={'pk': template.pk})}?{urlencode({'next': next_url})}"
+                )
             messages.success(request, _build_template_upload_message(template))
         except TemplateValidationError as exc:
             form.add_error("file", str(exc))
@@ -163,23 +200,92 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
         return redirect("documents:detail", pk=doc_type.pk)
 
 
-class TemplateActivateView(DocumentManagementPermissionMixin, View):
-    """Sets a specific template version as active for its document type."""
+class TemplateActivateView(LoginRequiredMixin, DocumentManagementPermissionMixin, View):
+    """Previews activation impact (GET) and atomically publishes template version (POST)."""
+
+    @staticmethod
+    def _resolve_next_url(request: HttpRequest, template: Template) -> str:
+        fallback_url = reverse("documents:detail", kwargs={"pk": template.document_type_id})
+        return get_safe_redirect_url(
+            request,
+            request.POST.get("next") or request.GET.get("next") or request.META.get("HTTP_REFERER"),
+            fallback_url,
+        )
+
+    def get(self, request: HttpRequest, pk: int) -> HttpResponse:
+        template = get_object_or_404(Template.objects.select_related("document_type"), pk=pk)
+        next_url = self._resolve_next_url(request, template)
+        is_activated_view = request.GET.get("activated") == "1"
+        from_tpl_id = request.GET.get("from_tpl", "").strip()
+        previous_template = (
+            Template.objects.filter(
+                pk=int(from_tpl_id), document_type_id=template.document_type_id
+            ).first()
+            if is_activated_view and from_tpl_id.isdigit()
+            else _UNSET
+        )
+        impact = TemplateService.build_activation_impact(
+            template, user=request.user, previous_template=previous_template
+        )
+        return render(
+            request,
+            "templates_manager/activate_confirm.html",
+            {
+                "title": _("Публикация версии шаблона")
+                if not is_activated_view
+                else _("Версия шаблона опубликована"),
+                "active_nav": "templates",
+                "template": template,
+                "impact": impact,
+                "next_url": next_url,
+                "is_activated_view": is_activated_view,
+            },
+        )
 
     def post(self, request: HttpRequest, pk: int) -> HttpResponse:
         template = get_object_or_404(Template.objects.select_related("document_type"), pk=pk)
-        TemplateService.activate_template(template, user=request.user)
+        target_url = self._resolve_next_url(request, template)
+        has_expected = "expected_active_id" in request.POST
+        raw_expected = request.POST.get("expected_active_id", "").strip()
+        expected_active_id: int | None | object = (
+            (int(raw_expected) if raw_expected.isdigit() else None) if has_expected else _UNSET
+        )
+        impact_before = (
+            TemplateService.build_activation_impact(template, user=request.user)
+            if request.POST.get("confirm_preview") == "1"
+            else None
+        )
+        try:
+            TemplateService.activate_template(
+                template, user=request.user, expected_active_id=expected_active_id
+            )
+        except TemplateActivationConflictError as exc:
+            messages.error(request, str(exc))
+            params = urlencode({"next": target_url})
+            return redirect(
+                f"{reverse('templates_manager:activate', kwargs={'pk': template.pk})}?{params}"
+            )
+
         messages.success(
             request,
             _("Шаблон «%(name)s» v%(ver)d активирован.")
             % {"name": template.name, "ver": template.version},
         )
-        fallback_url = reverse("documents:detail", kwargs={"pk": template.document_type_id})
-        target_url = get_safe_redirect_url(
-            request,
-            request.POST.get("next") or request.GET.get("next") or request.META.get("HTTP_REFERER"),
-            fallback_url,
-        )
+        if (
+            impact_before is not None
+            and impact_before.current_active is not None
+            and impact_before.total_affected_count > 0
+        ):
+            params = urlencode(
+                {
+                    "activated": "1",
+                    "from_tpl": impact_before.current_active.pk,
+                    "next": target_url,
+                }
+            )
+            return redirect(
+                f"{reverse('templates_manager:activate', kwargs={'pk': template.pk})}?{params}"
+            )
         return redirect(target_url)
 
 

@@ -72,6 +72,13 @@ class TemplateUploadForm(forms.ModelForm):
         form._errors = restored
         return form
 
+    def _get_validation_exclusions(self) -> set[str]:
+        # Uploads intentionally allow choosing ACTIVE while another active version exists:
+        # TemplateService defers activation to /templates/<pk>/activate/ confirmation preview.
+        exclude = set(super()._get_validation_exclusions())
+        exclude.update({"document_type", "status"})
+        return exclude
+
     def clean_file(self):
         uploaded_file = self.cleaned_data.get("file")
         if not uploaded_file:

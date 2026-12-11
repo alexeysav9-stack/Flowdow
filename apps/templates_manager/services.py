@@ -3,6 +3,7 @@
 import logging
 import os
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import docxtpl
@@ -41,6 +42,30 @@ class TemplateValidationError(ValidationError):
     """Raised when uploaded template fails validation or security checks."""
 
     pass
+
+
+class TemplateActivationConflictError(TemplateValidationError):
+    """Raised when active template version changed between preview and confirmation."""
+
+    pass
+
+
+_UNSET = object()
+
+
+@dataclass(frozen=True)
+class TemplateActivationImpact:
+    """Impact analysis shown before publishing a template version."""
+
+    target_template: Template
+    current_active: Template | None
+    added_variables: tuple[str, ...]
+    removed_variables: tuple[str, ...]
+    unchanged_variables: tuple[str, ...]
+    visible_mappings: tuple[Any, ...]
+    hidden_mappings_count: int
+    total_affected_count: int
+    expected_active_id: int | None
 
 
 class DocxSecurityValidator:
@@ -167,6 +192,7 @@ class TemplateService:
         description: str = "",
         status: str = TemplateStatus.ACTIVE,
         user: User | None = None,
+        defer_activation_if_exists: bool = False,
     ) -> Template:
         """Creates a template version directly from catalog, creating a DocumentType if needed."""
         from apps.documents.services import DocumentTypeService
@@ -196,6 +222,7 @@ class TemplateService:
                 description=description,
                 status=status,
                 user=user,
+                defer_activation_if_exists=defer_activation_if_exists,
             )
 
     @classmethod
@@ -218,6 +245,7 @@ class TemplateService:
         description: str = "",
         status: str = TemplateStatus.ACTIVE,
         user: User | None = None,
+        defer_activation_if_exists: bool = False,
         **kwargs: Any,
     ) -> Template:
         """Validates, inspects, and creates a new versioned template.
@@ -248,8 +276,17 @@ class TemplateService:
                 locked_doc_type = DocumentType.objects.select_for_update().get(pk=document_type.pk)
                 next_version = cls.get_next_version(locked_doc_type)
 
-                # If newly created template is active, archive previous active versions
-                if status == TemplateStatus.ACTIVE:
+                effective_status = status
+                if (
+                    defer_activation_if_exists
+                    and status == TemplateStatus.ACTIVE
+                    and Template.objects.filter(
+                        document_type=locked_doc_type, status=TemplateStatus.ACTIVE
+                    ).exists()
+                ):
+                    effective_status = TemplateStatus.DRAFT
+                elif effective_status == TemplateStatus.ACTIVE:
+                    # Archive previous active versions when publishing immediately
                     Template.objects.filter(
                         document_type=locked_doc_type, status=TemplateStatus.ACTIVE
                     ).update(status=TemplateStatus.ARCHIVED)
@@ -266,7 +303,7 @@ class TemplateService:
                     document_type=locked_doc_type,
                     name=name,
                     version=next_version,
-                    status=status,
+                    status=effective_status,
                     description=description,
                     detected_variables=detected_vars,
                 )
@@ -295,7 +332,61 @@ class TemplateService:
             raise
 
     @classmethod
-    def activate_template(cls, template: Template, user: User | None = None) -> Template:
+    def build_activation_impact(
+        cls,
+        template: Template,
+        *,
+        user: Any,
+        previous_template: Template | None | object = _UNSET,
+    ) -> TemplateActivationImpact:
+        """Computes variable differences and RBAC-scoped affected mapping schemas."""
+        from apps.mapping.services import MappingService
+
+        if previous_template is _UNSET:
+            current_active = (
+                Template.objects.filter(
+                    document_type_id=template.document_type_id,
+                    status=TemplateStatus.ACTIVE,
+                )
+                .exclude(pk=template.pk)
+                .order_by("-version")
+                .first()
+            )
+        else:
+            current_active = previous_template  # type: ignore[assignment]
+
+        old_vars = list(current_active.detected_variables or []) if current_active else []
+        new_vars = list(template.detected_variables or [])
+        old_set = set(old_vars)
+        new_set = set(new_vars)
+
+        added = tuple(v for v in new_vars if v not in old_set)
+        removed = tuple(v for v in old_vars if v not in new_set)
+        unchanged = tuple(v for v in new_vars if v in old_set)
+
+        visible_mappings, hidden_count, total_count = MappingService.inspect_template_dependents(
+            current_active, user=user
+        )
+        return TemplateActivationImpact(
+            target_template=template,
+            current_active=current_active,
+            added_variables=added,
+            removed_variables=removed,
+            unchanged_variables=unchanged,
+            visible_mappings=tuple(visible_mappings),
+            hidden_mappings_count=hidden_count,
+            total_affected_count=total_count,
+            expected_active_id=current_active.pk if current_active else None,
+        )
+
+    @classmethod
+    def activate_template(
+        cls,
+        template: Template,
+        user: User | None = None,
+        *,
+        expected_active_id: int | None | object = _UNSET,
+    ) -> Template:
         """Activates template and archives any other active versions under row-level lock."""
         if user is not None:
             require_permission(
@@ -305,6 +396,23 @@ class TemplateService:
         with transaction.atomic():
             DocumentType.objects.select_for_update().get(pk=template.document_type_id)
             locked_template = Template.objects.select_for_update().get(pk=template.pk)
+
+            if expected_active_id is not _UNSET:
+                actual_active_id = (
+                    Template.objects.filter(
+                        document_type_id=locked_template.document_type_id,
+                        status=TemplateStatus.ACTIVE,
+                    )
+                    .exclude(id=locked_template.id)
+                    .values_list("id", flat=True)
+                    .first()
+                )
+                if actual_active_id != expected_active_id:
+                    raise TemplateActivationConflictError(
+                        _(
+                            "Активная версия шаблона изменилась во время просмотра. Проверьте актуальные изменения и подтвердите публикацию заново."
+                        )
+                    )
 
             Template.objects.filter(
                 document_type_id=locked_template.document_type_id,
