@@ -24,6 +24,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const emptySelection = document.getElementById("wizardEmptySelection");
   const preflightPanel = document.getElementById("wizardPreflightPanel");
   const launch = document.getElementById("wizardLaunch");
+  const launchLabel = document.getElementById("wizardLaunchLabel");
+  const launchStatus = document.getElementById("wizardLaunchStatus");
+  const defaultLaunchLabel = launchLabel ? launchLabel.textContent : "";
+  const submittingLaunchLabel = wizardForm.dataset.labelSubmitting || defaultLaunchLabel;
   const clearSelection = document.getElementById("wizardClearSelection");
 
   let preflightState = {
@@ -357,10 +361,37 @@ document.addEventListener("DOMContentLoaded", function () {
       event.preventDefault();
       return;
     }
+    if (event.submitter === launch) {
+      let actionHidden = wizardForm.querySelector('input[data-launch-action-hidden="true"]');
+      if (!actionHidden) {
+        actionHidden = document.createElement("input");
+        actionHidden.type = "hidden";
+        actionHidden.name = "action";
+        actionHidden.value = "launch";
+        actionHidden.dataset.launchActionHidden = "true";
+        wizardForm.appendChild(actionHidden);
+      }
+      if (launchLabel && submittingLaunchLabel) {
+        launchLabel.textContent = submittingLaunchLabel;
+      }
+      if (launchStatus && submittingLaunchLabel) {
+        launchStatus.textContent = submittingLaunchLabel;
+      }
+      window.setTimeout(function () {
+        launch.disabled = true;
+      }, 0);
+    }
     submitting = true;
   });
   window.addEventListener("pageshow", function () {
     submitting = false;
+    wizardForm.querySelectorAll('input[data-launch-action-hidden="true"]').forEach((el) => el.remove());
+    if (launchLabel && defaultLaunchLabel) {
+      launchLabel.textContent = defaultLaunchLabel;
+    }
+    if (launchStatus) {
+      launchStatus.textContent = "";
+    }
     syncSelection(false);
   });
   syncSelection(false);

@@ -351,6 +351,7 @@ LOGGING = build_logging_config(
 FLOWDOW_ORGANIZATION_NAME = os.getenv("FLOWDOW_ORGANIZATION_NAME", "Flowdow Workspace")
 FLOWDOW_DEFAULT_PAGE_SIZE = int(os.getenv("FLOWDOW_DEFAULT_PAGE_SIZE", "25"))
 FLOWDOW_MAX_PAGE_SIZE = int(os.getenv("FLOWDOW_MAX_PAGE_SIZE", "200"))
+FLOWDOW_GENERATION_EAGER = parse_env_bool("FLOWDOW_GENERATION_EAGER", default=False)
 
 # First-Run Web Setup Wizard Settings
 FLOWDOW_ENABLE_WEB_SETUP = parse_env_bool(

@@ -279,7 +279,7 @@
                     <div class="fw-medium text-dark fd-num">{{ batch.outcome.ready_summary }}</div>
                     {% if batch.outcome.error_summary %}
                       <div class="fd-text-xs">
-                        <a href="{% url 'generation:detail' batch.pk %}#batch-documents" class="text-danger-emphasis text-decoration-none">{{ batch.outcome.error_summary }}</a>
+                        <a href="{% url 'generation:detail' batch.pk %}?doc_status=failed#batch-documents" class="text-danger-emphasis text-decoration-none">{{ batch.outcome.error_summary }}</a>
                       </div>
                     {% endif %}
                   </td>

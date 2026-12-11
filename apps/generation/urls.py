@@ -7,6 +7,8 @@ from apps.generation.views import (
     GenerationBatchDownloadView,
     GenerationDetailView,
     GenerationHistoryView,
+    GenerationRestoreView,
+    GenerationStatusView,
     GenerationWizardPreflightView,
     GenerationWizardView,
 )
@@ -19,6 +21,8 @@ urlpatterns = [
     path("wizard/", GenerationWizardView.as_view(), name="wizard"),
     path("wizard/preflight/", GenerationWizardPreflightView.as_view(), name="wizard_preflight"),
     path("<int:pk>/", GenerationDetailView.as_view(), name="detail"),
+    path("<int:pk>/status/", GenerationStatusView.as_view(), name="status"),
+    path("<int:pk>/restore/", GenerationRestoreView.as_view(), name="restore"),
     path("<int:pk>/download/", GenerationBatchDownloadView.as_view(), name="download_zip"),
     path(
         "document/<int:pk>/download/",

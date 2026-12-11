@@ -14,6 +14,7 @@ class WizardMappingForm(forms.Form):
 
 class WizardSelectionForm(forms.Form):
     page_token = forms.CharField(max_length=8192)
+    intent_token = forms.CharField(required=False, max_length=2048)
     search = forms.CharField(required=False, max_length=MAX_SEARCH_LENGTH)
     target_page = forms.IntegerField(required=False, min_value=1, max_value=2**31 - 1)
     confirm_partial = forms.BooleanField(required=False)
@@ -39,6 +40,13 @@ class WizardSelectionForm(forms.Form):
         if not self.errors and bool(data["action"]) == bool(data["target_page"]):
             raise forms.ValidationError(_("Выберите действие для текущего набора записей."))
         return data
+
+
+class BatchRestoreForm(forms.Form):
+    """Validates request parameters when restoring rows from an existing batch into wizard."""
+
+    mode = forms.ChoiceField(choices=[("all", "all"), ("failed", "failed")])
+    target_mapping_id = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
 
 
 class BatchLaunchForm(forms.Form):

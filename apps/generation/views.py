@@ -2,6 +2,7 @@
 
 import logging
 import os
+from collections.abc import Iterable
 from urllib.parse import urlencode
 
 from django.contrib import messages
@@ -24,9 +25,16 @@ from apps.core.permissions import (
     require_permission,
     scope_mapping_configs,
 )
-from apps.data_sources.models import DataRecord
-from apps.generation.forms import MAX_SEARCH_LENGTH, WizardMappingForm, WizardSelectionForm
+from apps.data_sources.models import DataRecord, DataSourceStatus
+from apps.generation.async_services import BatchLaunchService
+from apps.generation.forms import (
+    MAX_SEARCH_LENGTH,
+    BatchRestoreForm,
+    WizardMappingForm,
+    WizardSelectionForm,
+)
 from apps.generation.models import BatchStatus, GeneratedDocument, GenerationBatch
+from apps.generation.retry_services import BatchRestoreError, BatchRetryService
 from apps.generation.selection_services import WizardSelection, get_legacy_launch_records
 from apps.generation.services import (
     DocumentGenerationService,
@@ -45,6 +53,7 @@ class GenerationHistoryView(LoginRequiredMixin, GenerationPermissionMixin, View)
     """Displays history of all document generation batches."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
+        BatchLaunchService.recover_stale_batches_once()
         status_filter = request.GET.get("status", "").strip()
         search = request.GET.get("q", "").strip()
         batches_qs = DocumentGenerationService.list_batches_for_user(
@@ -116,10 +125,26 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 request.POST.getlist("record_ids"),
                 select_all=request.POST.get("select_all") == "1",
             )
+            raw_intent = request.POST.get("intent_token", "")
+            intent_id = BatchLaunchService.parse_intent_token(
+                raw_intent, user_id=request.user.pk, mapping_id=mapping.pk
+            )
+            req_fp = BatchLaunchService.build_request_fingerprint(
+                user_id=request.user.pk,
+                mapping_id=mapping.pk,
+                checked_ids=request.POST.getlist("record_ids"),
+                select_all=request.POST.get("select_all") == "1",
+            )
         except GenerationValidationError as err:
             messages.error(request, str(err))
             return redirect(self._wizard_url(mapping))
-        return self._launch(request, mapping, records)
+        return self._launch(
+            request,
+            mapping,
+            records,
+            intent_id=intent_id,
+            request_fingerprint=req_fp,
+        )
 
     @staticmethod
     def _mapping_queryset() -> QuerySet[MappingConfig]:
@@ -160,6 +185,12 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             except GenerationValidationError as err:
                 messages.error(request, str(err))
                 page_ctx = selection.page_context()
+        intent_token = BatchLaunchService.issue_intent_token(
+            user_id=request.user.pk,
+            mapping_id=mapping.pk,
+            draft_id=selection.draft_id,
+            revision=selection.state["revision"],
+        )
         return {
             **page_ctx,
             "selected_mapping": mapping,
@@ -168,20 +199,60 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             "validation_errors": validation_errors,
             "sample_previews": DocumentGenerationService.build_wizard_sample_preview(mapping),
             "preflight": preflight,
+            "intent_token": intent_token,
+            "restore_context": selection.restore_context,
             "max_search_length": MAX_SEARCH_LENGTH,
         }
 
     def _update_selection(self, request: HttpRequest, mapping: MappingConfig) -> HttpResponse:
-        selection = WizardSelection(request.session, mapping, request.POST["draft"])
-        wizard_url = self._wizard_url(mapping, selection.draft_id)
         form = WizardSelectionForm(request.POST)
+        draft_id = request.POST["draft"]
         if not form.is_valid():
+            fallback_url = self._wizard_url(mapping, draft_id)
             messages.error(request, _("Не удалось обновить выбор записей. Повторите действие."))
-            return redirect(wizard_url)
+            return redirect(fallback_url)
 
         action = form.cleaned_data["action"]
         confirm_partial = bool(form.cleaned_data["confirm_partial"])
         checked_ids = request.POST.getlist("record_ids")
+        intent_id: str | None = None
+        req_fp = ""
+
+        if action == "launch":
+            try:
+                intent_id = BatchLaunchService.parse_intent_token(
+                    form.cleaned_data.get("intent_token"),
+                    user_id=request.user.pk,
+                    mapping_id=mapping.pk,
+                )
+                req_fp = BatchLaunchService.build_request_fingerprint(
+                    user_id=request.user.pk,
+                    mapping_id=mapping.pk,
+                    draft_id=draft_id,
+                    page_token=form.cleaned_data["page_token"],
+                    checked_ids=checked_ids,
+                    confirm_partial=confirm_partial,
+                )
+                existing = BatchLaunchService.find_existing_by_intent(
+                    intent_id=intent_id,
+                    user_id=request.user.pk,
+                    mapping_id=mapping.pk,
+                    request_fingerprint=req_fp,
+                )
+                if existing is not None:
+                    self._announce_batch_result(request, existing)
+                    return redirect("generation:detail", pk=existing.pk)
+            except GenerationValidationError as err:
+                messages.error(request, str(err))
+                return redirect(self._wizard_url(mapping))
+
+        try:
+            selection = WizardSelection(request.session, mapping, draft_id)
+        except GenerationValidationError as err:
+            messages.error(request, str(err))
+            return redirect(self._wizard_url(mapping))
+        wizard_url = self._wizard_url(mapping, selection.draft_id)
+
         try:
             valid_ids = self._resolve_valid_ids_if_needed(
                 mapping, selection, action, form.cleaned_data["page_token"], checked_ids
@@ -212,7 +283,16 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 ),
             )
             return redirect(f"{wizard_url}#wizardPreflightPanel")
-        return self._launch(request, mapping, records, selection)
+
+        return self._launch(
+            request,
+            mapping,
+            records,
+            selection,
+            intent_id=intent_id,
+            request_fingerprint=req_fp,
+            confirm_partial=confirm_partial,
+        )
 
     @staticmethod
     def _resolve_valid_ids_if_needed(
@@ -252,13 +332,22 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         self,
         request: HttpRequest,
         mapping: MappingConfig,
-        records: QuerySet[DataRecord] | SelectedDataRecords,
+        records: QuerySet[DataRecord] | SelectedDataRecords | Iterable[DataRecord],
         selection: WizardSelection | None = None,
+        *,
+        intent_id: str | None = None,
+        request_fingerprint: str = "",
+        confirm_partial: bool = False,
     ) -> HttpResponse:
         try:
-            batch = DocumentGenerationService.generate_batch(
-                mapping_config=mapping, data_records=records, user=request.user
+            claim = BatchLaunchService.launch_with_intent(
+                mapping_config=mapping,
+                data_records=records,
+                user=request.user,
+                intent_id=intent_id,
+                request_fingerprint=request_fingerprint,
             )
+            batch = claim.batch
         except GenerationValidationError as err:
             messages.error(request, str(err))
         except Exception:
@@ -268,18 +357,32 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 _("Произошла непредвиденная ошибка при запуске генерации документов."),
             )
         else:
-            if (
-                selection is not None
-                and batch.status == BatchStatus.COMPLETED
-                and not batch.failed_records
-            ):
-                selection.finish()
+            if not claim.created:
+                request.session.modified = False
+            elif selection is not None:
+                is_clean_completion = (
+                    batch.status == BatchStatus.COMPLETED and not batch.failed_records
+                )
+                is_clean_async = batch.status in (BatchStatus.PENDING, BatchStatus.PROCESSING) and (
+                    not confirm_partial
+                )
+                if is_clean_completion or is_clean_async:
+                    selection.finish()
             self._announce_batch_result(request, batch)
             return redirect("generation:detail", pk=batch.pk)
         return redirect(self._wizard_url(mapping, selection.draft_id if selection else None))
 
     @staticmethod
     def _announce_batch_result(request: HttpRequest, batch: GenerationBatch) -> None:
+        if batch.status in (BatchStatus.PENDING, BatchStatus.PROCESSING):
+            messages.info(
+                request,
+                _(
+                    "Пакет генерации #%(batch_id)d поставлен в работу. Формирование документов запущено."
+                )
+                % {"batch_id": batch.pk},
+            )
+            return
         if batch.status == BatchStatus.FAILED:
             messages.error(
                 request,
@@ -316,7 +419,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
 
 
 class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
-    """Displays detailed batch results, generated documents, and error diagnostics."""
+    """Displays detailed batch results, error filters, repeat restoration, and live status."""
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:
         batch = get_object_or_404(
@@ -329,28 +432,34 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
             can_view_generation_batch(request.user, batch),
             _("Недостаточно прав для просмотра этого пакета генерации."),
         )
-        documents_qs = (
-            batch.documents.select_related("data_record")
-            .only(
-                "id",
-                "batch_id",
-                "data_record_id",
-                "file",
-                "original_filename",
-                "status",
-                "error_message",
-                "record_identifier",
-                "data_record__row_number",
-            )
-            .order_by("id")
+        if batch.status in (BatchStatus.PENDING, BatchStatus.PROCESSING):
+            BatchLaunchService.recover_stale_batches_once()
+            batch.refresh_from_db()
+        doc_status = request.GET.get("doc_status", "").strip().lower()
+        errors_only = doc_status == "failed"
+        documents_qs = BatchRetryService.get_batch_documents_queryset(
+            batch, errors_only=errors_only
         )
         page_obj = paginate_queryset(
             documents_qs,
             request,
             setting_name="FLOWDOW_BATCH_DOCUMENTS_PAGE_SIZE",
         )
+        is_terminal = batch.status in (BatchStatus.COMPLETED, BatchStatus.FAILED)
         batch_outcome = DocumentGenerationService.describe_batch_outcome(
-            batch, verify_zip_contents=True
+            batch, verify_zip_contents=is_terminal
+        )
+        restore_mode = request.GET.get("restore_mode", "").strip()
+        if restore_mode not in ("all", "failed"):
+            restore_mode = ""
+        recovery = (
+            BatchRetryService.inspect_recovery_context(batch, request.user)
+            if is_terminal and restore_mode
+            else None
+        )
+        has_data_source = bool(batch.data_source_id)
+        data_source_ready = bool(
+            batch.data_source_id and batch.data_source.status == DataSourceStatus.READY
         )
 
         return render(
@@ -363,8 +472,81 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 "batch_outcome": batch_outcome,
                 "documents": page_obj,
                 "page_obj": page_obj,
+                "errors_only": errors_only,
+                "total_documents_count": (
+                    batch.documents.count() if errors_only else page_obj.paginator.count
+                ),
+                "is_terminal": is_terminal,
+                "has_data_source": has_data_source,
+                "data_source_ready": data_source_ready,
+                "recovery": recovery,
+                "restore_mode": restore_mode,
             },
         )
+
+
+@method_decorator(never_cache, name="dispatch")
+class GenerationStatusView(LoginRequiredMixin, GenerationPermissionMixin, View):
+    """Lightweight JSON polling endpoint for live batch generation status."""
+
+    def get(self, request: HttpRequest, pk: int) -> JsonResponse:
+        BatchLaunchService.recover_stale_batches_once()
+        batch = get_object_or_404(
+            GenerationBatch.objects.select_related("template", "data_source"),
+            pk=pk,
+        )
+        require_permission(
+            can_view_generation_batch(request.user, batch),
+            _("Недостаточно прав для просмотра статуса этого пакета генерации."),
+        )
+        return JsonResponse(BatchLaunchService.build_status_payload(batch))
+
+
+class GenerationRestoreView(LoginRequiredMixin, GenerationPermissionMixin, View):
+    """Restores exact surviving DataRecords from an existing batch into the wizard."""
+
+    def post(self, request: HttpRequest, pk: int) -> HttpResponse:
+        batch = get_object_or_404(
+            GenerationBatch.objects.select_related(
+                "template", "data_source", "initiated_by", "mapping_config"
+            ),
+            pk=pk,
+        )
+        form = BatchRestoreForm(request.POST)
+        if not form.is_valid():
+            require_permission(
+                can_view_generation_batch(request.user, batch),
+                _("Недостаточно прав для повторного использования этого пакета."),
+            )
+            messages.error(request, _("Некорректный режим восстановления строк пакета."))
+            return redirect("generation:detail", pk=batch.pk)
+
+        try:
+            outcome = BatchRetryService.prepare_wizard_restoration(
+                request.session,
+                batch=batch,
+                user=request.user,
+                mode=form.cleaned_data["mode"],
+                explicit_mapping_id=form.cleaned_data.get("target_mapping_id"),
+            )
+        except BatchRestoreError as err:
+            messages.error(request, str(err))
+            return redirect("generation:detail", pk=batch.pk)
+
+        if outcome.requires_mapping_choice:
+            messages.warning(
+                request,
+                _(
+                    "Исходная схема пакета удалена или связана с другой таблицей. Доступно к восстановлению строк: %(restored)d из %(requested)d — выберите схему или создайте новую для этой таблицы."
+                )
+                % {"restored": outcome.restored_count, "requested": outcome.requested_count},
+            )
+            return redirect(
+                f"{reverse('generation:detail', args=[batch.pk])}?restore_mode={outcome.mode}#batch-recovery-panel"
+            )
+
+        params = {"mapping_id": outcome.mapping_config.pk, "draft": outcome.draft_id}
+        return redirect(f"{reverse('generation:wizard')}?{urlencode(params)}#wizardPreflightPanel")
 
 
 class GenerationWizardPreflightView(LoginRequiredMixin, GenerationPermissionMixin, View):

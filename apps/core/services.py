@@ -27,11 +27,14 @@ class DashboardService:
         from apps.audit.models import AuditLog
         from apps.data_sources.models import DataSource, DataSourceStatus
         from apps.documents.models import DocumentType
+        from apps.generation.async_services import BatchLaunchService
         from apps.generation.models import GenerationBatch
         from apps.generation.services import DocumentGenerationService
         from apps.mapping.models import MappingConfig
         from apps.mapping.services import MappingValidationService
         from apps.templates_manager.models import DocumentTemplate, TemplateStatus
+
+        BatchLaunchService.recover_stale_batches_once()
 
         total_document_types = DocumentType.objects.count()
         total_templates = DocumentTemplate.objects.count()

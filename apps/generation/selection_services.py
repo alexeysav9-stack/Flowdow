@@ -1,6 +1,7 @@
 """Server-side record selection for the batch generation wizard."""
 
 from collections.abc import Iterable
+from typing import Any
 from uuid import uuid4
 
 from django.contrib.sessions.backends.base import SessionBase
@@ -23,21 +24,30 @@ class WizardSelection:
     """Stores a separate selection for each open wizard and verifies the page being edited."""
 
     def __init__(
-        self, session: SessionBase, mapping: MappingConfig, draft_id: str | None = None
+        self,
+        session: SessionBase,
+        mapping: MappingConfig,
+        draft_id: str | None = None,
+        *,
+        initial_selected: Iterable[int] | None = None,
+        restore_context: dict[str, Any] | None = None,
     ) -> None:
         self.session = session
         self.source = mapping.data_source
         self.drafts = session.get(SESSION_KEY, {})
         self.draft_id = draft_id or uuid4().hex
         if draft_id is None:
+            initial_ids = sorted({int(pk) for pk in initial_selected}) if initial_selected else []
             self.state = {
                 "mapping_id": mapping.pk,
                 "source_id": self.source.pk,
-                "selected": [],
+                "selected": initial_ids,
                 "search": "",
                 "page": 1,
                 "revision": 0,
             }
+            if restore_context:
+                self.state["restore_context"] = restore_context
             self.save()
         else:
             self.state = self.drafts.get(draft_id)
@@ -49,6 +59,11 @@ class WizardSelection:
                 raise GenerationValidationError(
                     _("Этот выбор больше недоступен. Проверьте схему и выберите записи заново.")
                 )
+
+    @property
+    def restore_context(self) -> dict[str, Any] | None:
+        raw = self.state.get("restore_context")
+        return raw if isinstance(raw, dict) else None
 
     def save(self) -> None:
         self.drafts.pop(self.draft_id, None)

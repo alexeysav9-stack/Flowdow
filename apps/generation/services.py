@@ -446,18 +446,13 @@ class DocumentGenerationService:
         pending_docs.clear()
 
     @classmethod
-    def generate_batch(
+    def _prepare_batch_inputs(
         cls,
         mapping_config: MappingConfig,
         data_records: Iterable[DataRecord],
         user: Any | None = None,
-    ) -> GenerationBatch:
-        """Executes batch document generation synchronously across selected records.
-
-        Reuses a single compiled/validated template and mapping rule dictionary across the batch,
-        flushes GeneratedDocument records in chunks, and compiles the batch ZIP archive directly
-        via a temporary file on disk (avoiding whole-archive RAM buffering).
-        """
+    ) -> tuple[Template, Any, dict[str, dict[str, Any]], int, Iterator[DataRecord]]:
+        """Validates permissions, mapping readiness, and records before creating a batch."""
         if user is not None:
             require_permission(
                 can_generate_documents(user),
@@ -471,7 +466,6 @@ class DocumentGenerationService:
         template = mapping_config.template
         data_source = mapping_config.data_source
 
-        # 1. Pre-generation validation of template & mapping config
         if template.status != TemplateStatus.ACTIVE:
             raise GenerationValidationError(
                 _("Шаблон «%(name)s» v%(ver)d не активен. Генерация невозможна.")
@@ -503,7 +497,22 @@ class DocumentGenerationService:
                 _("Не выбрано ни одной записи для формирования документов.")
             )
 
-        # 2. Precompute invariants once per batch (eliminating N+1 queries and template reloads)
+        return template, data_source, rules_dict, total_records, record_iterator
+
+    @classmethod
+    def execute_batch_pipeline(
+        cls,
+        *,
+        batch: GenerationBatch,
+        mapping_config: MappingConfig,
+        record_iterator: Iterator[DataRecord],
+        rules_dict: dict[str, dict[str, Any]],
+        user: Any | None = None,
+        sync_progress_on_flush: bool = False,
+    ) -> GenerationBatch:
+        """Streams rendering, chunked persistence, ZIP creation, and finalization for a batch."""
+        template = mapping_config.template
+        data_source = mapping_config.data_source
         system_vars = get_system_variables(
             date_format=OrganizationService.get_effective_date_format()
         )
@@ -512,21 +521,6 @@ class DocumentGenerationService:
         prepared_template: PreparedDocxTemplate | None = None
         template_prep_error: str | None = None
 
-        # 3. Create batch record in PROCESSING status
-        with transaction.atomic():
-            batch = GenerationBatch.objects.create(
-                template=template,
-                data_source=data_source,
-                mapping_config=mapping_config,
-                initiated_by=user if (user and getattr(user, "is_authenticated", False)) else None,
-                status=BatchStatus.PROCESSING,
-                total_records=total_records,
-                processed_records=0,
-                successful_records=0,
-                failed_records=0,
-            )
-
-        # 4. Process records in streaming fashion; flush GeneratedDocuments in bounded chunks
         pending_docs: list[GeneratedDocument] = []
         zip_entries: list[tuple[Any, str, str]] = []
         zip_output_ref: tuple[Any, str] = (None, "")
@@ -615,6 +609,18 @@ class DocumentGenerationService:
                     chunk_processed = 0
                     chunk_successful = 0
                     chunk_failed = 0
+                    if sync_progress_on_flush:
+                        GenerationBatch.objects.filter(pk=batch.pk).update(
+                            processed_records=committed_processed,
+                            successful_records=committed_successful,
+                            failed_records=committed_failed,
+                        )
+                elif sync_progress_on_flush and chunk_processed % 20 == 0:
+                    GenerationBatch.objects.filter(pk=batch.pk).update(
+                        processed_records=batch.processed_records,
+                        successful_records=batch.successful_records,
+                        failed_records=batch.failed_records,
+                    )
 
             cls._flush_pending_documents(pending_docs)
             committed_processed += chunk_processed
@@ -624,7 +630,6 @@ class DocumentGenerationService:
             chunk_successful = 0
             chunk_failed = 0
 
-            # 5. Stream ZIP archive directly to a disk temp file via Storage API
             if zip_entries:
                 with tempfile.NamedTemporaryFile(
                     prefix=f"flowdow_batch_{batch.id}_",
@@ -663,11 +668,10 @@ class DocumentGenerationService:
                         )
                     zip_output_ref = get_storage_ref(batch.output_file)
 
+                    batch.status = BatchStatus.COMPLETED
                     if batch.failed_records == 0:
-                        batch.status = BatchStatus.COMPLETED
                         batch.error_message = ""
                     else:
-                        batch.status = BatchStatus.COMPLETED
                         batch.error_message = str(
                             _("Часть документов сформирована с ошибками: %(failed)d из %(total)d.")
                             % {"failed": batch.failed_records, "total": batch.total_records}
@@ -748,6 +752,37 @@ class DocumentGenerationService:
             },
         )
         return batch
+
+    @classmethod
+    def generate_batch(
+        cls,
+        mapping_config: MappingConfig,
+        data_records: Iterable[DataRecord],
+        user: Any | None = None,
+    ) -> GenerationBatch:
+        """Executes batch document generation synchronously across selected records."""
+        template, data_source, rules_dict, total_records, record_iterator = (
+            cls._prepare_batch_inputs(mapping_config, data_records, user=user)
+        )
+        with transaction.atomic():
+            batch = GenerationBatch.objects.create(
+                template=template,
+                data_source=data_source,
+                mapping_config=mapping_config,
+                initiated_by=user if (user and getattr(user, "is_authenticated", False)) else None,
+                status=BatchStatus.PROCESSING,
+                total_records=total_records,
+                processed_records=0,
+                successful_records=0,
+                failed_records=0,
+            )
+        return cls.execute_batch_pipeline(
+            batch=batch,
+            mapping_config=mapping_config,
+            record_iterator=record_iterator,
+            rules_dict=rules_dict,
+            user=user,
+        )
 
     @classmethod
     def list_batches_for_user(

@@ -24,11 +24,13 @@
   data-label-leave="{% trans 'оставить' %}"
   data-label-confirm-partial="{% trans 'Подтверждаю: сформировать допустимую часть и зафиксировать ошибки по оставшимся строкам в отчёте пакета' %}"
   data-label-preflight-error="{% trans 'Не удалось пересчитать предпроверку. Сервер проверит строки при запуске.' %}"
+  data-label-submitting="{% trans 'Формируем документы…' %}"
 >
   {% csrf_token %}
   <input type="hidden" name="mapping_id" value="{{ selected_mapping.pk|unlocalize }}">
   <input type="hidden" name="draft" value="{{ draft_id }}">
   <input type="hidden" name="page_token" value="{{ page_token }}">
+  <input type="hidden" name="intent_token" value="{{ intent_token }}">
 
   <div class="fd-card mb-4" id="wizard-records">
     <div class="fd-card-header">
@@ -196,10 +198,11 @@
   </div>
 
   <p id="wizardEmptySelection" class="small text-muted mb-2"{% if selected_count %} hidden{% endif %}>{% trans "Выберите хотя бы одну строку." %}</p>
+  <span id="wizardLaunchStatus" class="visually-hidden" role="status" aria-live="polite"></span>
   <div class="d-flex flex-wrap align-items-center gap-2">
     <button type="submit" name="action" value="launch" id="wizardLaunch" class="btn btn-primary btn-lg d-inline-flex align-items-center gap-2" aria-describedby="wizardEmptySelection"{% if not is_valid or not selected_count or preflight and preflight.invalid_count > 0 %} disabled{% endif %}>
       <i class="bi bi-play-fill fs-5" aria-hidden="true"></i>
-      <span>{% trans "Запустить пакетную генерацию" %}</span>
+      <span id="wizardLaunchLabel">{% trans "Запустить пакетную генерацию" %}</span>
       <span class="badge bg-light text-dark fd-num" id="wizardSubmitCount" aria-hidden="true">{{ selected_count }}</span>
     </button>
     <a href="{% url 'generation:list' %}" class="btn btn-outline-secondary btn-lg">{% trans "Отмена" %}</a>

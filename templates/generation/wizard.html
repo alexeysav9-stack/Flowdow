@@ -172,6 +172,25 @@
     </div>
   {% endif %}
 
+  {% if restore_context %}
+    <div class="alert {% if restore_context.warnings %}alert-warning{% else %}alert-info{% endif %} mb-4" role="status">
+      <div class="fw-semibold mb-1">
+        {% if restore_context.mode == "failed" %}
+          {% blocktrans with batch_id=restore_context.batch_id restored=restore_context.restored_count req=restore_context.requested_count %}Восстановлены строки с ошибками из пакета #{{ batch_id }}: {{ restored }} из {{ req }}.{% endblocktrans %}
+        {% else %}
+          {% blocktrans with batch_id=restore_context.batch_id restored=restore_context.restored_count req=restore_context.requested_count %}Восстановлены строки из пакета #{{ batch_id }}: {{ restored }} из {{ req }}.{% endblocktrans %}
+        {% endif %}
+      </div>
+      {% if restore_context.warnings %}
+        <ul class="mb-0 small ps-3">
+          {% for warn in restore_context.warnings %}
+            <li>{{ warn }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    </div>
+  {% endif %}
+
   {% include "generation/record_selection.html" %}
 {% endif %}
 {% endblock %}

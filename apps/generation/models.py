@@ -108,6 +108,19 @@ class GenerationBatch(TimeStampedModel):
         default="",
         verbose_name=_("Диагностика ошибок"),
     )
+    launch_intent = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        verbose_name=_("Идентификатор намерения запуска"),
+    )
+    launch_fingerprint = models.CharField(
+        max_length=64,
+        blank=True,
+        default="",
+        verbose_name=_("Подпись состава запуска"),
+    )
 
     class Meta:
         verbose_name = _("Пакет генерации")
@@ -181,6 +194,9 @@ class GeneratedDocument(TimeStampedModel):
         verbose_name = _("Сформированный документ")
         verbose_name_plural = _("Сформированные документы")
         ordering = ["id"]
+        indexes = [
+            models.Index(fields=["batch", "status"], name="gendoc_batch_status_idx"),
+        ]
 
     def __str__(self) -> str:
         return f"Doc #{self.id} (Batch #{self.batch_id}) [{self.status}]"

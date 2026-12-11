@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n l10n static %}
 
 {% block title %}{% blocktrans with batch_id=batch.id %}Пакет генерации #{{ batch_id }}{% endblocktrans %}{% endblock %}
 
@@ -50,7 +50,7 @@
     <p class="fd-page-subtitle">
       <strong>{{ batch_outcome.ready_summary }}</strong>
       {% if batch_outcome.error_summary %}
-        &bull; <a href="#batch-documents" class="text-danger-emphasis fw-semibold text-decoration-none">{{ batch_outcome.error_summary }}</a>
+        &bull; <a href="?doc_status=failed#batch-documents" class="text-danger-emphasis fw-semibold text-decoration-none">{{ batch_outcome.error_summary }}</a>
       {% endif %}
       &bull; {% trans "Источник данных:" %} <strong>{{ batch.data_source.name|default:"—" }}</strong> &bull;
       {% trans "Запущено:" %} {{ batch.created_at|date:"d.m.Y H:i" }} &bull;
@@ -66,13 +66,119 @@
       </a>
     {% endif %}
     {% if user_permissions.can_generate_documents %}
-      <a href="{% url 'generation:wizard' %}{% if batch.mapping_config_id %}?mapping_id={{ batch.mapping_config_id }}{% endif %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-        <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-        <span>{% if batch.mapping_config_id %}{% trans "Повторить с этой схемой" %}{% else %}{% trans "Новая генерация" %}{% endif %}</span>
-      </a>
+      {% if is_terminal and has_data_source %}
+        <form method="post" action="{% url 'generation:restore' batch.pk %}" class="d-inline-flex flex-wrap gap-2">
+          {% csrf_token %}
+          <button
+            type="submit"
+            name="mode"
+            value="all"
+            class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+            {% if not data_source_ready or batch.total_records == 0 %}disabled{% endif %}
+          >
+            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+            <span>{% trans "Выбрать те же строки" %}</span>
+          </button>
+          {% if batch.failed_records > 0 %}
+            <button
+              type="submit"
+              name="mode"
+              value="failed"
+              class="btn btn-outline-warning text-dark d-inline-flex align-items-center gap-2"
+              {% if not data_source_ready %}disabled{% endif %}
+            >
+              <i class="bi bi-exclamation-diamond" aria-hidden="true"></i>
+              <span>{% trans "Выбрать строки с ошибками" %}</span>
+            </button>
+          {% endif %}
+        </form>
+      {% else %}
+        <a href="{% url 'generation:wizard' %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+          <i class="bi bi-plus-circle" aria-hidden="true"></i>
+          <span>{% trans "Новая генерация" %}</span>
+        </a>
+      {% endif %}
     {% endif %}
   </div>
 </div>
+
+{% if not is_terminal %}
+  <div
+    id="batchProgressPanel"
+    class="alert alert-info mb-4"
+    role="status"
+    aria-live="polite"
+    data-status-url="{% url 'generation:status' batch.pk %}"
+    data-is-terminal="false"
+    data-label-processing="{% trans 'Формируем документы…' %}"
+    data-label-network-retry="{% trans 'Связь временно прервана — повторяем проверку статуса пакета…' %}"
+    data-label-processed="{% trans 'Обработано' %}"
+    data-label-of="{% trans 'из' %}"
+  >
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+      <div class="d-flex align-items-center gap-2 fw-semibold">
+        <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+        <span id="batchProgressHeadline">{% trans "Формируем документы…" %}</span>
+      </div>
+      <span id="batchProgressText" class="small fd-num">
+        {% blocktrans with done=batch.processed_records total=batch.total_records pct=batch.progress_percent %}Обработано {{ done }} из {{ total }} ({{ pct }}%){% endblocktrans %}
+      </span>
+    </div>
+    <progress
+      id="batchProgressBar"
+      class="fd-batch-progress"
+      value="{{ batch.processed_records|unlocalize }}"
+      max="{% if batch.total_records > 0 %}{{ batch.total_records|unlocalize }}{% else %}1{% endif %}"
+    >{{ batch.progress_percent }}%</progress>
+    <p id="batchProgressHint" class="small text-muted mb-0 mt-2">
+      {% trans "Можете безопасно закрыть или обновить страницу — пакет сохранится в истории генераций и завершится в фоне." %}
+    </p>
+  </div>
+{% endif %}
+
+{% if recovery and recovery.has_data_source %}
+  {% if restore_mode or recovery.requires_mapping_choice %}
+    <div id="batch-recovery-panel" class="fd-card mb-4 border-warning">
+      <div class="fd-card-header">
+        <h2 class="fd-card-title text-warning-emphasis">
+          <i class="bi bi-diagram-3" aria-hidden="true"></i>
+          <span>{% trans "Требуется выбор схемы для восстановления строк" %}</span>
+        </h2>
+      </div>
+      <div class="p-3 small">
+        <p class="mb-2">
+          {% blocktrans with source=batch.data_source.name all_ok=recovery.all_restorable_ids|length all_req=recovery.all_requested_count failed_ok=recovery.failed_restorable_ids|length %}Исходная схема этого пакета была удалена или изменена на другую таблицу. Автоматическая подмена не выполняется. Для исходной таблицы «{{ source }}» доступно восстановление {{ all_ok }} из {{ all_req }} строк (из них с ошибкой: {{ failed_ok }}).{% endblocktrans %}
+        </p>
+        {% if recovery.compatible_mappings %}
+          <p class="fw-semibold mb-2">{% trans "Выберите подходящую схему на этой же таблице:" %}</p>
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            {% for m in recovery.compatible_mappings %}
+              <form method="post" action="{% url 'generation:restore' batch.pk %}" class="d-inline">
+                {% csrf_token %}
+                <input type="hidden" name="mode" value="{{ restore_mode|default:'all' }}">
+                <input type="hidden" name="target_mapping_id" value="{{ m.pk|unlocalize }}">
+                <button type="submit" class="btn btn-sm btn-outline-primary">
+                  {% blocktrans with name=m.name ver=m.template.version %}Восстановить в «{{ name }}» (v{{ ver }}){% endblocktrans %}
+                </button>
+              </form>
+            {% endfor %}
+          </div>
+        {% endif %}
+        <a href="{% url 'mapping:create' %}?data_source_id={{ batch.data_source_id|unlocalize }}&template_id={{ batch.template_id|unlocalize }}" class="btn btn-sm btn-primary">
+          <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans "Создать схему для исходной таблицы" %}
+        </a>
+      </div>
+    </div>
+  {% elif recovery.blocking_reason %}
+    <div class="alert alert-warning small mb-4" role="status">
+      <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{{ recovery.blocking_reason }}
+    </div>
+  {% endif %}
+{% elif is_terminal and not has_data_source %}
+  <div class="alert alert-warning small mb-4" role="status">
+    <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{% trans "Исходный источник данных был удалён — точное восстановление строк невозможно." %}
+  </div>
+{% endif %}
 
 <!-- Diagnostics if Batch Error -->
 {% if batch.error_message %}
@@ -144,12 +250,28 @@
 
 <!-- Generated Documents Table -->
 <div class="fd-card" id="batch-documents">
-  <div class="fd-card-header">
+  <div class="fd-card-header flex-wrap gap-2">
     <h2 class="fd-card-title">
       <i class="bi bi-files text-primary" aria-hidden="true"></i>
       <span>{% trans "Сформированные документы пакета" %}</span>
     </h2>
-    <span class="badge bg-light text-dark border fd-num">{{ page_obj.paginator.count }} {% trans "документов" %}</span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group" aria-label="{% trans 'Фильтр документов пакета' %}">
+        <a
+          href="{% url 'generation:detail' batch.pk %}#batch-documents"
+          class="btn {% if not errors_only %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+        >
+          {% blocktrans with total=total_documents_count %}Все строки ({{ total }}){% endblocktrans %}
+        </a>
+        <a
+          href="{% url 'generation:detail' batch.pk %}?doc_status=failed#batch-documents"
+          class="btn {% if errors_only %}btn-danger{% else %}btn-outline-secondary{% endif %}"
+        >
+          {% blocktrans with failed=batch.failed_records %}Только ошибки ({{ failed }}){% endblocktrans %}
+        </a>
+      </div>
+      <span class="badge bg-light text-dark border fd-num">{{ page_obj.paginator.count }} {% trans "документов" %}</span>
+    </div>
   </div>
 
   <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Сформированные документы пакета' %}">
@@ -205,7 +327,13 @@
         {% empty %}
           <tr>
             <td colspan="5" class="text-center py-4 text-muted">
-              {% trans "В данном пакете нет сформированных документов." %}
+              {% if not is_terminal %}
+                {% trans "Формируем документы…" %}
+              {% elif errors_only %}
+                {% trans "В данном пакете нет строк с ошибками." %}
+              {% else %}
+                {% trans "В данном пакете нет сформированных документов." %}
+              {% endif %}
             </td>
           </tr>
         {% endfor %}
@@ -214,4 +342,8 @@
   </div>
   {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/generation-detail.js' %}"></script>
 {% endblock %}

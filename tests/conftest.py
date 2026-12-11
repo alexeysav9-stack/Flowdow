@@ -184,6 +184,12 @@ def other_operator_user(db) -> User:
     )
 
 
+@pytest.fixture(autouse=True)
+def _default_eager_generation(settings) -> None:
+    """Runs wizard launches synchronously inside transactional tests unless overridden."""
+    settings.FLOWDOW_GENERATION_EAGER = True
+
+
 @pytest.fixture
 def default_organization(db) -> Organization:
     """Creates default organization."""
