@@ -14,8 +14,8 @@ from apps.core.archive_security import build_safe_file_response
 from apps.core.pagination import paginate_queryset
 from apps.core.permissions import DocumentManagementPermissionMixin, get_safe_redirect_url
 from apps.documents.models import DocumentType
-from apps.templates_manager.forms import TemplateUploadForm
-from apps.templates_manager.models import Template
+from apps.templates_manager.forms import GlobalTemplateUploadForm, TemplateUploadForm
+from apps.templates_manager.models import Template, TemplateStatus
 from apps.templates_manager.services import (
     TemplateService,
     TemplateValidationError,
@@ -24,12 +24,37 @@ from apps.templates_manager.services import (
 logger = logging.getLogger(__name__)
 
 
+def _build_template_upload_message(template: Template) -> str:
+    """Builds a user-friendly confirmation message with detected variable summary."""
+    var_count = len(template.detected_variables)
+    if var_count > 0:
+        var_sample = ", ".join(template.detected_variables[:5])
+        if var_count > 5:
+            var_sample += f", ... (+{var_count - 5})"
+        return _(
+            "Шаблон «%(name)s» v%(ver)d успешно загружен. Обнаружено переменных: %(count)d (%(sample)s)."
+        ) % {
+            "name": template.name,
+            "ver": template.version,
+            "count": var_count,
+            "sample": var_sample,
+        }
+    return _(
+        "Шаблон «%(name)s» v%(ver)d успешно загружен. В документе не обнаружено переменных."
+    ) % {"name": template.name, "ver": template.version}
+
+
 class TemplateListView(LoginRequiredMixin, View):
-    """Lists all uploaded templates across all document types."""
+    """Lists and filters all uploaded templates across document types."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        templates_qs = (
-            Template.objects.select_related("document_type").all().order_by("-created_at")
+        search = request.GET.get("q", "").strip()
+        status_filter = request.GET.get("status", "").strip()
+        doc_type_filter = request.GET.get("doc_type", "").strip()
+        templates_qs = TemplateService.list_filtered(
+            search=search,
+            status=status_filter,
+            document_type_id=doc_type_filter,
         )
         page_obj = paginate_queryset(
             templates_qs,
@@ -44,8 +69,56 @@ class TemplateListView(LoginRequiredMixin, View):
                 "active_nav": "templates",
                 "templates": page_obj,
                 "page_obj": page_obj,
+                "search_query": search,
+                "selected_status": status_filter,
+                "selected_doc_type": doc_type_filter,
+                "status_choices": TemplateStatus.choices,
             },
         )
+
+
+class GlobalTemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, View):
+    """Renders and processes direct DOCX template upload from the Templates catalog."""
+
+    @staticmethod
+    def _render_upload(request: HttpRequest, form: GlobalTemplateUploadForm) -> HttpResponse:
+        return render(
+            request,
+            "templates_manager/upload.html",
+            {
+                "title": _("Загрузить DOCX-шаблон"),
+                "active_nav": "templates",
+                "form": form,
+            },
+        )
+
+    def get(self, request: HttpRequest) -> HttpResponse:
+        return self._render_upload(request, GlobalTemplateUploadForm())
+
+    def post(self, request: HttpRequest) -> HttpResponse:
+        form = GlobalTemplateUploadForm(request.POST, request.FILES)
+        if not form.is_valid():
+            return self._render_upload(request, form)
+
+        try:
+            template = TemplateService.create_template_from_catalog(
+                document_type=form.cleaned_data.get("document_type"),
+                new_document_type_name=form.cleaned_data.get("new_document_type_name", ""),
+                file_obj=form.cleaned_data["file"],
+                name=form.cleaned_data.get("name", ""),
+                description=form.cleaned_data.get("description", ""),
+                status=form.cleaned_data.get("status") or TemplateStatus.ACTIVE,
+                user=request.user,
+            )
+            messages.success(request, _build_template_upload_message(template))
+            return redirect("documents:detail", pk=template.document_type_id)
+        except TemplateValidationError as exc:
+            form.add_error("file", str(exc))
+        except Exception:
+            logger.exception("Unexpected error during catalog template upload")
+            form.add_error(None, _("Произошла непредвиденная ошибка при обработке файла шаблона."))
+
+        return self._render_upload(request, form)
 
 
 class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, View):
@@ -66,47 +139,16 @@ class TemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionMixin, 
             request.session[self._session_state_key(doc_type.pk)] = form.serialize_error_state()
             return redirect("documents:detail", pk=doc_type.pk)
 
-        uploaded_file = form.cleaned_data["file"]
-        custom_name = form.cleaned_data.get("name")
-        status = form.cleaned_data.get("status")
-        description = form.cleaned_data.get("description", "")
-
         try:
             template = TemplateService.create_template_version(
                 document_type=doc_type,
-                file_obj=uploaded_file,
-                name=custom_name,
-                description=description,
-                status=status,
+                file_obj=form.cleaned_data["file"],
+                name=form.cleaned_data.get("name"),
+                description=form.cleaned_data.get("description", ""),
+                status=form.cleaned_data.get("status"),
                 user=request.user,
             )
-
-            var_count = len(template.detected_variables)
-            if var_count > 0:
-                var_sample = ", ".join(template.detected_variables[:5])
-                if var_count > 5:
-                    var_sample += f", ... (+{var_count - 5})"
-                messages.success(
-                    request,
-                    _(
-                        "Шаблон «%(name)s» v%(ver)d успешно загружен. Обнаружено переменных: %(count)d (%(sample)s)."
-                    )
-                    % {
-                        "name": template.name,
-                        "ver": template.version,
-                        "count": var_count,
-                        "sample": var_sample,
-                    },
-                )
-            else:
-                messages.success(
-                    request,
-                    _(
-                        "Шаблон «%(name)s» v%(ver)d успешно загружен. В документе не обнаружено переменных."
-                    )
-                    % {"name": template.name, "ver": template.version},
-                )
-
+            messages.success(request, _build_template_upload_message(template))
         except TemplateValidationError as exc:
             form.add_error("file", str(exc))
             request.session[self._session_state_key(doc_type.pk)] = form.serialize_error_state()

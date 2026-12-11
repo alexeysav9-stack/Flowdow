@@ -5,6 +5,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}{{ title|default:_("Автоматизация подготовки документов") }}{% endblock %} — {{ APP_NAME }}</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'img/favicon.svg' %}">
 
   <!-- Bootstrap 5.3 CSS (Local Offline) -->
   <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
@@ -18,15 +19,16 @@
 <body>
 
 {% if user.is_authenticated and not hide_app_shell %}
+  <a href="#main-content" class="visually-hidden-focusable fd-skip-link">{% trans "Перейти к содержимому" %}</a>
   <div class="fd-wrapper">
-    <!-- Sidebar Navigation -->
+    <!-- Sidebar Navigation Drawer -->
     {% include "components/sidebar.html" %}
 
     <!-- Main Application Panel -->
     <div class="fd-main">
       {% include "components/navbar.html" %}
 
-      <main class="fd-content">
+      <main class="fd-content" id="main-content" tabindex="-1">
         {% include "components/messages.html" %}
         {% block content %}{% endblock %}
       </main>
@@ -36,11 +38,13 @@
       </footer>
     </div>
   </div>
+  {% include "components/confirm_modal.html" %}
+  {% block page_modals %}{% endblock %}
 {% else %}
-  <div class="fd-auth-page">
+  <main class="fd-auth-page" id="main-content">
     {% include "components/messages.html" %}
     {% block auth_content %}{% endblock %}
-  </div>
+  </main>
 {% endif %}
 
 <!-- Bootstrap 5.3 JS Bundle (Local Offline) -->

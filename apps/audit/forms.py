@@ -14,6 +14,7 @@ class AuditFilterForm(forms.Form):
         required=False,
         widget=forms.TextInput(
             attrs={
+                "id": "auditFilterQ",
                 "class": "form-control form-control-sm",
                 "placeholder": _("Действие, ресурс, пользователь, IP..."),
             }
@@ -25,12 +26,24 @@ class AuditFilterForm(forms.Form):
     date_from = forms.DateField(
         required=False,
         input_formats=["%Y-%m-%d"],
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control form-control-sm"}),
+        widget=forms.DateInput(
+            attrs={
+                "id": "auditFilterDateFrom",
+                "type": "date",
+                "class": "form-control form-control-sm",
+            }
+        ),
     )
     date_to = forms.DateField(
         required=False,
         input_formats=["%Y-%m-%d"],
-        widget=forms.DateInput(attrs={"type": "date", "class": "form-control form-control-sm"}),
+        widget=forms.DateInput(
+            attrs={
+                "id": "auditFilterDateTo",
+                "type": "date",
+                "class": "form-control form-control-sm",
+            }
+        ),
     )
 
     def extract_filters(self) -> dict[str, Any]:

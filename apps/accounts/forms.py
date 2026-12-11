@@ -49,11 +49,19 @@ class UserProfileForm(forms.ModelForm):
         model = User
         fields = ["first_name", "last_name", "email", "job_title", "phone"]
         widgets = {
-            "first_name": forms.TextInput(attrs={"class": "form-control"}),
-            "last_name": forms.TextInput(attrs={"class": "form-control"}),
-            "email": forms.EmailInput(attrs={"class": "form-control"}),
-            "job_title": forms.TextInput(attrs={"class": "form-control"}),
-            "phone": forms.TextInput(attrs={"class": "form-control"}),
+            "first_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "given-name"}
+            ),
+            "last_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "family-name"}
+            ),
+            "email": forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
+            "job_title": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "organization-title"}
+            ),
+            "phone": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "tel", "inputmode": "tel"}
+            ),
         }
 
 
@@ -73,20 +81,39 @@ class AdminUserCreateForm(UserCreationForm):
             "is_active",
         )
         widgets = {
-            "username": forms.TextInput(attrs={"class": "form-control"}),
-            "email": forms.EmailInput(attrs={"class": "form-control"}),
-            "first_name": forms.TextInput(attrs={"class": "form-control"}),
-            "last_name": forms.TextInput(attrs={"class": "form-control"}),
+            "username": forms.TextInput(
+                attrs={
+                    "class": "form-control",
+                    "autocomplete": "username",
+                    "autocapitalize": "none",
+                    "spellcheck": "false",
+                }
+            ),
+            "email": forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
+            "first_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "given-name"}
+            ),
+            "last_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "family-name"}
+            ),
             "role": forms.Select(attrs={"class": "form-select"}),
-            "job_title": forms.TextInput(attrs={"class": "form-control"}),
-            "phone": forms.TextInput(attrs={"class": "form-control"}),
+            "job_title": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "organization-title"}
+            ),
+            "phone": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "tel", "inputmode": "tel"}
+            ),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["password1"].widget.attrs["class"] = "form-control"
-        self.fields["password2"].widget.attrs["class"] = "form-control"
+        self.fields["password1"].widget.attrs.update(
+            {"class": "form-control", "autocomplete": "new-password"}
+        )
+        self.fields["password2"].widget.attrs.update(
+            {"class": "form-control", "autocomplete": "new-password"}
+        )
         self.fields["is_active"].initial = True
         self.fields["email"].required = True
 
@@ -98,11 +125,19 @@ class AdminUserEditForm(forms.ModelForm):
         model = User
         fields = ["first_name", "last_name", "email", "job_title", "phone", "role", "is_active"]
         widgets = {
-            "first_name": forms.TextInput(attrs={"class": "form-control"}),
-            "last_name": forms.TextInput(attrs={"class": "form-control"}),
-            "email": forms.EmailInput(attrs={"class": "form-control"}),
-            "job_title": forms.TextInput(attrs={"class": "form-control"}),
-            "phone": forms.TextInput(attrs={"class": "form-control"}),
+            "first_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "given-name"}
+            ),
+            "last_name": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "family-name"}
+            ),
+            "email": forms.EmailInput(attrs={"class": "form-control", "autocomplete": "email"}),
+            "job_title": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "organization-title"}
+            ),
+            "phone": forms.TextInput(
+                attrs={"class": "form-control", "autocomplete": "tel", "inputmode": "tel"}
+            ),
             "role": forms.Select(attrs={"class": "form-select"}),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
@@ -113,8 +148,12 @@ class AdminPasswordResetForm(SetPasswordForm):
 
     def __init__(self, user, *args, **kwargs):
         super().__init__(user, *args, **kwargs)
-        self.fields["new_password1"].widget.attrs["class"] = "form-control"
-        self.fields["new_password2"].widget.attrs["class"] = "form-control"
+        self.fields["new_password1"].widget.attrs.update(
+            {"class": "form-control", "autocomplete": "new-password"}
+        )
+        self.fields["new_password2"].widget.attrs.update(
+            {"class": "form-control", "autocomplete": "new-password"}
+        )
         self.fields["new_password1"].label = _("Новый пароль")
         self.fields["new_password2"].label = _("Подтверждение нового пароля")
 

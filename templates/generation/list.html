@@ -1,50 +1,82 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "История генераций" %} — Flowdow{% endblock %}
+{% block title %}{% trans "История генераций" %}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="fd-page-header">
   <div>
-    <h4 class="fw-bold mb-1 text-dark">{% trans "История генераций" %}</h4>
-    <p class="text-muted small mb-0">{% trans "Журнал сформированных пакетов документов и архивов." %}</p>
+    <h1 class="fd-page-title">{% trans "История генераций" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Журнал сформированных пакетов документов и готовых ZIP-архивов." %}</p>
   </div>
   {% if user_permissions.can_generate_documents %}
-    <a href="{% url 'generation:wizard' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-      <i class="bi bi-play-circle"></i>
-      <span>{% trans "Новая генерация" %}</span>
-    </a>
+    <div class="fd-page-actions">
+      <a href="{% url 'generation:wizard' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <i class="bi bi-magic" aria-hidden="true"></i>
+        <span>{% trans "Новая генерация" %}</span>
+      </a>
+    </div>
   {% endif %}
+</div>
+
+<div class="fd-card mb-3">
+  <div class="p-3">
+    <search>
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-6">
+          <label for="genFilterQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск пакетов" %}</label>
+          <input id="genFilterQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Номер пакета, шаблон, таблица или схема...' %}">
+        </div>
+        <div class="col-md-3">
+          <label for="genFilterStatus" class="form-label small fw-semibold text-muted mb-1">{% trans "Результат" %}</label>
+          <select id="genFilterStatus" name="status" class="form-select form-select-sm">
+            <option value="">{% trans "Все статусы" %}</option>
+            <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>{% trans "Завершено без ошибок" %}</option>
+            <option value="partial" {% if selected_status == 'partial' %}selected{% endif %}>{% trans "Завершено с ошибками" %}</option>
+            <option value="failed" {% if selected_status == 'failed' %}selected{% endif %}>{% trans "Ошибка" %}</option>
+          </select>
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
+          </button>
+          {% if search_query or selected_status %}
+            <a href="{% url 'generation:history' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить фильтры' %}" aria-label="{% trans 'Сбросить фильтры' %}">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </search>
+  </div>
 </div>
 
 <div class="fd-card">
   <div class="fd-card-header">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-clock-history text-primary"></i>
+    <h2 class="fd-card-title">
+      <i class="bi bi-clock-history text-primary" aria-hidden="true"></i>
       <span>{% trans "Пакеты сформированных документов" %}</span>
-    </div>
-    <div>
-      <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "пакетов" %}</span>
-    </div>
+    </h2>
+    <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
   </div>
 
-  <div class="table-responsive">
-    <table class="table table-hover align-middle mb-0 font-monospace small">
+  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Пакеты сформированных документов' %}">
+    <table class="table table-hover align-middle mb-0 small">
       <thead class="table-light">
         <tr>
-          <th class="fd-col-w-80">ID</th>
-          <th>{% trans "Шаблон" %}</th>
-          <th>{% trans "Источник данных" %}</th>
-          <th>{% trans "Результат" %}</th>
-          <th>{% trans "Статус" %}</th>
-          <th>{% trans "Дата запуска" %}</th>
-          <th class="text-end">{% trans "Действия" %}</th>
+          <th scope="col" class="fd-col-w-80">ID</th>
+          <th scope="col">{% trans "Шаблон" %}</th>
+          <th scope="col">{% trans "Источник данных и схема" %}</th>
+          <th scope="col">{% trans "Результат" %}</th>
+          <th scope="col">{% trans "Статус" %}</th>
+          <th scope="col">{% trans "Дата запуска" %}</th>
+          <th scope="col" class="text-end">{% trans "Действия" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for batch in batches %}
           <tr>
-            <td>
+            <td class="font-monospace fd-num text-nowrap">
               <a href="{% url 'generation:detail' batch.pk %}" class="fw-bold text-decoration-none">
                 #{{ batch.id }}
               </a>
@@ -54,19 +86,19 @@
               <span class="badge bg-light text-dark border small">v{{ batch.template.version }}</span>
             </td>
             <td>
-              <div>{{ batch.data_source.name|default:"—" }}</div>
+              <div class="fw-medium text-dark">{{ batch.data_source.name|default:"—" }}</div>
               {% if batch.mapping_config %}
-                <span class="text-muted small font-sans-serif">{{ batch.mapping_config.name }}</span>
+                <div class="text-muted small">{{ batch.mapping_config.name }}</div>
               {% endif %}
             </td>
             <td>
-              <div class="d-flex align-items-center gap-2">
-                <span class="badge bg-success-subtle text-success border border-success-subtle" title="{% trans 'Успешно' %}">
-                  <i class="bi bi-check2 me-1"></i>{{ batch.successful_records }}
+              <div class="d-flex align-items-center gap-2 fd-num">
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle" title="{% trans 'Успешно' %}">
+                  <i class="bi bi-check2 me-1" aria-hidden="true"></i>{{ batch.successful_records }}
                 </span>
                 {% if batch.failed_records > 0 %}
-                  <span class="badge bg-danger-subtle text-danger border border-danger-subtle" title="{% trans 'Ошибок' %}">
-                    <i class="bi bi-x me-1"></i>{{ batch.failed_records }}
+                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle" title="{% trans 'Ошибок' %}">
+                    <i class="bi bi-x me-1" aria-hidden="true"></i>{{ batch.failed_records }}
                   </span>
                 {% endif %}
                 <span class="text-muted small">/ {{ batch.total_records }}</span>
@@ -74,7 +106,7 @@
             </td>
             <td>
               {% if batch.status == "COMPLETED" and batch.failed_records == 0 %}
-                <span class="badge bg-success-subtle text-success border border-success-subtle">
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
                   {% trans "Завершено" %}
                 </span>
               {% elif batch.status == "COMPLETED" and batch.failed_records > 0 %}
@@ -82,7 +114,7 @@
                   {% trans "Завершено с ошибками" %}
                 </span>
               {% elif batch.status == "FAILED" %}
-                <span class="badge bg-danger-subtle text-danger border border-danger-subtle">
+                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">
                   {% trans "Ошибка" %}
                 </span>
               {% elif batch.status == "PROCESSING" %}
@@ -90,25 +122,25 @@
                   {% trans "Обработка" %}
                 </span>
               {% else %}
-                <span class="badge bg-secondary-subtle text-secondary border">
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
                   {{ batch.get_status_display }}
                 </span>
               {% endif %}
             </td>
             <td class="text-muted small">
-              <div>{{ batch.created_at|date:"d.m.Y H:i" }}</div>
+              <div class="text-nowrap">{{ batch.created_at|date:"d.m.Y H:i" }}</div>
               {% if batch.initiated_by %}
-                <div class="text-secondary small">{{ batch.initiated_by.get_full_name|default:batch.initiated_by.username }}</div>
+                <div class="text-secondary">{{ batch.initiated_by.get_full_name|default:batch.initiated_by.username }}</div>
               {% endif %}
             </td>
             <td class="text-end">
-              <div class="btn-group btn-group-sm">
-                <a href="{% url 'generation:detail' batch.pk %}" class="btn btn-outline-secondary" title="{% trans 'Детали пакета' %}">
-                  <i class="bi bi-eye"></i>
+              <div class="fd-actions-row">
+                <a href="{% url 'generation:detail' batch.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Детали пакета' %}" aria-label="{% trans 'Детали пакета' %} #{{ batch.id }}">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>
                 {% if batch.output_file and user_permissions.can_generate_documents %}
-                  <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-outline-success" title="{% trans 'Скачать ZIP архив' %}">
-                    <i class="bi bi-file-earmark-zip"></i>
+                  <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-sm btn-outline-success" title="{% trans 'Скачать ZIP архив' %}" aria-label="{% trans 'Скачать ZIP архив пакета' %} #{{ batch.id }}">
+                    <i class="bi bi-file-earmark-zip" aria-hidden="true"></i>
                   </a>
                 {% endif %}
               </div>
@@ -116,12 +148,12 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="7" class="text-center py-5 text-muted font-sans-serif">
-              <i class="bi bi-clock-history d-block fs-1 mb-2 text-secondary"></i>
+            <td colspan="7" class="text-center py-5 text-muted">
+              <i class="bi bi-clock-history d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
               <p class="mb-2">{% trans "Генерации документов пока не производились." %}</p>
               {% if user_permissions.can_generate_documents %}
                 <a href="{% url 'generation:wizard' %}" class="btn btn-primary btn-sm">
-                  <i class="bi bi-play-circle me-1"></i>{% trans "Запустить первую генерацию" %}
+                  <i class="bi bi-magic me-1" aria-hidden="true"></i>{% trans "Запустить первую генерацию" %}
                 </a>
               {% endif %}
             </td>

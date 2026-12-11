@@ -10,6 +10,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.base import File
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
@@ -126,6 +127,76 @@ class TemplateInspectionService:
 
 class TemplateService:
     """Service orchestrating Template lifecycle, versioning, and status transitions."""
+
+    @classmethod
+    def list_filtered(
+        cls,
+        *,
+        search: str = "",
+        status: str = "",
+        document_type_id: str = "",
+    ) -> QuerySet[Template]:
+        """Returns templates optionally filtered by search query, status, or document type."""
+        qs = Template.objects.select_related("document_type").order_by("-created_at")
+        cleaned_search = (search or "").strip()
+        if cleaned_search:
+            qs = qs.filter(
+                Q(name__icontains=cleaned_search)
+                | Q(description__icontains=cleaned_search)
+                | Q(document_type__name__icontains=cleaned_search)
+            )
+        cleaned_status = (status or "").strip()
+        if cleaned_status in {
+            TemplateStatus.ACTIVE,
+            TemplateStatus.DRAFT,
+            TemplateStatus.ARCHIVED,
+        }:
+            qs = qs.filter(status=cleaned_status)
+        if document_type_id and str(document_type_id).isdigit():
+            qs = qs.filter(document_type_id=int(document_type_id))
+        return qs
+
+    @classmethod
+    def create_template_from_catalog(
+        cls,
+        *,
+        document_type: DocumentType | None,
+        new_document_type_name: str,
+        file_obj: Any,
+        name: str = "",
+        description: str = "",
+        status: str = TemplateStatus.ACTIVE,
+        user: User | None = None,
+    ) -> Template:
+        """Creates a template version directly from catalog, creating a DocumentType if needed."""
+        from apps.documents.services import DocumentTypeService
+
+        if user is not None:
+            require_permission(
+                can_manage_documents(user),
+                _("У вашей роли недостаточно прав для загрузки шаблонов."),
+            )
+
+        with transaction.atomic():
+            target_doc_type = document_type
+            if target_doc_type is None:
+                cleaned_type_name = (new_document_type_name or "").strip()
+                if not cleaned_type_name:
+                    raise TemplateValidationError(
+                        _("Выберите тип документа или укажите название нового типа.")
+                    )
+                target_doc_type = DocumentTypeService.create_document_type(
+                    name=cleaned_type_name,
+                    user=user,
+                )
+            return cls.create_template_version(
+                document_type=target_doc_type,
+                file_obj=file_obj,
+                name=name,
+                description=description,
+                status=status,
+                user=user,
+            )
 
     @classmethod
     def get_next_version(cls, document_type: DocumentType) -> int:

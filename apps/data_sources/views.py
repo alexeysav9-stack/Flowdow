@@ -4,7 +4,7 @@ import logging
 import os
 
 from django.contrib import messages
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.translation import gettext_lazy as _
 from django.views import View
@@ -17,10 +17,9 @@ from apps.core.permissions import (
     can_download_data_source,
     can_view_data_source,
     require_permission,
-    scope_data_sources,
 )
 from apps.data_sources.forms import DataSourceUploadForm
-from apps.data_sources.models import DataSource
+from apps.data_sources.models import DataSource, DataSourceFormat
 from apps.data_sources.services import (
     DataSourceService,
     DataSourceValidationError,
@@ -33,10 +32,13 @@ class DataSourceListView(DataSourcePermissionMixin, View):
     """Lists uploaded tabular datasets accessible to the current user."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        data_sources_qs = scope_data_sources(
-            DataSource.objects.select_related("uploaded_by"),
+        search = request.GET.get("q", "").strip()
+        fmt = request.GET.get("format", "").strip().lower()
+        data_sources_qs = DataSourceService.list_for_user(
             request.user,
-        ).order_by("-created_at")
+            search=search,
+            file_format=fmt,
+        )
         page_obj = paginate_queryset(
             data_sources_qs,
             request,
@@ -50,8 +52,33 @@ class DataSourceListView(DataSourcePermissionMixin, View):
                 "active_nav": "data_sources",
                 "data_sources": page_obj,
                 "page_obj": page_obj,
+                "search_query": search,
+                "selected_format": fmt,
+                "format_choices": DataSourceFormat.choices,
             },
         )
+
+
+class DataSourceInspectSheetsView(DataSourcePermissionMixin, View):
+    """Returns XLSX worksheet names as JSON for progressive upload sheet selection."""
+
+    http_method_names = ["post", "options"]
+
+    def post(self, request: HttpRequest) -> JsonResponse:
+        try:
+            sheets = DataSourceService.inspect_xlsx_sheets(
+                request.FILES.get("file"),
+                user=request.user,
+            )
+            return JsonResponse({"sheets": sheets})
+        except DataSourceValidationError as err:
+            return JsonResponse({"error": str(err)}, status=400)
+        except Exception:
+            logger.exception("Unexpected error inspecting XLSX sheets")
+            return JsonResponse(
+                {"error": _("Не удалось прочитать листы файла Excel.")},
+                status=400,
+            )
 
 
 class DataSourceUploadView(DataSourcePermissionMixin, View):
@@ -143,11 +170,13 @@ class DataSourceDetailView(DataSourcePermissionMixin, View):
             _("У вас нет прав на просмотр данного источника данных."),
         )
         page_number = request.GET.get("page", 1)
+        search = request.GET.get("q", "").strip()
         page_size = get_configured_page_size(request, setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE")
         records_page = DataSourceService.get_paginated_records(
             data_source,
             page_number=int(page_number) if str(page_number).isdigit() else 1,
             page_size=page_size,
+            search=search,
         )
         query_params = request.GET.copy()
         query_params.pop("page", None)
@@ -162,6 +191,7 @@ class DataSourceDetailView(DataSourcePermissionMixin, View):
                 "data_source": data_source,
                 "records_page": records_page,
                 "headers": data_source.headers,
+                "search_query": search,
             },
         )
 

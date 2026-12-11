@@ -1,6 +1,6 @@
 """Service layer for Document Types and Document Taxonomy."""
 
-from django.db.models import Count, Prefetch, QuerySet
+from django.db.models import Count, Prefetch, Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
@@ -39,6 +39,15 @@ class DocumentTypeService:
             )
             .order_by("name")
         )
+
+    @classmethod
+    def list_filtered(cls, *, search: str = "") -> QuerySet[DocumentType]:
+        """Returns document types optionally filtered by name or description."""
+        qs = cls.list_all()
+        cleaned = (search or "").strip()
+        if cleaned:
+            qs = qs.filter(Q(name__icontains=cleaned) | Q(description__icontains=cleaned))
+        return qs
 
     @classmethod
     def get_by_id(cls, pk: int) -> DocumentType:

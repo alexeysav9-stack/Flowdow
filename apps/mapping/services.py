@@ -4,6 +4,7 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
+from django.db.models import Count, Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -14,6 +15,7 @@ from apps.core.permissions import (
     can_manage_mappings,
     can_view_data_source,
     require_permission,
+    scope_mapping_configs,
 )
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig, MappingRule
@@ -284,6 +286,27 @@ class MappingValidationService:
 class MappingService:
     """Service managing MappingConfig and MappingRule entities."""
 
+    @classmethod
+    def list_for_user(cls, user: Any, *, search: str = "") -> QuerySet[MappingConfig]:
+        """Returns mapping configs accessible to user optionally filtered by search term."""
+        qs = scope_mapping_configs(
+            MappingConfig.objects.select_related(
+                "template", "data_source", "template__document_type", "created_by"
+            )
+            .annotate(_rules_count=Count("rules"))
+            .all(),
+            user,
+        ).order_by("-created_at")
+        cleaned = (search or "").strip()
+        if cleaned:
+            qs = qs.filter(
+                Q(name__icontains=cleaned)
+                | Q(description__icontains=cleaned)
+                | Q(template__name__icontains=cleaned)
+                | Q(data_source__name__icontains=cleaned)
+            )
+        return qs
+
     @staticmethod
     def build_default_mapping_name(template: Template, data_source: DataSource) -> str:
         """Builds a localized default mapping name from template document type and dataset."""
@@ -295,6 +318,25 @@ class MappingService:
                 "data_source": data_source.name,
             }
         )
+
+    @staticmethod
+    def get_column_samples(data_source: DataSource | None) -> dict[str, str]:
+        """Collects first non-empty preview cell value per column using DataSourceService."""
+        if not data_source:
+            return {}
+        from apps.data_sources.services import DataSourceService
+
+        sample_rows = DataSourceService.get_preview_records(data_source, limit=3)
+        samples: dict[str, str] = {}
+        for col in (data_source.headers or [])[:200]:
+            sample_val = ""
+            for row in sample_rows:
+                raw = row.get(col)
+                if raw is not None and str(raw).strip():
+                    sample_val = str(raw).strip()[:80]
+                    break
+            samples[col] = sample_val
+        return samples
 
     @classmethod
     def resolve_selection_for_user(
@@ -333,24 +375,41 @@ class MappingService:
         *,
         template: Template | None,
         data_source: DataSource | None,
+        existing_config: MappingConfig | None = None,
     ) -> dict[str, Any]:
-        """Builds variable-to-column preview rows and default metadata for mapping UI."""
+        """Builds variable-to-column preview rows, sample cell values, and metadata."""
         template_variables = template.detected_variables if template else []
         data_columns = data_source.headers if data_source else []
         system_vars = get_system_variables()
+        sample_values = cls.get_column_samples(data_source)
+        existing_rules = existing_config.get_rules_dict() if existing_config else {}
 
         variable_rows = []
         for var in template_variables:
             is_sys = var in system_vars
+            saved_rule = existing_rules.get(var)
             suggested_col = var if var in data_columns else ""
+            if saved_rule:
+                chosen_col = (
+                    saved_rule.get("source_column", "")
+                    if saved_rule.get("source_column", "") in data_columns
+                    else ""
+                )
+                def_val = saved_rule.get("default_value", "")
+                is_req = bool(saved_rule.get("required", not is_sys))
+            else:
+                chosen_col = suggested_col
+                def_val = ""
+                is_req = not is_sys
+
             variable_rows.append(
                 {
                     "name": var,
                     "is_system": is_sys,
-                    "source_column": suggested_col,
+                    "source_column": chosen_col,
                     "suggested_column": suggested_col,
-                    "default_value": "",
-                    "required": not is_sys,
+                    "default_value": def_val,
+                    "required": is_req,
                 }
             )
 
@@ -363,9 +422,46 @@ class MappingService:
             "auto_name": auto_name,
             "template_variables": template_variables,
             "data_columns": data_columns,
+            "sample_values": sample_values,
+            "row_count": data_source.row_count if data_source else 0,
             "system_variables": sorted(system_vars.keys()),
             "rows": variable_rows,
         }
+
+    @staticmethod
+    def build_rows_from_post(
+        *,
+        template: Template | None,
+        post_data: Any,
+    ) -> tuple[list[str], list[dict[str, Any]]]:
+        """Reconstructs matrix preview rows from POST payload when form validation fails."""
+        template_variables = template.detected_variables if template else []
+        system_vars = get_system_variables()
+        rows: list[dict[str, Any]] = []
+        for var in template_variables:
+            rows.append(
+                {
+                    "name": var,
+                    "is_system": var in system_vars,
+                    "source_column": post_data.get(f"col_{var}", "").strip(),
+                    "default_value": post_data.get(f"def_{var}", "").strip(),
+                    "required": post_data.get(f"req_{var}") == "on",
+                }
+            )
+        return template_variables, rows
+
+    @staticmethod
+    def extract_rules_from_post(template: Template, post_data: Any) -> list[dict[str, Any]]:
+        """Extracts normalized MappingRule payloads from submitted builder POST data."""
+        return [
+            {
+                "template_variable": var,
+                "source_column": post_data.get(f"col_{var}", "").strip(),
+                "default_value": post_data.get(f"def_{var}", "").strip(),
+                "required": post_data.get(f"req_{var}") == "on",
+            }
+            for var in template.detected_variables
+        ]
 
     @classmethod
     def create_or_update_mapping_config(

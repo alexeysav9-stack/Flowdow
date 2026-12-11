@@ -1,51 +1,74 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Сопоставление полей" %} — Flowdow{% endblock %}
+{% block title %}{% trans "Сопоставление полей" %}{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="fd-page-header">
   <div>
-    <h4 class="fw-bold mb-1 text-dark">{% trans "Схемы сопоставления (Mapping)" %}</h4>
-    <p class="text-muted small mb-0">{% trans "Связывание переменных DOCX-шаблонов с колонками импортированных таблиц данных." %}</p>
+    <h1 class="fd-page-title">{% trans "Схемы сопоставления полей" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Связывание переменных DOCX-шаблонов с колонками таблиц данных и значениями по умолчанию." %}</p>
   </div>
   {% if user_permissions.can_manage_mappings %}
-    <a href="{% url 'mapping:create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-      <i class="bi bi-link-45deg"></i>
-      <span>{% trans "Создать маппинг" %}</span>
-    </a>
+    <div class="fd-page-actions">
+      <a href="{% url 'mapping:create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <i class="bi bi-link-45deg" aria-hidden="true"></i>
+        <span>{% trans "Создать схему" %}</span>
+      </a>
+    </div>
   {% endif %}
+</div>
+
+<div class="fd-card mb-3">
+  <div class="p-3">
+    <search>
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-9">
+          <label for="mappingSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск схем" %}</label>
+          <input id="mappingSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название схемы, шаблон или источник данных...' %}">
+        </div>
+        <div class="col-md-3 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
+          </button>
+          {% if search_query %}
+            <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить поиск' %}" aria-label="{% trans 'Сбросить поиск' %}">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </search>
+  </div>
 </div>
 
 <div class="fd-card">
   <div class="fd-card-header">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-diagram-3 text-primary"></i>
-      <span>{% trans "Схемы сопоставления" %}</span>
-    </div>
-    <div>
-      <span class="badge bg-light text-dark border">{{ page_obj.paginator.count }} {% trans "схем" %}</span>
-    </div>
+    <h2 class="fd-card-title">
+      <i class="bi bi-diagram-3 text-primary" aria-hidden="true"></i>
+      <span>{% trans "Сохранённые конфигурации" %}</span>
+    </h2>
+    <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
   </div>
 
-  <div class="table-responsive">
+  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Схемы сопоставления полей' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th>{% trans "Название схемы" %}</th>
-          <th>{% trans "Шаблон" %}</th>
-          <th>{% trans "Источник данных" %}</th>
-          <th>{% trans "Правил" %}</th>
-          <th>{% trans "Создал" %}</th>
-          <th class="text-end">{% trans "Действия" %}</th>
+          <th scope="col">{% trans "Название схемы" %}</th>
+          <th scope="col">{% trans "Шаблон" %}</th>
+          <th scope="col">{% trans "Источник данных" %}</th>
+          <th scope="col">{% trans "Правил" %}</th>
+          <th scope="col">{% trans "Создал" %}</th>
+          <th scope="col" class="text-end">{% trans "Действия" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for mapping in mappings %}
           <tr>
             <td>
-              <a href="{% url 'mapping:detail' mapping.pk %}" class="fw-semibold text-decoration-none text-dark d-flex align-items-center gap-2">
-                <i class="bi bi-diagram-3-fill text-primary"></i>
+              <a href="{% url 'mapping:detail' mapping.pk %}" class="fw-semibold text-decoration-none text-dark d-inline-flex align-items-center gap-2">
+                <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
                 <span>{{ mapping.name }}</span>
               </a>
               {% if mapping.description %}
@@ -58,71 +81,58 @@
             </td>
             <td>
               <div class="fw-medium text-dark">{{ mapping.data_source.name }}</div>
-              <span class="badge bg-light text-dark border small">{{ mapping.data_source.format|upper }}</span>
+              <span class="badge bg-light text-dark border small">{{ mapping.data_source.format|upper }} &bull; {{ mapping.data_source.row_count }}</span>
             </td>
             <td>
-              <span class="badge bg-secondary-subtle text-secondary">{{ mapping.total_rules }} {% trans "правил" %}</span>
+              <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fd-num">{{ mapping.total_rules }} {% trans "правил" %}</span>
             </td>
             <td class="text-muted small">
-              <div>{{ mapping.created_at|date:"d.m.Y" }}</div>
+              <div class="text-nowrap">{{ mapping.created_at|date:"d.m.Y" }}</div>
               {% if mapping.created_by %}
                 <div class="text-secondary">{{ mapping.created_by.get_full_name|default:mapping.created_by.username }}</div>
               {% endif %}
             </td>
             <td class="text-end">
-              <div class="btn-group btn-group-sm">
-                <a href="{% url 'mapping:detail' mapping.pk %}" class="btn btn-outline-secondary" title="{% trans 'Просмотр схемы' %}">
-                  <i class="bi bi-eye"></i>
-                </a>
+              <div class="fd-actions-row">
                 {% if user_permissions.can_generate_documents %}
-                  <a href="{% url 'generation:wizard' %}?mapping_id={{ mapping.pk }}" class="btn btn-outline-primary" title="{% trans 'Перейти к генерации' %}">
-                    <i class="bi bi-play-circle"></i>
+                  <a href="{% url 'generation:wizard' %}?mapping_id={{ mapping.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Перейти к генерации' %}" aria-label="{% trans 'Перейти к генерации по схеме' %} {{ mapping.name }}">
+                    <i class="bi bi-play-circle" aria-hidden="true"></i>
                   </a>
                 {% endif %}
                 {% if user_permissions.can_manage_mappings %}
-                  <button type="button" class="btn btn-outline-danger" data-bs-toggle="modal" data-bs-target="#deleteMappingModal{{ mapping.pk }}" title="{% trans 'Удалить' %}">
-                    <i class="bi bi-trash"></i>
+                  <a href="{% url 'mapping:edit' mapping.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Редактировать схему' %}" aria-label="{% trans 'Редактировать схему' %} {{ mapping.name }}">
+                    <i class="bi bi-pencil" aria-hidden="true"></i>
+                  </a>
+                {% endif %}
+                <a href="{% url 'mapping:detail' mapping.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Просмотр схемы' %}" aria-label="{% trans 'Просмотр схемы' %} {{ mapping.name }}">
+                  <i class="bi bi-eye" aria-hidden="true"></i>
+                </a>
+                {% if user_permissions.can_manage_mappings %}
+                  <button
+                    type="button"
+                    class="btn btn-sm btn-outline-danger"
+                    title="{% trans 'Удалить' %}"
+                    aria-label="{% trans 'Удалить схему' %} {{ mapping.name }}"
+                    data-confirm-url="{% url 'mapping:delete' mapping.pk %}"
+                    data-confirm-title="{% trans 'Удаление схемы маппинга' %}"
+                    data-confirm-message="{% blocktrans with name=mapping.name %}Вы действительно хотите удалить схему сопоставления «{{ name }}»?{% endblocktrans %}"
+                    data-confirm-btn-label="{% trans 'Удалить' %}"
+                    data-confirm-variant="danger"
+                  >
+                    <i class="bi bi-trash" aria-hidden="true"></i>
                   </button>
                 {% endif %}
               </div>
-
-              <!-- Delete Confirmation Modal -->
-              {% if user_permissions.can_manage_mappings %}
-                <div class="modal fade text-start" id="deleteMappingModal{{ mapping.pk }}" tabindex="-1" aria-hidden="true">
-                  <div class="modal-dialog modal-dialog-centered">
-                    <div class="modal-content">
-                      <div class="modal-header">
-                        <h5 class="modal-title text-danger">
-                          <i class="bi bi-exclamation-triangle-fill me-2"></i>{% trans "Удаление схемы маппинга" %}
-                        </h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                      </div>
-                      <div class="modal-body">
-                        <p>{% trans "Вы действительно хотите удалить схему сопоставления" %} <strong>«{{ mapping.name }}»</strong>?</p>
-                      </div>
-                      <div class="modal-footer">
-                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">{% trans "Отмена" %}</button>
-                        <form method="post" action="{% url 'mapping:delete' mapping.pk %}" class="d-inline">
-                          {% csrf_token %}
-                          <button type="submit" class="btn btn-danger btn-sm">
-                            <i class="bi bi-trash me-1"></i>{% trans "Удалить" %}
-                          </button>
-                        </form>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              {% endif %}
             </td>
           </tr>
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-link-45deg d-block fs-1 mb-2 text-secondary"></i>
+              <i class="bi bi-link-45deg d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
               <p class="mb-2">{% trans "Схемы сопоставления полей пока не созданы." %}</p>
               {% if user_permissions.can_manage_mappings %}
                 <a href="{% url 'mapping:create' %}" class="btn btn-primary btn-sm">
-                  <i class="bi bi-link-45deg me-1"></i>{% trans "Создать первую схему" %}
+                  <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Создать первую схему" %}
                 </a>
               {% endif %}
             </td>

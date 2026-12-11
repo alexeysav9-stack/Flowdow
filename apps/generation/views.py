@@ -2,14 +2,18 @@
 
 import logging
 import os
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views import View
+from django.views.decorators.cache import never_cache
 
 from apps.core.archive_security import build_safe_file_response
 from apps.core.pagination import paginate_queryset
@@ -18,15 +22,17 @@ from apps.core.permissions import (
     can_view_generation_batch,
     can_view_mapping_config,
     require_permission,
-    scope_generation_batches,
     scope_mapping_configs,
 )
 from apps.data_sources.models import DataRecord
+from apps.generation.forms import MAX_SEARCH_LENGTH, WizardMappingForm, WizardSelectionForm
 from apps.generation.models import BatchStatus, GeneratedDocument, GenerationBatch
+from apps.generation.selection_services import WizardSelection, get_legacy_launch_records
 from apps.generation.services import (
     DocumentGenerationService,
     GenerationPermissionMixin,
     GenerationValidationError,
+    SelectedDataRecords,
     sanitize_filename,
 )
 from apps.mapping.models import MappingConfig
@@ -39,12 +45,13 @@ class GenerationHistoryView(LoginRequiredMixin, GenerationPermissionMixin, View)
     """Displays history of all document generation batches."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        batches_qs = scope_generation_batches(
-            GenerationBatch.objects.select_related(
-                "template", "data_source", "initiated_by", "mapping_config"
-            ).all(),
+        status_filter = request.GET.get("status", "").strip()
+        search = request.GET.get("q", "").strip()
+        batches_qs = DocumentGenerationService.list_batches_for_user(
             request.user,
-        ).order_by("-created_at")
+            status_filter=status_filter,
+            search=search,
+        )
         page_obj = paginate_queryset(
             batches_qs,
             request,
@@ -58,141 +65,179 @@ class GenerationHistoryView(LoginRequiredMixin, GenerationPermissionMixin, View)
                 "active_nav": "generation",
                 "batches": page_obj,
                 "page_obj": page_obj,
+                "selected_status": status_filter,
+                "search_query": search,
             },
         )
 
 
+@method_decorator(never_cache, name="dispatch")
 class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
-    """Interactive wizard for selecting mapping configuration, records, and launching generation."""
+    """Selects a mapping and records, and launches a batch with the saved selection."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        mapping_id = request.GET.get("mapping_id")
-        selected_mapping = None
-        records = []
-        is_valid = True
-        validation_errors = []
-
-        mappings = scope_mapping_configs(
-            MappingConfig.objects.select_related("template", "data_source").all(),
-            request.user,
-        ).order_by("-created_at")
-
-        if mapping_id and str(mapping_id).isdigit():
-            selected_mapping = (
-                MappingConfig.objects.select_related("template", "data_source")
+        context = {
+            "title": _("Мастер генерации документов"),
+            "active_nav": "generation_wizard",
+            "mappings": scope_mapping_configs(self._mapping_queryset(), request.user).order_by(
+                "-created_at"
+            ),
+        }
+        form = WizardMappingForm(request.GET)
+        if form.is_valid():
+            mapping = (
+                self._mapping_queryset()
                 .prefetch_related("rules")
-                .filter(pk=int(mapping_id))
+                .filter(pk=form.cleaned_data["mapping_id"])
                 .first()
             )
-            if selected_mapping:
-                require_permission(
-                    can_view_mapping_config(request.user, selected_mapping),
-                    _("Недостаточно прав для использования выбранной схемы маппинга."),
-                )
-                is_valid, validation_errors = MappingValidationService.validate_mapping_config(
-                    selected_mapping
-                )
-                # Show first 100 records for selection
-                records = selected_mapping.data_source.records.all().order_by("row_number")[:100]
-
-        return render(
-            request,
-            "generation/wizard.html",
-            {
-                "title": _("Мастер генерации документов"),
-                "active_nav": "generation",
-                "mappings": mappings,
-                "selected_mapping": selected_mapping,
-                "records": records,
-                "is_valid": is_valid,
-                "validation_errors": validation_errors,
-            },
-        )
+            if mapping is not None:
+                self._require_mapping_access(request, mapping)
+                context.update(self._selected_mapping_context(request, mapping))
+        return render(request, "generation/wizard.html", context)
 
     def post(self, request: HttpRequest) -> HttpResponse:
-        mapping_id = request.POST.get("mapping_id")
-        if not mapping_id or not str(mapping_id).isdigit():
+        form = WizardMappingForm(request.POST)
+        if not form.is_valid():
             messages.error(request, _("Необходимо выбрать схему маппинга."))
             return redirect("generation:wizard")
 
-        mapping_config = get_object_or_404(
-            MappingConfig.objects.select_related(
-                "template", "template__document_type", "data_source"
-            ).prefetch_related("rules"),
-            pk=int(mapping_id),
+        mapping = get_object_or_404(
+            self._mapping_queryset().prefetch_related("rules"), pk=form.cleaned_data["mapping_id"]
         )
-        require_permission(
-            can_view_mapping_config(request.user, mapping_config),
-            _("Недостаточно прав для запуска генерации по выбранной схеме маппинга."),
-        )
-
-        record_ids = request.POST.getlist("record_ids")
-        select_all = request.POST.get("select_all") == "1"
-
-        if select_all:
-            data_records_qs = mapping_config.data_source.records.all().order_by("row_number")
-        else:
-            valid_record_ids = [int(rid) for rid in record_ids if str(rid).isdigit()]
-            data_records_qs = DataRecord.objects.filter(
-                data_source=mapping_config.data_source,
-                pk__in=valid_record_ids,
-            ).order_by("row_number")
-
-        wizard_with_mapping_url = f"{reverse('generation:wizard')}?mapping_id={mapping_config.id}"
-        if not data_records_qs.exists():
-            messages.error(request, _("Не выбрано ни одной строки данных для генерации."))
-            return redirect(wizard_with_mapping_url)
-
+        self._require_mapping_access(request, mapping)
         try:
-            batch = DocumentGenerationService.generate_batch(
-                mapping_config=mapping_config,
-                data_records=data_records_qs,
-                user=request.user,
+            if "draft" in request.POST:
+                return self._update_selection(request, mapping)
+            records = get_legacy_launch_records(
+                mapping,
+                request.POST.getlist("record_ids"),
+                select_all=request.POST.get("select_all") == "1",
             )
-            if batch.status == BatchStatus.FAILED:
-                messages.error(
-                    request,
-                    _(
-                        "Пакетная генерация #%(batch_id)d завершилась с ошибкой: ни один документ не сформирован."
-                    )
-                    % {"batch_id": batch.id},
-                )
-            elif batch.failed_records > 0:
-                messages.warning(
-                    request,
-                    _(
-                        "Пакетная генерация #%(batch_id)d завершена частично: сформировано %(success)d из %(total)d (ошибок: %(failed)d)."
-                    )
-                    % {
-                        "batch_id": batch.id,
-                        "success": batch.successful_records,
-                        "total": batch.total_records,
-                        "failed": batch.failed_records,
-                    },
-                )
-            else:
-                messages.success(
-                    request,
-                    _(
-                        "Пакетная генерация #%(batch_id)d завершена. Сформировано: %(success)d из %(total)d документов."
-                    )
-                    % {
-                        "batch_id": batch.id,
-                        "success": batch.successful_records,
-                        "total": batch.total_records,
-                    },
-                )
-            return redirect("generation:detail", pk=batch.pk)
         except GenerationValidationError as err:
             messages.error(request, str(err))
-            return redirect(wizard_with_mapping_url)
+            return redirect(self._wizard_url(mapping))
+        return self._launch(request, mapping, records)
+
+    @staticmethod
+    def _mapping_queryset() -> QuerySet[MappingConfig]:
+        return MappingConfig.objects.select_related(
+            "template", "template__document_type", "data_source"
+        )
+
+    @staticmethod
+    def _require_mapping_access(request: HttpRequest, mapping: MappingConfig) -> None:
+        require_permission(
+            can_view_mapping_config(request.user, mapping),
+            _("Недостаточно прав для использования выбранной схемы маппинга."),
+        )
+
+    @staticmethod
+    def _wizard_url(mapping: MappingConfig, draft_id: str | None = None) -> str:
+        params = {"mapping_id": mapping.pk}
+        if draft_id is not None:
+            params["draft"] = draft_id
+        return f"{reverse('generation:wizard')}?{urlencode(params)}"
+
+    def _selected_mapping_context(self, request: HttpRequest, mapping: MappingConfig) -> dict:
+        try:
+            selection = WizardSelection(request.session, mapping, request.GET.get("draft"))
+        except GenerationValidationError as err:
+            messages.error(request, str(err))
+            selection = WizardSelection(request.session, mapping)
+        is_valid, validation_errors = MappingValidationService.validate_mapping_config(mapping)
+        return {
+            **selection.page_context(),
+            "selected_mapping": mapping,
+            "is_valid": is_valid,
+            "validation_errors": validation_errors,
+            "sample_previews": DocumentGenerationService.build_wizard_sample_preview(mapping),
+            "max_search_length": MAX_SEARCH_LENGTH,
+        }
+
+    def _update_selection(self, request: HttpRequest, mapping: MappingConfig) -> HttpResponse:
+        selection = WizardSelection(request.session, mapping, request.POST["draft"])
+        wizard_url = self._wizard_url(mapping, selection.draft_id)
+        form = WizardSelectionForm(request.POST)
+        if not form.is_valid():
+            messages.error(request, _("Не удалось обновить выбор записей. Повторите действие."))
+            return redirect(wizard_url)
+
+        try:
+            selection.update(**form.cleaned_data, checked_ids=request.POST.getlist("record_ids"))
+            if form.cleaned_data["action"] != "launch":
+                return redirect(f"{wizard_url}#wizard-records")
+            records = selection.records_for_launch()
+        except GenerationValidationError as err:
+            messages.error(request, str(err))
+            return redirect(wizard_url)
+        return self._launch(request, mapping, records, selection)
+
+    def _launch(
+        self,
+        request: HttpRequest,
+        mapping: MappingConfig,
+        records: QuerySet[DataRecord] | SelectedDataRecords,
+        selection: WizardSelection | None = None,
+    ) -> HttpResponse:
+        try:
+            batch = DocumentGenerationService.generate_batch(
+                mapping_config=mapping, data_records=records, user=request.user
+            )
+        except GenerationValidationError as err:
+            messages.error(request, str(err))
         except Exception:
-            logger.exception("Unexpected error launching generation for mapping #%s", mapping_id)
+            logger.exception("Unexpected error launching generation for mapping #%s", mapping.pk)
             messages.error(
                 request,
                 _("Произошла непредвиденная ошибка при запуске генерации документов."),
             )
-            return redirect(wizard_with_mapping_url)
+        else:
+            if (
+                selection is not None
+                and batch.status == BatchStatus.COMPLETED
+                and not batch.failed_records
+            ):
+                selection.finish()
+            self._announce_batch_result(request, batch)
+            return redirect("generation:detail", pk=batch.pk)
+        return redirect(self._wizard_url(mapping, selection.draft_id if selection else None))
+
+    @staticmethod
+    def _announce_batch_result(request: HttpRequest, batch: GenerationBatch) -> None:
+        if batch.status == BatchStatus.FAILED:
+            messages.error(
+                request,
+                _(
+                    "Пакетная генерация #%(batch_id)d завершилась с ошибкой: ни один документ не сформирован."
+                )
+                % {"batch_id": batch.pk},
+            )
+        elif batch.failed_records > 0:
+            messages.warning(
+                request,
+                _(
+                    "Пакетная генерация #%(batch_id)d завершена частично: сформировано %(success)d из %(total)d (ошибок: %(failed)d)."
+                )
+                % {
+                    "batch_id": batch.pk,
+                    "success": batch.successful_records,
+                    "total": batch.total_records,
+                    "failed": batch.failed_records,
+                },
+            )
+        else:
+            messages.success(
+                request,
+                _(
+                    "Пакетная генерация #%(batch_id)d завершена. Сформировано: %(success)d из %(total)d документов."
+                )
+                % {
+                    "batch_id": batch.pk,
+                    "success": batch.successful_records,
+                    "total": batch.total_records,
+                },
+            )
 
 
 class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):

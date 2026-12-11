@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 22:23+0300\n"
+"POT-Creation-Date: 2026-12-08 20:35+0300\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,24 +16,531 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && "
-"n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || "
-"(n%100>=11 && n%100<=14)? 2 : 3);\n"
+"Plural-Forms: nplurals=4; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : n%10==0 || (n%10>=5 && n%10<=9) || (n%100>=11 && n%100<=14)? 2 : 3);\n"
 
-#: apps/accounts/models.py:9
+#: apps/accounts/admin_views.py:24
+msgid "Доступ к управлению пользователями разрешён только администраторам."
+msgstr ""
+
+#: apps/accounts/admin_views.py:32 apps/accounts/services/management.py:87
+msgid "Изменять учётную запись суперпользователя может только суперпользователь."
+msgstr ""
+
+#: apps/accounts/admin_views.py:51 templates/accounts/user_form.html:9
+#: templates/accounts/user_list.html:4 templates/accounts/user_list.html:9
+#: templates/accounts/user_password_reset.html:9
+#: templates/components/sidebar.html:76
+msgid "Пользователи и роли"
+msgstr ""
+
+#: apps/accounts/admin_views.py:72 apps/accounts/admin_views.py:110
+#: templates/accounts/user_form.html:4 templates/accounts/user_form.html:11
+msgid "Новый пользователь"
+msgstr ""
+
+#: apps/accounts/admin_views.py:101
+#, python-format
+msgid "Пользователь «%(username)s» успешно создан."
+msgstr ""
+
+#: apps/accounts/admin_views.py:128 apps/accounts/admin_views.py:168
+#: templates/accounts/user_form.html:4
+msgid "Редактирование пользователя"
+msgstr ""
+
+#: apps/accounts/admin_views.py:159
+#, python-format
+msgid "Данные пользователя «%(username)s» обновлены."
+msgstr ""
+
+#: apps/accounts/admin_views.py:191
+#, python-format
+msgid "Пользователь «%(username)s» активирован."
+msgstr ""
+
+#: apps/accounts/admin_views.py:193
+#, python-format
+msgid "Пользователь «%(username)s» заблокирован."
+msgstr ""
+
+#: apps/accounts/admin_views.py:217 apps/accounts/admin_views.py:250
+#: templates/accounts/user_password_reset.html:4
+#: templates/accounts/user_password_reset.html:10
+msgid "Сброс пароля"
+msgstr ""
+
+#: apps/accounts/admin_views.py:241
+#, python-format
+msgid "Пароль пользователя «%(username)s» успешно изменён."
+msgstr ""
+
+#: apps/accounts/forms.py:19 apps/accounts/forms.py:23
+#: templates/accounts/login.html:35
+msgid "Имя пользователя"
+msgstr ""
+
+#: apps/accounts/forms.py:33 apps/accounts/forms.py:38 apps/core/forms.py:73
+#: templates/accounts/login.html:43 templates/accounts/user_form.html:118
+msgid "Пароль"
+msgstr ""
+
+#: apps/accounts/forms.py:157 templates/accounts/user_password_reset.html:46
+msgid "Новый пароль"
+msgstr ""
+
+#: apps/accounts/forms.py:158 templates/accounts/user_password_reset.html:53
+msgid "Подтверждение нового пароля"
+msgstr ""
+
+#: apps/accounts/models.py:9 templates/accounts/user_form.html:168
 msgid "Администратор"
 msgstr ""
 
-#: apps/accounts/models.py:10
+#: apps/accounts/models.py:10 templates/accounts/user_form.html:172
 msgid "Менеджер"
 msgstr ""
 
-#: apps/accounts/models.py:11
+#: apps/accounts/models.py:11 templates/accounts/user_form.html:176
 msgid "Оператор"
 msgstr ""
 
-#: apps/accounts/models.py:12
+#: apps/accounts/models.py:12 templates/accounts/user_form.html:180
 msgid "Наблюдатель"
+msgstr ""
+
+#: apps/accounts/services/management.py:79
+msgid "Управлять пользователями может только администратор."
+msgstr ""
+
+#: apps/accounts/services/management.py:104
+msgid "Нельзя деактивировать собственную учётную запись."
+msgstr ""
+
+#: apps/accounts/services/management.py:112
+msgid "Нельзя понизить собственную роль администратора."
+msgstr ""
+
+#: apps/accounts/services/management.py:129
+msgid "В системе должен оставаться хотя бы один активный администратор."
+msgstr ""
+
+#: apps/accounts/services/management.py:151
+#: apps/accounts/services/management.py:210
+msgid "Указана недопустимая роль пользователя."
+msgstr ""
+
+#: apps/accounts/views.py:29
+#, python-format
+msgid "Добро пожаловать, %(username)s!"
+msgstr ""
+
+#: apps/accounts/views.py:43
+msgid "Вы успешно вышли из системы."
+msgstr ""
+
+#: apps/accounts/views.py:55 apps/accounts/views.py:78
+#: templates/accounts/profile.html:11 templates/components/navbar.html:50
+#: templates/components/sidebar.html:96
+msgid "Мой профиль"
+msgstr ""
+
+#: apps/accounts/views.py:72
+msgid "Профиль успешно обновлён."
+msgstr ""
+
+#: apps/audit/forms.py:19
+msgid "Действие, ресурс, пользователь, IP..."
+msgstr ""
+
+#: apps/audit/services.py:85 apps/core/permissions.py:248
+msgid "Доступ к журналу аудита разрешён только администраторам и менеджерам."
+msgstr ""
+
+#: apps/audit/services.py:176
+msgid "Экспорт журнала аудита разрешён только администраторам и менеджерам."
+msgstr ""
+
+#: apps/audit/views.py:34 templates/audit/list.html:4
+#: templates/audit/list.html:9 templates/components/sidebar.html:82
+#: templates/core/dashboard.html:301
+msgid "Журнал аудита"
+msgstr ""
+
+#: apps/core/archive_security.py:189 apps/templates_manager/services.py:57
+msgid "Загруженный файл пуст."
+msgstr ""
+
+#: apps/core/archive_security.py:194 apps/core/archive_security.py:358
+#: apps/templates_manager/services.py:62
+#, python-format
+msgid "Размер файла превышает максимально допустимый лимит (%(max_mb)d МБ)."
+msgstr ""
+
+#: apps/core/archive_security.py:205
+msgid "Файл не является корректным документом (неверная сигнатура ZIP)."
+msgstr ""
+
+#: apps/core/archive_security.py:210 apps/core/archive_security.py:362
+#: apps/core/archive_security.py:366 apps/core/archive_security.py:414
+msgid "Файл повреждён или не является валидным ZIP-архивом."
+msgstr ""
+
+#: apps/core/archive_security.py:217
+msgid "ZIP-архив документа пуст."
+msgstr ""
+
+#: apps/core/archive_security.py:220
+msgid "Количество элементов в архиве превышает допустимый лимит безопасности."
+msgstr ""
+
+#: apps/core/archive_security.py:229
+msgid "Зашифрованные архивы не поддерживаются."
+msgstr ""
+
+#: apps/core/archive_security.py:232
+msgid "Архив содержит недопустимый путь элемента."
+msgstr ""
+
+#: apps/core/archive_security.py:235
+msgid "Архив содержит дублирующиеся элементы."
+msgstr ""
+
+#: apps/core/archive_security.py:242
+#, python-format
+msgid "В архиве обнаружен недопустимый файл '%(name)s'."
+msgstr ""
+
+#: apps/core/archive_security.py:248
+msgid "Размер элемента архива превышает допустимый лимит безопасности."
+msgstr ""
+
+#: apps/core/archive_security.py:254 apps/core/archive_security.py:307
+msgid "Общий распакованный объём документа превышает лимит безопасности."
+msgstr ""
+
+#: apps/core/archive_security.py:259 apps/core/archive_security.py:313
+msgid "Обнаружен аномальный коэффициент сжатия (возможная zip-бомба)."
+msgstr ""
+
+#: apps/core/archive_security.py:301
+msgid "Реальный размер элемента архива превышает лимит безопасности."
+msgstr ""
+
+#: apps/core/archive_security.py:323
+msgid "Обнаружен аномальный коэффициент сжатия элемента (возможная zip-бомба)."
+msgstr ""
+
+#: apps/core/archive_security.py:332
+msgid "XML-содержимое документа содержит запрещённые объявления DOCTYPE или ENTITY."
+msgstr ""
+
+#: apps/core/archive_security.py:341 apps/core/archive_security.py:350
+msgid "Документ содержит некорректную или небезопасную XML-разметку."
+msgstr ""
+
+#: apps/core/archive_security.py:374 apps/core/archive_security.py:400
+msgid "Файл не является документом Word DOCX: отсутствует компонент word/document.xml."
+msgstr ""
+
+#: apps/core/archive_security.py:383 apps/core/archive_security.py:433
+msgid "Архив XLSX не содержит структуры рабочей книги Excel."
+msgstr ""
+
+#: apps/core/archive_security.py:412
+msgid "Файл не является корректным DOCX-документом (неверная сигнатура ZIP)."
+msgstr ""
+
+#: apps/core/archive_security.py:443
+msgid "Файл не является корректным архивом Excel SpreadsheetML (.xlsx)."
+msgstr ""
+
+#: apps/core/archive_security.py:444
+msgid "Файл повреждён или не является валидным ZIP-контейнером."
+msgstr ""
+
+#: apps/core/archive_security.py:453
+msgid "Файл не найден на сервере."
+msgstr ""
+
+#: apps/core/forms.py:22
+msgid "Одноразовый токен настройки"
+msgstr ""
+
+#: apps/core/forms.py:27
+msgid "Вставьте токен из файла .setup_token или консоли сервера"
+msgstr ""
+
+#: apps/core/forms.py:39
+msgid "Название организации"
+msgstr ""
+
+#: apps/core/forms.py:44
+msgid "Например: ООО «Вектор» или Мой рабочий стол"
+msgstr ""
+
+#: apps/core/forms.py:50
+msgid "Логин администратора"
+msgstr ""
+
+#: apps/core/forms.py:62
+msgid "Email (необязательно)"
+msgstr ""
+
+#: apps/core/forms.py:89 templates/accounts/user_form.html:125
+msgid "Подтверждение пароля"
+msgstr ""
+
+#: apps/core/forms.py:104
+msgid "Введённые пароли не совпадают."
+msgstr ""
+
+#: apps/core/permissions.py:222
+msgid "У вашей роли недостаточно прав для выполнения этого действия."
+msgstr ""
+
+#: apps/core/permissions.py:239
+msgid "Доступ к настройкам организации разрешён только администраторам."
+msgstr ""
+
+#: apps/core/permissions.py:262
+msgid "У вашей роли недостаточно прав для создания или изменения шаблонов и типов документов."
+msgstr ""
+
+#: apps/core/permissions.py:269
+msgid "У вашей роли недостаточно прав для работы с источниками данных."
+msgstr ""
+
+#: apps/core/permissions.py:276
+msgid "У вашей роли недостаточно прав для работы со схемами сопоставления."
+msgstr ""
+
+#: apps/core/permissions.py:284
+msgid "У вашей роли недостаточно прав для работы с генерацией документов."
+msgstr ""
+
+#: apps/core/setup.py:180
+msgid "Слишком много неверных попыток ввода токена. Повторите через 5 минут."
+msgstr ""
+
+#: apps/core/setup.py:229
+msgid "Укажите название организации."
+msgstr ""
+
+#: apps/core/setup.py:231
+msgid "Укажите имя пользователя администратора."
+msgstr ""
+
+#: apps/core/setup.py:234 apps/core/setup.py:248 apps/core/setup.py:254
+#: apps/core/setup.py:290 apps/core/views.py:159
+msgid "Первичная настройка уже выполнена."
+msgstr ""
+
+#: apps/core/setup.py:258
+msgid "Пользователь с таким именем уже существует в базе данных."
+msgstr ""
+
+#: apps/core/setup.py:292
+#, python-format
+msgid "Не удалось завершить настройку: %(err)s"
+msgstr ""
+
+#: apps/core/template_security.py:167
+msgid "Шаблон содержит недопустимый идентификатор переменной."
+msgstr ""
+
+#: apps/core/template_security.py:172
+msgid "Шаблон содержит недопустимые Unicode-символы в имени переменной."
+msgstr ""
+
+#: apps/core/template_security.py:177
+msgid "Шаблон содержит запрещённое обращение к приватному или служебному имени."
+msgstr ""
+
+#: apps/core/template_security.py:181
+msgid "Шаблон содержит некорректное имя переменной."
+msgstr ""
+
+#: apps/core/template_security.py:185
+msgid "Шаблон использует запрещённое зарезервированное имя объекта или модуля."
+msgstr ""
+
+#: apps/core/template_security.py:196
+msgid "Шаблон содержит неподдерживаемые управляющие блоки или директивы Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:211
+msgid "Превышена допустимая глубина вложенности выражений в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:216
+msgid "Превышен допустимый объём выражений в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:222
+msgid "Недопустимая структура AST шаблона."
+msgstr ""
+
+#: apps/core/template_security.py:226
+msgid "Шаблон может содержать только текст и подстановки переменных."
+msgstr ""
+
+#: apps/core/template_security.py:233
+msgid "Недопустимая структура вывода в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:250
+msgid "Присваивание и изменение переменных в шаблоне запрещено."
+msgstr ""
+
+#: apps/core/template_security.py:257
+msgid "Недопустимый тип константы в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:259
+msgid "Превышена допустимая длина строковой константы."
+msgstr ""
+
+#: apps/core/template_security.py:264
+msgid "Блочные фильтры в шаблоне запрещены."
+msgstr ""
+
+#: apps/core/template_security.py:268
+msgid "Шаблон использует запрещённый или неподдерживаемый фильтр Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:272
+msgid "Превышена допустимая длина цепочки фильтров в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:278
+msgid "Превышено допустимое количество фильтров replace в одном выражении."
+msgstr ""
+
+#: apps/core/template_security.py:281
+msgid "Распаковка аргументов в фильтрах шаблона запрещена."
+msgstr ""
+
+#: apps/core/template_security.py:283
+msgid "Недопустимое количество аргументов фильтра в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:302
+msgid "Недопустимый именованный аргумент фильтра в шаблоне."
+msgstr ""
+
+#: apps/core/template_security.py:314
+msgid "Шаблон содержит запрещённое или неподдерживаемое выражение Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:321
+msgid "Недопустимый корневой узел шаблона."
+msgstr ""
+
+#: apps/core/template_security.py:336
+msgid "Некорректный параметр count в фильтре replace шаблона."
+msgstr ""
+
+#: apps/core/template_security.py:352
+msgid "Превышен допустимый размер входных данных фильтра replace."
+msgstr ""
+
+#: apps/core/template_security.py:369 apps/core/template_security.py:373
+msgid "Превышен допустимый размер результата фильтра replace."
+msgstr ""
+
+#: apps/core/template_security.py:409
+msgid "Расширения Jinja2 отключены политикой безопасности."
+msgstr ""
+
+#: apps/core/template_security.py:413
+msgid "Модификация защищённой среды выполнения шаблонов запрещена."
+msgstr ""
+
+#: apps/core/template_security.py:423
+msgid "Доступ к атрибутам объектов в шаблоне запрещён."
+msgstr ""
+
+#: apps/core/template_security.py:426
+msgid "Индексный доступ к объектам в шаблоне запрещён."
+msgstr ""
+
+#: apps/core/template_security.py:480
+msgid "Выражение Jinja2 в шаблоне DOCX фрагментировано через недопустимо большое число тегов."
+msgstr ""
+
+#: apps/core/template_security.py:506 apps/core/template_security.py:560
+msgid "Шаблон содержит вложенный или некорректный разделитель Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:513 apps/core/template_security.py:545
+msgid "Шаблон содержит незакрытый или некорректный разделитель Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:526 apps/core/template_security.py:581
+msgid "Шаблон содержит несогласованные разделители Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:554 apps/core/template_security.py:611
+msgid "Превышена допустимая длина выражения Jinja2 в шаблоне DOCX."
+msgstr ""
+
+#: apps/core/template_security.py:593
+msgid "Шаблон содержит незакрытый тег Jinja2."
+msgstr ""
+
+#: apps/core/template_security.py:600
+msgid "Превышено допустимое количество выражений в шаблоне DOCX."
+msgstr ""
+
+#: apps/core/template_security.py:616
+msgid "Превышен допустимый суммарный объём выражений в шаблоне DOCX."
+msgstr ""
+
+#: apps/core/template_security.py:627 apps/core/template_security.py:659
+#: apps/core/template_security.py:666
+msgid "Размер текстового фрагмента в шаблоне DOCX превышает допустимый лимит."
+msgstr ""
+
+#: apps/core/template_security.py:643
+msgid "Размер XML-компонента шаблона превышает допустимый лимит."
+msgstr ""
+
+#: apps/core/template_security.py:649
+msgid "Документ содержит некорректную XML-разметку."
+msgstr ""
+
+#: apps/core/template_security.py:795
+msgid "Неподдерживаемый источник шаблона DOCX."
+msgstr ""
+
+#: apps/core/template_security.py:798
+msgid "Размер файла шаблона превышает допустимый лимит."
+msgstr ""
+
+#: apps/core/views.py:30 templates/components/sidebar.html:36
+#: templates/core/dashboard.html:4 templates/core/dashboard.html:9
+msgid "Панель управления"
+msgstr ""
+
+#: apps/core/views.py:51
+msgid "Мастер первоначальной настройки недоступен."
+msgstr ""
+
+#: apps/core/views.py:73 apps/core/views.py:93 templates/core/setup.html:4
+msgid "Первичная настройка"
+msgstr ""
+
+#: apps/core/views.py:117
+msgid "Недействительный токен настройки."
+msgstr ""
+
+#: apps/core/views.py:143
+msgid "Неверный одноразовый токен настройки."
+msgstr ""
+
+#: apps/core/views.py:168
+#, python-format
+msgid "Первичная настройка завершена. Добро пожаловать, %(username)s!"
 msgstr ""
 
 #: apps/data_sources/forms.py:17
@@ -97,20 +604,21 @@ msgid "В ожидании"
 msgstr ""
 
 #: apps/data_sources/models.py:35 apps/generation/models.py:35
-#: templates/data_sources/detail.html:79 templates/data_sources/list.html:69
-#: templates/generation/list.html:86
+#: templates/data_sources/detail.html:94 templates/data_sources/list.html:102
+#: templates/generation/list.html:122
 msgid "Обработка"
 msgstr ""
 
-#: apps/data_sources/models.py:36 templates/data_sources/detail.html:77
-#: templates/data_sources/list.html:65
+#: apps/data_sources/models.py:36 templates/data_sources/detail.html:92
+#: templates/data_sources/list.html:98
 msgid "Готов"
 msgstr ""
 
 #: apps/data_sources/models.py:37 apps/generation/models.py:37
-#: apps/generation/models.py:42 templates/data_sources/list.html:73
-#: templates/generation/detail.html:26 templates/generation/detail.html:155
-#: templates/generation/list.html:82
+#: apps/generation/models.py:42 templates/data_sources/list.html:106
+#: templates/generation/detail.html:47 templates/generation/detail.html:184
+#: templates/generation/list.html:36 templates/generation/list.html:118
+#: templates/organizations/settings.html:142
 msgid "Ошибка"
 msgstr ""
 
@@ -159,12 +667,12 @@ msgid "Количество валидных распознанных колон
 msgstr ""
 
 #: apps/data_sources/models.py:89 apps/mapping/models.py:37
-#: apps/templates_manager/models.py:69 templates/documents/list.html:26
+#: apps/templates_manager/models.py:69 templates/documents/list.html:55
 msgid "Описание"
 msgstr ""
 
 #: apps/data_sources/models.py:94 apps/generation/models.py:109
-#: templates/generation/detail.html:134
+#: templates/generation/detail.html:163
 msgid "Диагностика ошибок"
 msgstr ""
 
@@ -176,208 +684,206 @@ msgstr ""
 msgid "Кем загружен"
 msgstr ""
 
-#: apps/data_sources/models.py:107 apps/data_sources/models.py:139
-#: apps/generation/models.py:60 apps/mapping/forms.py:24
-#: apps/mapping/models.py:32 templates/generation/list.html:37
-#: templates/mapping/list.html:37
+#: apps/data_sources/models.py:107 apps/data_sources/models.py:140
+#: apps/generation/models.py:60 apps/mapping/forms.py:40
+#: apps/mapping/models.py:32 templates/mapping/list.html:60
 msgid "Источник данных"
 msgstr ""
 
-#: apps/data_sources/models.py:108 apps/data_sources/views.py:32
-#: templates/components/sidebar.html:28 templates/core/dashboard.html:27
+#: apps/data_sources/models.py:108 apps/data_sources/views.py:51
+#: templates/components/sidebar.html:59 templates/core/dashboard.html:74
 #: templates/data_sources/detail.html:4 templates/data_sources/detail.html:9
 #: templates/data_sources/list.html:4 templates/data_sources/list.html:9
 #: templates/data_sources/upload.html:9
 msgid "Источники данных"
 msgstr ""
 
-#: apps/data_sources/models.py:142
-msgid "Номер строки"
+#: apps/data_sources/models.py:112
+msgid "строк"
 msgstr ""
 
 #: apps/data_sources/models.py:143
+msgid "Номер строки"
+msgstr ""
+
+#: apps/data_sources/models.py:144
 msgid "Порядковый номер строки в исходном файле (1-based, без заголовка)."
 msgstr ""
 
-#: apps/data_sources/models.py:147
+#: apps/data_sources/models.py:148
 msgid "Данные строки"
 msgstr ""
 
-#: apps/data_sources/models.py:148
+#: apps/data_sources/models.py:149
 msgid "Динамический словарь {имя_колонки: значение}."
 msgstr ""
 
-#: apps/data_sources/models.py:152 apps/generation/models.py:142
-#: templates/generation/detail.html:143
+#: apps/data_sources/models.py:153 apps/generation/models.py:148
+#: templates/generation/detail.html:172
 msgid "Запись данных"
 msgstr ""
 
-#: apps/data_sources/models.py:153
+#: apps/data_sources/models.py:154
 msgid "Записи данных"
 msgstr ""
 
-#: apps/data_sources/services.py:67
-msgid ""
-"У вашей роли недостаточно прав для загрузки или удаления источников данных."
-msgstr ""
-
-#: apps/data_sources/services.py:87
+#: apps/data_sources/services.py:88
 msgid "Загруженный файл пуст (0 байт)."
 msgstr ""
 
-#: apps/data_sources/services.py:92
+#: apps/data_sources/services.py:93
 #, python-format
 msgid "Размер файла превышает допустимый предел %(max_mb)d МБ."
 msgstr ""
 
-#: apps/data_sources/services.py:99
+#: apps/data_sources/services.py:100
 #, python-format
 msgid "Неподдерживаемый формат файла «%(ext)s». Разрешены только: .csv, .xlsx"
 msgstr ""
 
-#: apps/data_sources/services.py:122
-msgid "Файл не является корректным архивом Excel SpreadsheetML (.xlsx)."
-msgstr ""
-
 #: apps/data_sources/services.py:132
-msgid "Архив XLSX не содержит структуры рабочей книги Excel."
-msgstr ""
-
-#: apps/data_sources/services.py:139
-#, python-format
-msgid "В архиве обнаружен недопустимый файл %(name)s."
-msgstr ""
-
-#: apps/data_sources/services.py:150
-msgid "Размер распакованных данных превышает лимит безопасности (100 МБ)."
-msgstr ""
-
-#: apps/data_sources/services.py:157
-msgid "Подозрительно высокий коэффициент сжатия (возможная zip-бомба)."
-msgstr ""
-
-#: apps/data_sources/services.py:161
-msgid "Файл повреждён или не является валидным ZIP-контейнером."
-msgstr ""
-
-#: apps/data_sources/services.py:169
 msgid "Файл CSV содержит бинарные нулевые байты."
 msgstr ""
 
-#: apps/data_sources/services.py:185
+#: apps/data_sources/services.py:150 apps/data_sources/services.py:184
 msgid "Не удалось распознать кодировку CSV. Требуется UTF-8 или UTF-8 с BOM."
 msgstr ""
 
-#: apps/data_sources/services.py:216
+#: apps/data_sources/services.py:174 apps/data_sources/services.py:232
+#: apps/data_sources/services.py:256
 msgid "Файл CSV пуст или не содержит данных."
 msgstr ""
 
-#: apps/data_sources/services.py:230
+#: apps/data_sources/services.py:278
 msgid "Файл CSV не содержит строк с данными."
 msgstr ""
 
-#: apps/data_sources/services.py:238
+#: apps/data_sources/services.py:285
 msgid "Файл CSV не содержит заголовков колонок."
 msgstr ""
 
-#: apps/data_sources/services.py:242
+#: apps/data_sources/services.py:289
 #, python-format
 msgid "Количество колонок (%(count)d) превышает допустимый лимит %(max)d."
 msgstr ""
 
-#: apps/data_sources/services.py:250
+#: apps/data_sources/services.py:296
 #, python-format
-msgid ""
-"Колонка №%(idx)d имеет пустой заголовок. Все колонки должны быть названы."
+msgid "Колонка №%(idx)d имеет пустой заголовок. Все колонки должны быть названы."
 msgstr ""
 
-#: apps/data_sources/services.py:260
+#: apps/data_sources/services.py:305
 #, python-format
 msgid "Обнаружены повторяющиеся названия колонок: %(cols)s."
 msgstr ""
 
-#: apps/data_sources/services.py:275
+#: apps/data_sources/services.py:319
 #, python-format
 msgid "Файл превышает допустимый лимит строк (максимум %(max)d)."
 msgstr ""
 
-#: apps/data_sources/services.py:284
+#: apps/data_sources/services.py:328
 #, python-format
 msgid "Строка %(row)d содержит %(actual)d колонок при ожидаемых %(expected)d."
 msgstr ""
 
-#: apps/data_sources/services.py:298
+#: apps/data_sources/services.py:395 apps/data_sources/services.py:684
 msgid "Файл CSV содержит заголовки, но не содержит строк данных."
 msgstr ""
 
-#: apps/data_sources/services.py:331
+#: apps/data_sources/services.py:439
 msgid "Книга Excel не содержит ни одного листа."
 msgstr ""
 
-#: apps/data_sources/services.py:351
+#: apps/data_sources/services.py:445
+#, python-format
+msgid "Лист «%(sheet)s» не найден в книге Excel. Доступные листы: %(available)s."
+msgstr ""
+
+#: apps/data_sources/services.py:468
 #, python-format
 msgid "Лист «%(sheet)s» пуст или не содержит данных."
 msgstr ""
 
-#: apps/data_sources/services.py:361
+#: apps/data_sources/services.py:477
 #, python-format
 msgid "Лист «%(sheet)s» не содержит заголовков колонок."
 msgstr ""
 
-#: apps/data_sources/services.py:366
+#: apps/data_sources/services.py:482
 #, python-format
 msgid "Количество колонок (%(count)d) превышает лимит %(max)d."
 msgstr ""
 
-#: apps/data_sources/services.py:376
+#: apps/data_sources/services.py:491
 #, python-format
 msgid "Колонка №%(idx)d на листе «%(sheet)s» имеет пустой заголовок."
 msgstr ""
 
-#: apps/data_sources/services.py:385
+#: apps/data_sources/services.py:500
 #, python-format
 msgid "На листе «%(sheet)s» обнаружены повторяющиеся заголовки: %(cols)s."
 msgstr ""
 
-#: apps/data_sources/services.py:398
+#: apps/data_sources/services.py:512
 #, python-format
 msgid "Превышен допустимый лимит строк на листе (максимум %(max)d)."
 msgstr ""
 
-#: apps/data_sources/services.py:410
+#: apps/data_sources/services.py:554 apps/data_sources/services.py:687
 #, python-format
 msgid "Лист «%(sheet)s» содержит заголовки, но не содержит строк данных."
 msgstr ""
 
-#: apps/data_sources/services.py:554
-#, python-format
-msgid "Сбой при обработке набора данных: %(msg)s"
+#: apps/data_sources/services.py:739 apps/data_sources/services.py:841
+msgid "У вашей роли недостаточно прав для загрузки источников данных."
 msgstr ""
 
-#: apps/data_sources/views.py:48 apps/data_sources/views.py:61
-#: apps/data_sources/views.py:93 apps/data_sources/views.py:104
-#: templates/data_sources/upload.html:4
+#: apps/data_sources/services.py:761
+msgid "Не удалось обработать файл набора данных. Проверьте корректность структуры файла."
+msgstr ""
+
+#: apps/data_sources/services.py:790 apps/data_sources/views.py:206
+msgid "У вас нет прав на удаление данного источника данных."
+msgstr ""
+
+#: apps/data_sources/services.py:844
+msgid "Файл не передан."
+msgstr ""
+
+#: apps/data_sources/views.py:79
+msgid "Не удалось прочитать листы файла Excel."
+msgstr ""
+
+#: apps/data_sources/views.py:93 apps/data_sources/views.py:106
+#: apps/data_sources/views.py:138 apps/data_sources/views.py:153
+#: templates/data_sources/upload.html:4 templates/data_sources/upload.html:16
 msgid "Загрузка источника данных"
 msgstr ""
 
-#: apps/data_sources/views.py:78
+#: apps/data_sources/views.py:123
 #, python-format
-msgid ""
-"Источник данных «%(name)s» успешно импортирован. Загружено строк: %(rows)d, "
-"колонок: %(cols)d."
+msgid "Источник данных «%(name)s» успешно импортирован. Загружено строк: %(rows)d, колонок: %(cols)d."
 msgstr ""
 
-#: apps/data_sources/views.py:99
-#, python-format
-msgid "Ошибка обработки файла: %(err)s"
+#: apps/data_sources/views.py:147
+msgid "Произошла внутренняя ошибка при обработке файла данных."
 msgstr ""
 
-#: apps/data_sources/views.py:146
+#: apps/data_sources/views.py:170
+msgid "У вас нет прав на просмотр данного источника данных."
+msgstr ""
+
+#: apps/data_sources/views.py:212
 #, python-format
 msgid "Источник данных «%(name)s» и все связанные записи успешно удалены."
 msgstr ""
 
-#: apps/data_sources/views.py:158
+#: apps/data_sources/views.py:225
+msgid "У вас нет прав на скачивание данного источника данных."
+msgstr ""
+
+#: apps/data_sources/views.py:237
 msgid "Файл источника данных не найден на сервере."
 msgstr ""
 
@@ -389,24 +895,31 @@ msgstr ""
 msgid "Краткое назначение и область применения документа..."
 msgstr ""
 
-#: apps/documents/services.py:37
-msgid ""
-"У вашей роли недостаточно прав для создания или изменения шаблонов и типов "
-"документов."
+#: apps/documents/services.py:68
+msgid "У вашей роли недостаточно прав для создания типов документов."
 msgstr ""
 
-#: apps/documents/views.py:25 templates/core/dashboard.html:51
-#: templates/documents/create.html:9 templates/documents/detail.html:9
-#: templates/documents/list.html:4 templates/documents/list.html:9
+#: apps/documents/services.py:95
+msgid "У вашей роли недостаточно прав для изменения типов документов."
+msgstr ""
+
+#: apps/documents/views.py:32 templates/components/sidebar.html:54
+#: templates/core/dashboard.html:49 templates/documents/create.html:9
+#: templates/documents/detail.html:9 templates/documents/list.html:4
+#: templates/documents/list.html:9 templates/templates_manager/list.html:15
 msgid "Типы документов"
 msgstr ""
 
-#: apps/documents/views.py:41 apps/documents/views.py:65
+#: apps/documents/views.py:50 apps/documents/views.py:78
 #: templates/documents/create.html:10 templates/documents/create.html:18
 msgid "Новый тип документа"
 msgstr ""
 
-#: apps/documents/views.py:57
+#: apps/documents/views.py:66
+msgid "Тип документа с таким названием уже существует."
+msgstr ""
+
+#: apps/documents/views.py:70
 #, python-format
 msgid "Тип документа «%(name)s» успешно создан."
 msgstr ""
@@ -423,13 +936,13 @@ msgstr ""
 msgid "В очереди"
 msgstr ""
 
-#: apps/generation/models.py:36 templates/generation/detail.html:22
-#: templates/generation/list.html:78
+#: apps/generation/models.py:36 templates/generation/detail.html:39
+#: templates/generation/list.html:110
 msgid "Завершено"
 msgstr ""
 
-#: apps/generation/models.py:41 templates/generation/detail.html:151
-#: templates/generation/list.html:64
+#: apps/generation/models.py:41 templates/generation/detail.html:180
+#: templates/generation/list.html:96
 msgid "Успешно"
 msgstr ""
 
@@ -447,13 +960,16 @@ msgid "Инициатор"
 msgstr ""
 
 #: apps/generation/models.py:82 apps/templates_manager/models.py:64
-#: templates/core/dashboard.html:71 templates/data_sources/list.html:37
-#: templates/documents/detail.html:121 templates/generation/detail.html:133
-#: templates/generation/list.html:39 templates/templates_manager/list.html:28
+#: templates/accounts/user_list.html:85 templates/accounts/user_list.html:123
+#: templates/core/dashboard.html:238 templates/data_sources/list.html:69
+#: templates/documents/detail.html:130 templates/generation/detail.html:162
+#: templates/generation/list.html:71 templates/templates_manager/list.html:39
+#: templates/templates_manager/list.html:69
+#: templates/templates_manager/upload.html:93
 msgid "Статус"
 msgstr ""
 
-#: apps/generation/models.py:86 templates/generation/detail.html:75
+#: apps/generation/models.py:86 templates/generation/detail.html:104
 msgid "Всего записей"
 msgstr ""
 
@@ -473,7 +989,7 @@ msgstr ""
 msgid "Архив пакета (ZIP)"
 msgstr ""
 
-#: apps/generation/models.py:113 apps/generation/models.py:134
+#: apps/generation/models.py:113 apps/generation/models.py:140
 msgid "Пакет генерации"
 msgstr ""
 
@@ -481,127 +997,205 @@ msgstr ""
 msgid "Пакеты генерации"
 msgstr ""
 
-#: apps/generation/models.py:148
+#: apps/generation/models.py:154
 msgid "Файл документа (DOCX)"
 msgstr ""
 
-#: apps/generation/models.py:154
+#: apps/generation/models.py:160
+msgid "Исходное имя файла"
+msgstr ""
+
+#: apps/generation/models.py:166
 msgid "Статус генерации"
 msgstr ""
 
-#: apps/generation/models.py:159
+#: apps/generation/models.py:171
 msgid "Сообщение об ошибке"
 msgstr ""
 
-#: apps/generation/models.py:165
+#: apps/generation/models.py:177
 msgid "Идентификатор записи"
 msgstr ""
 
-#: apps/generation/models.py:169
+#: apps/generation/models.py:181
 msgid "Сформированный документ"
 msgstr ""
 
-#: apps/generation/models.py:170
+#: apps/generation/models.py:182
 msgid "Сформированные документы"
 msgstr ""
 
-#: apps/generation/services.py:66
+#: apps/generation/services.py:152 apps/generation/services.py:424
 msgid "У вашей роли недостаточно прав для запуска генерации документов."
 msgstr ""
 
-#: apps/generation/services.py:156
+#: apps/generation/services.py:157 apps/generation/services.py:428
+#: apps/generation/views.py:137
+msgid "Недостаточно прав для запуска генерации по выбранной схеме маппинга."
+msgstr ""
+
+#: apps/generation/services.py:181 apps/generation/services.py:209
+msgid "Ошибка в разметке Jinja2 шаблона DOCX. Генерация отклонена."
+msgstr ""
+
+#: apps/generation/services.py:185 apps/generation/services.py:213
+msgid "Не удалось прочитать файл шаблона для генерации."
+msgstr ""
+
+#: apps/generation/services.py:188 apps/generation/services.py:216
+msgid "Ошибка при генерации документа из шаблона."
+msgstr ""
+
+#: apps/generation/services.py:282 apps/generation/services.py:510
 msgid "Файл шаблона отсутствует на сервере."
 msgstr ""
 
-#: apps/generation/services.py:203
+#: apps/generation/services.py:335
+msgid "Внутренняя ошибка при формировании документа."
+msgstr ""
+
+#: apps/generation/services.py:437
 #, python-format
 msgid "Шаблон «%(name)s» v%(ver)d не активен. Генерация невозможна."
 msgstr ""
 
-#: apps/generation/services.py:213
+#: apps/generation/services.py:457 apps/generation/services.py:505
+msgid "Обнаружены записи, не принадлежащие выбранному источнику данных."
+msgstr ""
+
+#: apps/generation/services.py:463
 msgid "Не выбрано ни одной записи для формирования документов."
 msgstr ""
 
-#: apps/generation/services.py:263
+#: apps/generation/services.py:632
+#, python-format
+msgid "Часть документов сформирована с ошибками: %(failed)d из %(total)d."
+msgstr ""
+
+#: apps/generation/services.py:639
 msgid "Ни один документ не был сформирован из-за ошибок валидации."
 msgstr ""
 
-#: apps/generation/views.py:38 templates/components/sidebar.html:36
+#: apps/generation/services.py:662
+msgid "Сбой при упаковке или сохранении результатов пакета генерации."
+msgstr ""
+
+#: apps/generation/services.py:678
+msgid "Генерация пакета была прервана до завершения."
+msgstr ""
+
+#: apps/generation/views.py:57 templates/components/sidebar.html:41
 #: templates/generation/detail.html:9 templates/generation/list.html:4
-#: templates/generation/list.html:9
+#: templates/generation/list.html:9 templates/generation/wizard.html:9
 msgid "История генераций"
 msgstr ""
 
-#: apps/generation/views.py:77 templates/generation/wizard.html:4
+#: apps/generation/views.py:97
+msgid "Недостаточно прав для использования выбранной схемы маппинга."
+msgstr ""
+
+#: apps/generation/views.py:112 templates/generation/wizard.html:4
 msgid "Мастер генерации документов"
 msgstr ""
 
-#: apps/generation/views.py:90
+#: apps/generation/views.py:126
 msgid "Необходимо выбрать схему маппинга."
 msgstr ""
 
-#: apps/generation/views.py:113
+#: apps/generation/views.py:154
 msgid "Не выбрано ни одной строки данных для генерации."
 msgstr ""
 
-#: apps/generation/views.py:125
+#: apps/generation/views.py:167
 #, python-format
-msgid ""
-"Пакетная генерация #%(batch_id)d завершена. Сформировано: %(success)d из "
-"%(total)d документов."
+msgid "Пакетная генерация #%(batch_id)d завершилась с ошибкой: ни один документ не сформирован."
 msgstr ""
 
-#: apps/generation/views.py:138
+#: apps/generation/views.py:175
 #, python-format
-msgid "Сбой при запуске генерации: %(err)s"
+msgid "Пакетная генерация #%(batch_id)d завершена частично: сформировано %(success)d из %(total)d (ошибок: %(failed)d)."
 msgstr ""
 
-#: apps/generation/views.py:158
+#: apps/generation/views.py:188
+#, python-format
+msgid "Пакетная генерация #%(batch_id)d завершена. Сформировано: %(success)d из %(total)d документов."
+msgstr ""
+
+#: apps/generation/views.py:204
+msgid "Произошла непредвиденная ошибка при запуске генерации документов."
+msgstr ""
+
+#: apps/generation/views.py:221
+msgid "Недостаточно прав для просмотра этого пакета генерации."
+msgstr ""
+
+#: apps/generation/views.py:248
 #, python-format
 msgid "Пакет генерации #%(id)d"
 msgstr ""
 
-#: apps/generation/views.py:172
+#: apps/generation/views.py:264
+msgid "Недостаточно прав для скачивания архива этого пакета генерации."
+msgstr ""
+
+#: apps/generation/views.py:275
 msgid "Архив документов не сформирован или отсутствует на сервере."
 msgstr ""
 
-#: apps/generation/views.py:188
+#: apps/generation/views.py:286
+msgid "Недостаточно прав для скачивания этого документа."
+msgstr ""
+
+#: apps/generation/views.py:293
 msgid "Файл документа не найден на сервере."
 msgstr ""
 
-#: apps/mapping/forms.py:18 templates/documents/list.html:27
-msgid "Активный шаблон"
+#: apps/mapping/forms.py:20 apps/mapping/models.py:19
+msgid "Название схемы маппинга"
 msgstr ""
 
-#: apps/mapping/forms.py:20
-msgid "Отображаются только активные версии шаблонов."
-msgstr ""
-
-#: apps/mapping/forms.py:26
-msgid "Отображаются только готовые наборы данных (CSV / XLSX)."
-msgstr ""
-
-#: apps/mapping/forms.py:36
+#: apps/mapping/forms.py:24
 msgid "Например: Маппинг договора подряда 2026"
 msgstr ""
 
-#: apps/mapping/forms.py:43
+#: apps/mapping/forms.py:27
+msgid "Если не заполнено, будет сформировано автоматически."
+msgstr ""
+
+#: apps/mapping/forms.py:34 templates/documents/list.html:56
+msgid "Активный шаблон"
+msgstr ""
+
+#: apps/mapping/forms.py:36
+msgid "Отображаются только активные версии шаблонов."
+msgstr ""
+
+#: apps/mapping/forms.py:42
+msgid "Отображаются только готовые наборы данных (CSV / XLSX)."
+msgstr ""
+
+#: apps/mapping/forms.py:53
 msgid "Необязательное описание схемы сопоставления..."
 msgstr ""
 
-#: apps/mapping/models.py:19
-msgid "Название схемы маппинга"
+#: apps/mapping/forms.py:76 apps/mapping/services.py:315
+#, python-format
+msgid "Маппинг: %(doc_type)s — %(data_source)s"
+msgstr ""
+
+#: apps/mapping/forms.py:83
+msgid "Укажите наименование схемы сопоставления."
 msgstr ""
 
 #: apps/mapping/models.py:20
 msgid "Понятное наименование конфигурации (например, Ведомость 2026)."
 msgstr ""
 
-#: apps/mapping/models.py:45 templates/mapping/list.html:39
+#: apps/mapping/models.py:45 templates/mapping/list.html:62
 msgid "Создал"
 msgstr ""
 
-#: apps/mapping/models.py:49 apps/mapping/models.py:83
+#: apps/mapping/models.py:49 apps/mapping/models.py:90
 msgid "Конфигурация маппинга"
 msgstr ""
 
@@ -609,162 +1203,217 @@ msgstr ""
 msgid "Конфигурации маппинга"
 msgstr ""
 
-#: apps/mapping/models.py:87 templates/mapping/create.html:99
-#: templates/mapping/detail.html:129
+#: apps/mapping/models.py:94 templates/mapping/create.html:199
+#: templates/mapping/detail.html:150
 msgid "Переменная шаблона"
 msgstr ""
 
-#: apps/mapping/models.py:88
+#: apps/mapping/models.py:95
 msgid "Имя плейсхолдера в DOCX (например, full_name, specialty)."
 msgstr ""
 
-#: apps/mapping/models.py:94
+#: apps/mapping/models.py:101
 msgid "Колонка источника"
 msgstr ""
 
-#: apps/mapping/models.py:95
+#: apps/mapping/models.py:102
 msgid "Название колонки в таблице данных."
 msgstr ""
 
-#: apps/mapping/models.py:101 templates/mapping/create.html:101
-#: templates/mapping/detail.html:131
+#: apps/mapping/models.py:108 templates/mapping/create.html:201
+#: templates/mapping/detail.html:152
 msgid "Значение по умолчанию"
 msgstr ""
 
-#: apps/mapping/models.py:102
+#: apps/mapping/models.py:109
 msgid "Подставляется, если значение в таблице пустое."
 msgstr ""
 
-#: apps/mapping/models.py:106
+#: apps/mapping/models.py:113 templates/mapping/create.html:234
 msgid "Обязательное поле"
 msgstr ""
 
-#: apps/mapping/models.py:107
-msgid ""
-"Если True, значение переменной не должно оставаться пустым при генерации."
+#: apps/mapping/models.py:114
+msgid "Если True, значение переменной не должно оставаться пустым при генерации."
 msgstr ""
 
-#: apps/mapping/models.py:111
+#: apps/mapping/models.py:118
 msgid "Правило сопоставления"
 msgstr ""
 
-#: apps/mapping/models.py:112
+#: apps/mapping/models.py:119
 msgid "Правила сопоставления"
 msgstr ""
 
-#: apps/mapping/services.py:47
-msgid ""
-"У вашей роли недостаточно прав для создания или изменения схем сопоставления."
-msgstr ""
-
-#: apps/mapping/services.py:125
+#: apps/mapping/services.py:148
 msgid "В конфигурации маппинга отсутствует ссылка на шаблон."
 msgstr ""
 
-#: apps/mapping/services.py:130
+#: apps/mapping/services.py:153
 #, python-format
 msgid "Шаблон «%(name)s» v%(ver)d не активен (текущий статус: %(status)s)."
 msgstr ""
 
-#: apps/mapping/services.py:139
+#: apps/mapping/services.py:162
 msgid "Файл шаблона отсутствует."
 msgstr ""
 
-#: apps/mapping/services.py:143
+#: apps/mapping/services.py:166
 msgid "В конфигурации маппинга отсутствует источник данных."
 msgstr ""
 
-#: apps/mapping/services.py:149
+#: apps/mapping/services.py:172
 #, python-format
-msgid ""
-"Источник данных «%(name)s» не готов к использованию (текущий статус: "
-"%(status)s)."
+msgid "Источник данных «%(name)s» не готов к использованию (текущий статус: %(status)s)."
 msgstr ""
 
-#: apps/mapping/services.py:166
+#: apps/mapping/services.py:189
 #, python-format
 msgid "Переменная шаблона «%(var)s» не имеет настроенного правила маппинга."
 msgstr ""
 
-#: apps/mapping/services.py:178
+#: apps/mapping/services.py:201
 #, python-format
-msgid ""
-"Переменная «%(var)s» сопоставлена с отсутствующей в источнике колонкой "
-"«%(col)s»."
+msgid "Переменная «%(var)s» сопоставлена с отсутствующей в источнике колонкой «%(col)s»."
 msgstr ""
 
-#: apps/mapping/services.py:185
+#: apps/mapping/services.py:210
 #, python-format
-msgid ""
-"Обязательная переменная «%(var)s» не имеет привязки к колонке или значения "
-"по умолчанию."
+msgid "Обязательная переменная «%(var)s» не имеет привязки к колонке или значения по умолчанию."
 msgstr ""
 
-#: apps/mapping/services.py:215
+#: apps/mapping/services.py:253
 #, python-format
 msgid "Строка %(row)d: отсутствует правило для переменной «%(var)s»."
 msgstr ""
 
-#: apps/mapping/services.py:238
+#: apps/mapping/services.py:276
 #, python-format
-msgid ""
-"Строка %(row)d: обязательное поле «%(var)s» (колонка «%(col)s») не заполнено."
+msgid "Строка %(row)d: обязательное поле «%(var)s» (колонка «%(col)s») не заполнено."
 msgstr ""
 
-#: apps/mapping/services.py:240
+#: apps/mapping/services.py:278
 msgid "по умолчанию"
 msgstr ""
 
-#: apps/mapping/views.py:38
-msgid "Схемы сопоставления полей"
+#: apps/mapping/services.py:365 apps/mapping/services.py:485
+#: apps/mapping/views.py:79
+msgid "Недостаточно прав для использования выбранного источника данных."
 msgstr ""
 
-#: apps/mapping/views.py:80 apps/mapping/views.py:98
-msgid "Новая схема маппинга"
+#: apps/mapping/services.py:481
+msgid "У вашей роли недостаточно прав для создания или изменения схем сопоставления."
 msgstr ""
 
-#: apps/mapping/views.py:136
+#: apps/mapping/services.py:494 apps/mapping/views.py:218
+#: apps/mapping/views.py:244
+msgid "Недостаточно прав для изменения этой схемы сопоставления."
+msgstr ""
+
+#: apps/mapping/services.py:555
+msgid "Недостаточно прав для удаления этой схемы сопоставления."
+msgstr ""
+
+#: apps/mapping/views.py:122
 #, python-format
 msgid "Конфигурация маппинга «%(name)s» успешно сохранена."
 msgstr ""
 
-#: apps/mapping/views.py:180
+#: apps/mapping/views.py:142 templates/mapping/list.html:9
+#: templates/mapping/list.html:54
+msgid "Схемы сопоставления полей"
+msgstr ""
+
+#: apps/mapping/views.py:193 apps/mapping/views.py:203
+msgid "Новая схема маппинга"
+msgstr ""
+
+#: apps/mapping/views.py:229 apps/mapping/views.py:248
+#: templates/mapping/create.html:4
+msgid "Редактирование схемы маппинга"
+msgstr ""
+
+#: apps/mapping/views.py:266
+msgid "Недостаточно прав для просмотра этой схемы маппинга."
+msgstr ""
+
+#: apps/mapping/views.py:295
+msgid "Недостаточно прав для удаления этой схемы маппинга."
+msgstr ""
+
+#: apps/mapping/views.py:301
 #, python-format
 msgid "Схема маппинга «%(name)s» успешно удалена."
 msgstr ""
 
-#: apps/templates_manager/forms.py:20
-msgid "Необязательно (по умолчанию берется имя файла)"
+#: apps/organizations/services.py:78 apps/organizations/services.py:112
+msgid "Изменять настройки организации может только администратор."
 msgstr ""
 
-#: apps/templates_manager/forms.py:38
+#: apps/organizations/views.py:33 templates/components/sidebar.html:88
+#: templates/organizations/settings.html:4
+#: templates/organizations/settings.html:9
+msgid "Настройки организации"
+msgstr ""
+
+#: apps/organizations/views.py:64
+msgid "Настройки организации успешно обновлены."
+msgstr ""
+
+#: apps/templates_manager/forms.py:24
+msgid "По умолчанию (из имени файла)"
+msgstr ""
+
+#: apps/templates_manager/forms.py:42
 msgid "Что изменилось в этой версии шаблона..."
 msgstr ""
 
-#: apps/templates_manager/forms.py:51
+#: apps/templates_manager/forms.py:78
 msgid "Пожалуйста, выберите DOCX-файл для загрузки."
 msgstr ""
 
-#: apps/templates_manager/models.py:31 templates/documents/detail.html:148
-#: templates/templates_manager/list.html:64
-msgid "Черновик"
-msgstr ""
-
-#: apps/templates_manager/models.py:32 templates/documents/detail.html:144
-#: templates/templates_manager/list.html:60
-msgid "Активен"
-msgstr ""
-
-#: apps/templates_manager/models.py:33 templates/documents/detail.html:152
+#: apps/templates_manager/forms.py:94 apps/templates_manager/models.py:43
 #: templates/templates_manager/list.html:68
-msgid "В архиве"
-msgstr ""
-
-#: apps/templates_manager/models.py:43 templates/templates_manager/list.html:26
 msgid "Тип документа"
 msgstr ""
 
-#: apps/templates_manager/models.py:47 templates/documents/detail.html:120
+#: apps/templates_manager/forms.py:95
+msgid "— Выберите тип —"
+msgstr ""
+
+#: apps/templates_manager/forms.py:101
+msgid "Или создайте новый тип документа"
+msgstr ""
+
+#: apps/templates_manager/forms.py:105
+msgid "Например: Трудовой договор"
+msgstr ""
+
+#: apps/templates_manager/forms.py:128
+msgid "Выберите существующий тип документа или укажите название нового типа."
+msgstr ""
+
+#: apps/templates_manager/forms.py:134
+msgid "Тип документа с таким названием уже существует. Выберите его из списка."
+msgstr ""
+
+#: apps/templates_manager/models.py:31 templates/documents/detail.html:157
+#: templates/templates_manager/list.html:103
+msgid "Черновик"
+msgstr ""
+
+#: apps/templates_manager/models.py:32 templates/accounts/user_list.html:170
+#: templates/documents/detail.html:153 templates/templates_manager/list.html:99
+msgid "Активен"
+msgstr ""
+
+#: apps/templates_manager/models.py:33 templates/documents/detail.html:161
+#: templates/templates_manager/list.html:107
+msgid "В архиве"
+msgstr ""
+
+#: apps/templates_manager/models.py:47 templates/documents/detail.html:129
+#: templates/templates_manager/upload.html:84
 msgid "Название шаблона"
 msgstr ""
 
@@ -780,8 +1429,7 @@ msgstr ""
 msgid "Файл шаблона в формате DOCX с Jinja2-переменными."
 msgstr ""
 
-#: apps/templates_manager/models.py:57 templates/documents/detail.html:119
-#: templates/templates_manager/list.html:27
+#: apps/templates_manager/models.py:57 templates/documents/detail.html:128
 msgid "Версия"
 msgstr ""
 
@@ -789,8 +1437,8 @@ msgstr ""
 msgid "Порядковый номер версии шаблона."
 msgstr ""
 
-#: apps/templates_manager/models.py:74 templates/documents/detail.html:122
-#: templates/templates_manager/list.html:29
+#: apps/templates_manager/models.py:74 templates/documents/detail.html:131
+#: templates/templates_manager/list.html:70
 msgid "Обнаруженные переменные"
 msgstr ""
 
@@ -798,129 +1446,136 @@ msgstr ""
 msgid "Список плейсхолдеров, извлечённых из шаблона."
 msgstr ""
 
-#: apps/templates_manager/models.py:80 apps/templates_manager/views.py:31
+#: apps/templates_manager/models.py:80 apps/templates_manager/views.py:68
 #: templates/documents/detail.html:4 templates/templates_manager/list.html:4
 msgid "Шаблоны документов"
 msgstr ""
 
-#: apps/templates_manager/services.py:75
-#, python-format
-msgid "Размер файла превышает максимально допустимый лимит (%(max_mb)d МБ)."
-msgstr ""
-
-#: apps/templates_manager/services.py:80
-msgid "Загруженный файл пуст."
-msgstr ""
-
-#: apps/templates_manager/services.py:89
+#: apps/templates_manager/services.py:72
 #, python-format
 msgid "Недопустимое расширение файла '%(ext)s'. Разрешены только файлы .docx."
 msgstr ""
 
-#: apps/templates_manager/services.py:102
-msgid "Файл не является корректным DOCX-документом (неверная сигнатура ZIP)."
-msgstr ""
-
-#: apps/templates_manager/services.py:113
-msgid "Файл повреждён или не является валидным ZIP-архивом."
+#: apps/templates_manager/services.py:116
+msgid "Синтаксическая ошибка в Jinja2-разметке шаблона DOCX."
 msgstr ""
 
 #: apps/templates_manager/services.py:121
+msgid "Не удалось проверить шаблон DOCX. Проверьте корректность файла."
+msgstr ""
+
+#: apps/templates_manager/services.py:177
+#: apps/templates_manager/services.py:234
+msgid "У вашей роли недостаточно прав для загрузки шаблонов."
+msgstr ""
+
+#: apps/templates_manager/services.py:186
+msgid "Выберите тип документа или укажите название нового типа."
+msgstr ""
+
+#: apps/templates_manager/services.py:303
+msgid "У вашей роли недостаточно прав для активации шаблонов."
+msgstr ""
+
+#: apps/templates_manager/services.py:338
+msgid "У вашей роли недостаточно прав для архивации шаблонов."
+msgstr ""
+
+#: apps/templates_manager/views.py:35
 #, python-format
-msgid "Архив шаблона повреждён (ошибка в элементе '%(name)s')."
+msgid "Шаблон «%(name)s» v%(ver)d успешно загружен. Обнаружено переменных: %(count)d (%(sample)s)."
 msgstr ""
 
-#: apps/templates_manager/services.py:131
-msgid ""
-"Файл не является документом Word DOCX: отсутствует компонент word/"
-"document.xml."
-msgstr ""
-
-#: apps/templates_manager/services.py:143
+#: apps/templates_manager/views.py:43
 #, python-format
-msgid "В архиве обнаружен недопустимый файл '%(name)s'."
+msgid "Шаблон «%(name)s» v%(ver)d успешно загружен. В документе не обнаружено переменных."
 msgstr ""
 
-#: apps/templates_manager/services.py:150
-msgid "Общий распакованный объём документа превышает лимит безопасности."
+#: apps/templates_manager/views.py:89 templates/templates_manager/upload.html:4
+#: templates/templates_manager/upload.html:16
+#: templates/templates_manager/upload.html:27
+msgid "Загрузить DOCX-шаблон"
 msgstr ""
 
-#: apps/templates_manager/services.py:156
-msgid "Обнаружен аномальный коэффициент сжатия (возможная zip-бомба)."
+#: apps/templates_manager/views.py:119 apps/templates_manager/views.py:159
+msgid "Произошла непредвиденная ошибка при обработке файла шаблона."
 msgstr ""
 
-#: apps/templates_manager/services.py:161
-#, python-format
-msgid "Не удалось прочитать DOCX архив: %(err)s"
-msgstr ""
-
-#: apps/templates_manager/services.py:197
-#, python-format
-msgid "Синтаксическая ошибка в Jinja2-разметке шаблона DOCX: %(err)s"
-msgstr ""
-
-#: apps/templates_manager/views.py:86
-#, python-format
-msgid ""
-"Шаблон «%(name)s» v%(ver)d успешно загружен. Обнаружено переменных: "
-"%(count)d (%(sample)s)."
-msgstr ""
-
-#: apps/templates_manager/views.py:99
-#, python-format
-msgid ""
-"Шаблон «%(name)s» v%(ver)d успешно загружен. В документе не обнаружено "
-"переменных."
-msgstr ""
-
-#: apps/templates_manager/views.py:109
-#, python-format
-msgid "Произошла непредвиденная ошибка при обработке файла: %(err)s"
-msgstr ""
-
-#: apps/templates_manager/views.py:124
+#: apps/templates_manager/views.py:174
 #, python-format
 msgid "Шаблон «%(name)s» v%(ver)d активирован."
 msgstr ""
 
-#: apps/templates_manager/views.py:139
+#: apps/templates_manager/views.py:194
 #, python-format
 msgid "Шаблон «%(name)s» v%(ver)d перемещён в архив."
 msgstr ""
 
-#: apps/templates_manager/views.py:152
+#: apps/templates_manager/views.py:216
 msgid "Файл шаблона не найден на диске."
+msgstr ""
+
+#: templates/403.html:4
+msgid "Доступ запрещён (403)"
+msgstr ""
+
+#: templates/403.html:14 templates/403.html:33
+msgid "Доступ запрещён"
+msgstr ""
+
+#: templates/403.html:16
+msgid "У вашей учётной записи недостаточно прав для просмотра этой страницы или выполнения выбранного действия."
+msgstr ""
+
+#: templates/403.html:19 templates/404.html:19
+msgid "Вернуться на главную"
+msgstr ""
+
+#: templates/403.html:35
+msgid "У вас нет прав для доступа к запрашиваемому ресурсу."
+msgstr ""
+
+#: templates/403.html:37
+msgid "Войти в систему"
+msgstr ""
+
+#: templates/404.html:4
+msgid "Страница не найдена (404)"
+msgstr ""
+
+#: templates/404.html:14 templates/404.html:33
+msgid "Страница не найдена"
+msgstr ""
+
+#: templates/404.html:16
+msgid "Запрашиваемый объект или раздел не существует или был удалён."
+msgstr ""
+
+#: templates/404.html:35
+msgid "Запрашиваемая страница не существует."
+msgstr ""
+
+#: templates/404.html:37
+msgid "Перейти ко входу"
 msgstr ""
 
 #: templates/accounts/login.html:4
 msgid "Вход в систему"
 msgstr ""
 
-#: templates/accounts/login.html:47
+#: templates/accounts/login.html:17
 msgid "Вход в Flowdow"
 msgstr ""
 
-#: templates/accounts/login.html:48 templates/base.html:7
+#: templates/accounts/login.html:18 templates/base.html:7
 msgid "Автоматизация подготовки документов"
 msgstr ""
 
-#: templates/accounts/login.html:53
-msgid "Неверное имя пользователя или пароль. Попробуйте еще раз."
-msgstr ""
-
-#: templates/accounts/login.html:60
-msgid "Имя пользователя"
-msgstr ""
-
-#: templates/accounts/login.html:65
-msgid "Пароль"
-msgstr ""
-
-#: templates/accounts/login.html:70
+#: templates/accounts/login.html:51
 msgid "Войти"
 msgstr ""
 
-#: templates/accounts/login.html:75
+#: templates/accounts/login.html:56 templates/core/setup.html:145
 msgid "Self-hosted платформа"
 msgstr ""
 
@@ -928,137 +1583,691 @@ msgstr ""
 msgid "Профиль пользователя"
 msgstr ""
 
-#: templates/accounts/profile.html:11
+#: templates/accounts/profile.html:12
+msgid "Личные данные учётной записи и контактная информация."
+msgstr ""
+
+#: templates/accounts/profile.html:21
 msgid "Данные профиля"
 msgstr ""
 
-#: templates/accounts/profile.html:19
+#: templates/accounts/profile.html:37 templates/accounts/user_form.html:85
 msgid "Имя"
 msgstr ""
 
-#: templates/accounts/profile.html:23
+#: templates/accounts/profile.html:44 templates/accounts/user_form.html:93
 msgid "Фамилия"
 msgstr ""
 
-#: templates/accounts/profile.html:27
+#: templates/accounts/profile.html:51 templates/accounts/user_form.html:69
 msgid "Email"
 msgstr ""
 
-#: templates/accounts/profile.html:31
+#: templates/accounts/profile.html:58 templates/accounts/user_form.html:101
 msgid "Должность"
 msgstr ""
 
-#: templates/accounts/profile.html:35 templates/organizations/settings.html:34
+#: templates/accounts/profile.html:65 templates/accounts/user_form.html:109
+#: templates/organizations/settings.html:66
 msgid "Телефон"
 msgstr ""
 
-#: templates/accounts/profile.html:42
+#: templates/accounts/profile.html:75 templates/accounts/user_form.html:150
+#: templates/mapping/create.html:255
 msgid "Сохранить изменения"
 msgstr ""
 
-#: templates/base.html:35
-msgid "Работает на"
+#: templates/accounts/user_form.html:7
+#: templates/accounts/user_password_reset.html:7
+#: templates/data_sources/detail.html:7 templates/data_sources/upload.html:7
+#: templates/documents/create.html:7 templates/documents/detail.html:7
+#: templates/generation/detail.html:7 templates/generation/wizard.html:7
+#: templates/mapping/create.html:7 templates/mapping/detail.html:7
+#: templates/templates_manager/upload.html:7
+msgid "Навигационная цепочка"
 msgstr ""
 
-#: templates/components/navbar.html:7
-msgid "Обзор"
+#: templates/accounts/user_form.html:20
+msgid "Редактирование учётной записи"
 msgstr ""
 
-#: templates/components/navbar.html:14
-msgid "Сменить язык"
+#: templates/accounts/user_form.html:22
+msgid "Создание учётной записи"
 msgstr ""
 
-#: templates/components/navbar.html:58
-msgid "Вы вошли как"
+#: templates/accounts/user_form.html:25
+msgid "Заполните профиль сотрудника и задайте его роль в системе."
 msgstr ""
 
-#: templates/components/navbar.html:64
-msgid "Мой профиль"
+#: templates/accounts/user_form.html:30 templates/accounts/user_list.html:191
+msgid "Сбросить пароль"
 msgstr ""
 
-#: templates/components/navbar.html:69 templates/organizations/settings.html:4
-msgid "Настройки организации"
+#: templates/accounts/user_form.html:42
+msgid "Параметры учётной записи"
 msgstr ""
 
-#: templates/components/navbar.html:77 templates/components/sidebar.html:59
-msgid "Выйти"
+#: templates/accounts/user_form.html:60
+msgid "Логин (username)"
 msgstr ""
 
-#: templates/components/sidebar.html:12
-msgid "Операции"
+#: templates/accounts/user_form.html:77
+msgid "Роль в системе"
 msgstr ""
 
-#: templates/components/sidebar.html:16 templates/core/dashboard.html:4
-msgid "Панель управления"
+#: templates/accounts/user_form.html:137
+msgid "Учётная запись активна (вход разрешён)"
 msgstr ""
 
-#: templates/components/sidebar.html:20
-msgid "Документы"
+#: templates/accounts/user_form.html:147
+#: templates/accounts/user_password_reset.html:61
+#: templates/components/confirm_modal.html:25
+#: templates/data_sources/upload.html:115 templates/documents/create.html:66
+#: templates/documents/detail.html:323 templates/generation/wizard.html:277
+#: templates/mapping/create.html:261
+#: templates/templates_manager/upload.html:110
+msgid "Отмена"
 msgstr ""
 
-#: templates/components/sidebar.html:24 templates/documents/list.html:64
-msgid "Шаблоны"
+#: templates/accounts/user_form.html:150
+msgid "Создать пользователя"
 msgstr ""
 
-#: templates/components/sidebar.html:32 templates/mapping/list.html:4
-msgid "Сопоставление полей"
+#: templates/accounts/user_form.html:163
+msgid "Справка по ролям"
 msgstr ""
 
-#: templates/components/sidebar.html:40
-msgid "Конфигурация"
+#: templates/accounts/user_form.html:169
+msgid "Полный доступ ко всем операциям, пользователям, журналу аудита и настройкам организации."
 msgstr ""
 
-#: templates/components/sidebar.html:44
-msgid "Настройки"
+#: templates/accounts/user_form.html:173
+msgid "Видит все таблицы, схемы сопоставления и генерации в организации, а также журнал аудита."
 msgstr ""
 
-#: templates/core/dashboard.html:15 templates/templates_manager/list.html:9
-msgid "DOCX Шаблоны"
+#: templates/accounts/user_form.html:177
+msgid "Управляет шаблонами и работает только со своими источниками данных, маппингами и генерациями."
 msgstr ""
 
-#: templates/core/dashboard.html:39
-msgid "Запуски генераций"
+#: templates/accounts/user_form.html:181
+msgid "Только просмотр типов документов и перечня шаблонов без доступа к данным и генерации."
 msgstr ""
 
-#: templates/core/dashboard.html:62
-msgid "Последние генерации"
+#: templates/accounts/user_list.html:10
+msgid "Управление учётными записями сотрудников и уровнем доступа в организации."
 msgstr ""
 
-#: templates/core/dashboard.html:63
-msgid "Смотреть все"
+#: templates/accounts/user_list.html:15
+msgid "Добавить пользователя"
 msgstr ""
 
-#: templates/core/dashboard.html:70 templates/generation/list.html:36
-#: templates/mapping/list.html:36
-msgid "Шаблон"
+#: templates/accounts/user_list.html:28
+msgid "Всего пользователей"
 msgstr ""
 
-#: templates/core/dashboard.html:72
-msgid "Записи"
+#: templates/accounts/user_list.html:39
+msgid "Активных"
 msgstr ""
 
-#: templates/core/dashboard.html:73 templates/generation/list.html:40
-msgid "Дата запуска"
+#: templates/accounts/user_list.html:50
+msgid "Администраторов"
 msgstr ""
 
-#: templates/core/dashboard.html:93 templates/generation/list.html:117
-msgid "Генерации документов пока не производились."
+#: templates/accounts/user_list.html:61
+msgid "Заблокированных"
 msgstr ""
 
-#: templates/core/dashboard.html:107
-msgid "Журнал аудита"
+#: templates/accounts/user_list.html:72 templates/audit/list.html:25
+msgid "Поиск"
 msgstr ""
 
-#: templates/core/dashboard.html:117 templates/generation/detail.html:37
+#: templates/accounts/user_list.html:73
+msgid "Логин, ФИО, email или должность..."
+msgstr ""
+
+#: templates/accounts/user_list.html:76 templates/accounts/user_list.html:122
+msgid "Роль"
+msgstr ""
+
+#: templates/accounts/user_list.html:78
+msgid "Все роли"
+msgstr ""
+
+#: templates/accounts/user_list.html:87 templates/audit/list.html:49
+#: templates/templates_manager/list.html:41
+msgid "Все"
+msgstr ""
+
+#: templates/accounts/user_list.html:88
+msgid "Активные"
+msgstr ""
+
+#: templates/accounts/user_list.html:89
+msgid "Заблокированные"
+msgstr ""
+
+#: templates/accounts/user_list.html:94 templates/data_sources/list.html:41
+#: templates/documents/list.html:36 templates/generation/list.html:41
+#: templates/mapping/list.html:32
+msgid "Найти"
+msgstr ""
+
+#: templates/accounts/user_list.html:97 templates/data_sources/list.html:44
+#: templates/generation/list.html:44 templates/templates_manager/list.html:52
+msgid "Сбросить фильтры"
+msgstr ""
+
+#: templates/accounts/user_list.html:111 templates/accounts/user_list.html:116
+msgid "Учётные записи сотрудников"
+msgstr ""
+
+#: templates/accounts/user_list.html:113 templates/data_sources/list.html:60
+#: templates/documents/detail.html:121 templates/generation/list.html:60
+#: templates/mapping/list.html:51
+msgid "Всего:"
+msgstr ""
+
+#: templates/accounts/user_list.html:120 templates/audit/list.html:47
+#: templates/audit/list.html:99
+msgid "Пользователь"
+msgstr ""
+
+#: templates/accounts/user_list.html:121
+msgid "Должность и контакты"
+msgstr ""
+
+#: templates/accounts/user_list.html:124
+msgid "Последний вход"
+msgstr ""
+
+#: templates/accounts/user_list.html:125 templates/core/dashboard.html:241
+#: templates/data_sources/list.html:72 templates/documents/detail.html:133
+#: templates/documents/list.html:59 templates/generation/list.html:73
+#: templates/mapping/list.html:63 templates/templates_manager/list.html:72
+msgid "Действия"
+msgstr ""
+
+#: templates/accounts/user_list.html:140
+msgid "Вы"
+msgstr ""
+
+#: templates/accounts/user_list.html:143
+msgid "Суперпользователь"
+msgstr ""
+
+#: templates/accounts/user_list.html:174
+msgid "Заблокирован"
+msgstr ""
+
+#: templates/accounts/user_list.html:182
+msgid "Не входил"
+msgstr ""
+
+#: templates/accounts/user_list.html:188 templates/mapping/detail.html:35
+msgid "Редактировать"
+msgstr ""
+
+#: templates/accounts/user_list.html:198 templates/accounts/user_list.html:199
+#: templates/accounts/user_list.html:204
+msgid "Заблокировать"
+msgstr ""
+
+#: templates/accounts/user_list.html:198 templates/accounts/user_list.html:199
+#: templates/accounts/user_list.html:204 templates/documents/detail.html:196
+#: templates/templates_manager/list.html:140
+msgid "Активировать"
+msgstr ""
+
+#: templates/accounts/user_list.html:202
+msgid "Блокировка пользователя"
+msgstr ""
+
+#: templates/accounts/user_list.html:202
+msgid "Активация пользователя"
+msgstr ""
+
+#: templates/accounts/user_list.html:203
+#, python-format
+msgid "Заблокировать вход в систему для пользователя @%(uname)s?"
+msgstr ""
+
+#: templates/accounts/user_list.html:203
+#, python-format
+msgid "Восстановить доступ в систему для пользователя @%(uname)s?"
+msgstr ""
+
+#: templates/accounts/user_list.html:212
+msgid "Только суперпользователь"
+msgstr ""
+
+#: templates/accounts/user_list.html:220
+msgid "Пользователи по заданному фильтру не найдены."
+msgstr ""
+
+#: templates/accounts/user_password_reset.html:18
+msgid "Сброс пароля пользователя"
+msgstr ""
+
+#: templates/accounts/user_password_reset.html:20
+#, python-format
+msgid "Задайте новый пароль для учётной записи %(fullname)s."
+msgstr ""
+
+#: templates/accounts/user_password_reset.html:30
+msgid "Новый пароль доступа"
+msgstr ""
+
+#: templates/accounts/user_password_reset.html:63
+msgid "Обновить пароль"
+msgstr ""
+
+#: templates/audit/list.html:10
+msgid "История событий безопасности, изменений настроек, пользователей и операций с документами."
+msgstr ""
+
+#: templates/audit/list.html:15
+msgid "Экспорт в CSV"
+msgstr ""
+
+#: templates/audit/list.html:29 templates/audit/list.html:100
+#: templates/generation/detail.html:164
+msgid "Действие"
+msgstr ""
+
+#: templates/audit/list.html:31
+msgid "Все действия"
+msgstr ""
+
+#: templates/audit/list.html:38 templates/audit/list.html:101
+msgid "Ресурс"
+msgstr ""
+
+#: templates/audit/list.html:40
+msgid "Все ресурсы"
+msgstr ""
+
+#: templates/audit/list.html:50 templates/audit/list.html:115
+#: templates/audit/list.html:145 templates/core/dashboard.html:313
+#: templates/generation/detail.html:58
 msgid "Система"
 msgstr ""
 
-#: templates/core/dashboard.html:117
-msgid "назад"
+#: templates/audit/list.html:61
+msgid "С даты"
 msgstr ""
 
-#: templates/core/dashboard.html:123
+#: templates/audit/list.html:65
+msgid "По дату"
+msgstr ""
+
+#: templates/audit/list.html:73
+msgid "Сбросить"
+msgstr ""
+
+#: templates/audit/list.html:77
+msgid "Применить фильтры"
+msgstr ""
+
+#: templates/audit/list.html:89 templates/audit/list.html:94
+msgid "Записи журнала аудита"
+msgstr ""
+
+#: templates/audit/list.html:91
+msgid "событий"
+msgstr ""
+
+#: templates/audit/list.html:98 templates/mapping/create.html:149
+msgid "Дата и время"
+msgstr ""
+
+#: templates/audit/list.html:102
+msgid "IP-адрес"
+msgstr ""
+
+#: templates/audit/list.html:103
+msgid "Детали"
+msgstr ""
+
+#: templates/audit/list.html:141
+msgid "Показать детали события"
+msgstr ""
+
+#: templates/audit/list.html:142
+msgid "Показать детали JSON для события"
+msgstr ""
+
+#: templates/audit/list.html:147
+msgid "JSON"
+msgstr ""
+
+#: templates/audit/list.html:158
+msgid "События аудита по выбранным фильтрам не найдены."
+msgstr ""
+
+#: templates/audit/list.html:175 templates/audit/list.html:182
+#: templates/components/confirm_modal.html:18
+#: templates/components/messages.html:10 templates/components/sidebar.html:16
+#: templates/documents/detail.html:255
+msgid "Закрыть"
+msgstr ""
+
+#: templates/base.html:22
+msgid "Перейти к содержимому"
+msgstr ""
+
+#: templates/base.html:37
+msgid "Работает на"
+msgstr ""
+
+#: templates/components/confirm_modal.html:8
+#: templates/components/confirm_modal.html:16
+msgid "Подтверждение действия"
+msgstr ""
+
+#: templates/components/confirm_modal.html:9
+#: templates/components/confirm_modal.html:30
+msgid "Подтвердить"
+msgstr ""
+
+#: templates/components/lang_switcher.html:9
+msgid "Сменить язык"
+msgstr ""
+
+#: templates/components/lang_switcher.html:12
+msgid "Язык интерфейса:"
+msgstr ""
+
+#: templates/components/navbar.html:12
+msgid "Меню"
+msgstr ""
+
+#: templates/components/navbar.html:16
+msgid "Обзор"
+msgstr ""
+
+#: templates/components/navbar.html:39
+msgid "Аккаунт"
+msgstr ""
+
+#: templates/components/navbar.html:43
+msgid "Вы вошли как"
+msgstr ""
+
+#: templates/components/navbar.html:67 templates/components/sidebar.html:107
+msgid "Выйти"
+msgstr ""
+
+#: templates/components/pagination.html:3
+msgid "Постраничная навигация"
+msgstr ""
+
+#: templates/components/pagination.html:5
+#, python-format
+msgid "Показано: %(start)s–%(end)s из %(total)s (страница %(current)s из %(pages)s)"
+msgstr ""
+
+#: templates/components/pagination.html:10
+msgid "Первая страница"
+msgstr ""
+
+#: templates/components/pagination.html:10
+msgid "Первая"
+msgstr ""
+
+#: templates/components/pagination.html:13
+#: templates/components/pagination.html:17
+msgid "Предыдущая"
+msgstr ""
+
+#: templates/components/pagination.html:26
+#: templates/components/pagination.html:32
+msgid "Следующая"
+msgstr ""
+
+#: templates/components/pagination.html:29
+msgid "Последняя страница"
+msgstr ""
+
+#: templates/components/pagination.html:29
+msgid "Последняя"
+msgstr ""
+
+#: templates/components/sidebar.html:20
+msgid "Основная навигация"
+msgstr ""
+
+#: templates/components/sidebar.html:27 templates/core/dashboard.html:24
+msgid "Создать документы"
+msgstr ""
+
+#: templates/components/sidebar.html:32
+msgid "Работа"
+msgstr ""
+
+#: templates/components/sidebar.html:46
+msgid "Ресурсы"
+msgstr ""
+
+#: templates/components/sidebar.html:50
+msgid "Шаблоны DOCX"
+msgstr ""
+
+#: templates/components/sidebar.html:65 templates/mapping/create.html:9
+#: templates/mapping/detail.html:9 templates/mapping/list.html:4
+msgid "Сопоставление полей"
+msgstr ""
+
+#: templates/components/sidebar.html:71
+msgid "Администрирование"
+msgstr ""
+
+#: templates/core/dashboard.html:10
+msgid "Обзор рабочих ресурсов, быстрый запуск генерации и последние результаты."
+msgstr ""
+
+#: templates/core/dashboard.html:16 templates/documents/list.html:99
+msgid "Шаблоны"
+msgstr ""
+
+#: templates/core/dashboard.html:20 templates/core/dashboard.html:139
+#: templates/data_sources/list.html:16
+msgid "Загрузить таблицу"
+msgstr ""
+
+#: templates/core/dashboard.html:34
+msgid "Режим только для просмотра"
+msgstr ""
+
+#: templates/core/dashboard.html:35
+msgid "Ваша учётная запись имеет права наблюдателя и может просматривать каталог типов документов и версий шаблонов."
+msgstr ""
+
+#: templates/core/dashboard.html:61 templates/templates_manager/list.html:9
+#: templates/templates_manager/upload.html:9
+msgid "DOCX Шаблоны"
+msgstr ""
+
+#: templates/core/dashboard.html:88
+msgid "Запуски генераций"
+msgstr ""
+
+#: templates/core/dashboard.html:101
+msgid "Быстрый старт: от шаблона до готовых документов"
+msgstr ""
+
+#: templates/core/dashboard.html:104
+msgid "Пошаговая подготовка"
+msgstr ""
+
+#: templates/core/dashboard.html:112
+msgid "DOCX-шаблон"
+msgstr ""
+
+#: templates/core/dashboard.html:114 templates/core/dashboard.html:131
+#: templates/core/dashboard.html:148 templates/core/dashboard.html:165
+msgid "Готово"
+msgstr ""
+
+#: templates/core/dashboard.html:116 templates/core/dashboard.html:133
+#: templates/core/dashboard.html:150
+msgid "Ожидает"
+msgstr ""
+
+#: templates/core/dashboard.html:119
+msgid "Загрузите Word-файл с переменными вида {{ full_name }}."
+msgstr ""
+
+#: templates/core/dashboard.html:122
+msgid "Управление шаблонами"
+msgstr ""
+
+#: templates/core/dashboard.html:122 templates/templates_manager/list.html:20
+#: templates/templates_manager/upload.html:10
+msgid "Загрузить шаблон"
+msgstr ""
+
+#: templates/core/dashboard.html:129
+msgid "Таблица данных"
+msgstr ""
+
+#: templates/core/dashboard.html:136
+msgid "Импортируйте файл CSV или Excel (.xlsx) со строками."
+msgstr ""
+
+#: templates/core/dashboard.html:139
+msgid "Открыть таблицы"
+msgstr ""
+
+#: templates/core/dashboard.html:146
+msgid "Связи полей"
+msgstr ""
+
+#: templates/core/dashboard.html:153
+msgid "Свяжите переменные шаблона с колонками таблицы."
+msgstr ""
+
+#: templates/core/dashboard.html:156
+msgid "Настроить ещё"
+msgstr ""
+
+#: templates/core/dashboard.html:156 templates/data_sources/list.html:124
+#: templates/documents/detail.html:29 templates/documents/detail.html:200
+#: templates/documents/list.html:94 templates/templates_manager/list.html:133
+msgid "Настроить сопоставление"
+msgstr ""
+
+#: templates/core/dashboard.html:163
+msgid "Готовые файлы"
+msgstr ""
+
+#: templates/core/dashboard.html:167
+msgid "Финал"
+msgstr ""
+
+#: templates/core/dashboard.html:170
+msgid "Выберите строки таблицы и скачайте пакет DOCX или ZIP."
+msgstr ""
+
+#: templates/core/dashboard.html:173
+msgid "Открыть мастер"
+msgstr ""
+
+#: templates/core/dashboard.html:187
+msgid "Быстрый запуск по готовым схемам"
+msgstr ""
+
+#: templates/core/dashboard.html:189
+msgid "Все схемы"
+msgstr ""
+
+#: templates/core/dashboard.html:206
+msgid "Сформировать"
+msgstr ""
+
+#: templates/core/dashboard.html:208 templates/mapping/list.html:103
+msgid "Редактировать схему"
+msgstr ""
+
+#: templates/core/dashboard.html:228 templates/core/dashboard.html:232
+msgid "Последние генерации"
+msgstr ""
+
+#: templates/core/dashboard.html:230 templates/core/dashboard.html:303
+msgid "Смотреть все"
+msgstr ""
+
+#: templates/core/dashboard.html:237 templates/generation/list.html:68
+#: templates/mapping/list.html:59 templates/templates_manager/list.html:67
+msgid "Шаблон"
+msgstr ""
+
+#: templates/core/dashboard.html:239
+msgid "Записи"
+msgstr ""
+
+#: templates/core/dashboard.html:240 templates/generation/list.html:72
+msgid "Дата запуска"
+msgstr ""
+
+#: templates/core/dashboard.html:265 templates/generation/list.html:138
+msgid "Детали пакета"
+msgstr ""
+
+#: templates/core/dashboard.html:269 templates/generation/list.html:142
+msgid "Скачать ZIP архив"
+msgstr ""
+
+#: templates/core/dashboard.html:269 templates/generation/list.html:142
+msgid "Скачать ZIP архив пакета"
+msgstr ""
+
+#: templates/core/dashboard.html:280 templates/generation/list.html:153
+msgid "Генерации документов пока не производились."
+msgstr ""
+
+#: templates/core/dashboard.html:282 templates/generation/list.html:156
+msgid "Запустить первую генерацию"
+msgstr ""
+
+#: templates/core/dashboard.html:313
+#, python-format
+msgid "%(elapsed)s назад"
+msgstr ""
+
+#: templates/core/dashboard.html:319
 msgid "Журнал аудита пуст."
+msgstr ""
+
+#: templates/core/setup.html:16
+msgid "Первичная настройка Flowdow"
+msgstr ""
+
+#: templates/core/setup.html:19
+msgid "Сервер ожидает подтверждения прав на первоначальную настройку"
+msgstr ""
+
+#: templates/core/setup.html:21
+msgid "Укажите организацию и создайте учётную запись первого администратора"
+msgstr ""
+
+#: templates/core/setup.html:31
+msgid "Доступ с сетевого адреса ограничен"
+msgstr ""
+
+#: templates/core/setup.html:34
+msgid "Первичная настройка разрешена только локально с компьютера-сервера (http://127.0.0.1). Откройте приложение на сервере для завершения инициализации."
+msgstr ""
+
+#: templates/core/setup.html:40
+msgid "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)."
+msgstr ""
+
+#: templates/core/setup.html:65
+msgid "Подтвердить токен"
+msgstr ""
+
+#: templates/core/setup.html:139
+msgid "Завершить настройку и войти"
 msgstr ""
 
 #: templates/data_sources/detail.html:21
@@ -1066,188 +2275,184 @@ msgid "Лист:"
 msgstr ""
 
 #: templates/data_sources/detail.html:32
+msgid "Создать сопоставление"
+msgstr ""
+
+#: templates/data_sources/detail.html:38
 msgid "Скачать файл"
 msgstr ""
 
-#: templates/data_sources/detail.html:38 templates/data_sources/detail.html:244
-#: templates/data_sources/list.html:102 templates/data_sources/list.html:128
-#: templates/mapping/detail.html:33 templates/mapping/detail.html:206
-#: templates/mapping/list.html:81 templates/mapping/list.html:106
-msgid "Удалить"
-msgstr ""
-
-#: templates/data_sources/detail.html:49
-msgid "Ошибка импорта данных"
-msgstr ""
-
-#: templates/data_sources/detail.html:50
-msgid "Произошла неизвестная ошибка при чтении файла."
-msgstr ""
-
-#: templates/data_sources/detail.html:64
-msgid "Формат данных"
-msgstr ""
-
-#: templates/data_sources/detail.html:81
-msgid "Сбой"
-msgstr ""
-
-#: templates/data_sources/detail.html:84
-msgid "Статус источника"
-msgstr ""
-
-#: templates/data_sources/detail.html:96
-msgid "Строк данных"
-msgstr ""
-
-#: templates/data_sources/detail.html:108 templates/data_sources/list.html:39
-msgid "Колонок"
-msgstr ""
-
-#: templates/data_sources/detail.html:119
-msgid "Распознанные колонки таблицы"
-msgstr ""
-
-#: templates/data_sources/detail.html:121
-msgid "колонок"
-msgstr ""
-
-#: templates/data_sources/detail.html:133
-msgid "Колонки не обнаружены."
-msgstr ""
-
-#: templates/data_sources/detail.html:143
-msgid "Записи источника данных"
-msgstr ""
-
-#: templates/data_sources/detail.html:147
-msgid "Показано:"
-msgstr ""
-
-#: templates/data_sources/detail.html:147
-#: templates/data_sources/detail.html:186
-msgid "из"
-msgstr ""
-
-#: templates/data_sources/detail.html:174
-msgid "В данном источнике отсутствуют записи данных."
-msgstr ""
-
-#: templates/data_sources/detail.html:186
-msgid "Страница"
-msgstr ""
-
-#: templates/data_sources/detail.html:191
-msgid "Первая"
-msgstr ""
-
-#: templates/data_sources/detail.html:194
-#: templates/data_sources/detail.html:198
-msgid "Предыдущая"
-msgstr ""
-
-#: templates/data_sources/detail.html:207
-#: templates/data_sources/detail.html:213
-msgid "Следующая"
-msgstr ""
-
-#: templates/data_sources/detail.html:210
-msgid "Последняя"
-msgstr ""
-
-#: templates/data_sources/detail.html:228 templates/data_sources/list.html:115
+#: templates/data_sources/detail.html:46 templates/data_sources/list.html:143
 msgid "Удаление источника данных"
 msgstr ""
 
-#: templates/data_sources/detail.html:233
-msgid "Вы уверены, что хотите безвозвратно удалить источник данных"
+#: templates/data_sources/detail.html:47
+#, python-format
+msgid "Вы уверены, что хотите безвозвратно удалить источник данных «%(name)s»?"
 msgstr ""
 
-#: templates/data_sources/detail.html:236
-msgid "Будут удалены все"
+#: templates/data_sources/detail.html:48
+#, python-format
+msgid "Будут удалены все %(count)s записей и физический файл таблицы."
 msgstr ""
 
-#: templates/data_sources/detail.html:236
-msgid "записей и физический файл таблицы."
+#: templates/data_sources/detail.html:49 templates/data_sources/detail.html:53
+#: templates/data_sources/list.html:140 templates/data_sources/list.html:146
+#: templates/mapping/detail.html:43 templates/mapping/detail.html:47
+#: templates/mapping/list.html:114 templates/mapping/list.html:119
+msgid "Удалить"
 msgstr ""
 
-#: templates/data_sources/detail.html:240 templates/data_sources/list.html:124
-#: templates/data_sources/upload.html:90 templates/documents/create.html:48
-#: templates/documents/detail.html:274 templates/generation/wizard.html:144
-#: templates/mapping/create.html:154 templates/mapping/detail.html:202
-#: templates/mapping/list.html:102
-msgid "Отмена"
+#: templates/data_sources/detail.html:64
+msgid "Ошибка импорта данных"
+msgstr ""
+
+#: templates/data_sources/detail.html:65
+msgid "Произошла неизвестная ошибка при чтении файла."
+msgstr ""
+
+#: templates/data_sources/detail.html:79
+msgid "Формат данных"
+msgstr ""
+
+#: templates/data_sources/detail.html:96
+msgid "Сбой"
+msgstr ""
+
+#: templates/data_sources/detail.html:99
+msgid "Статус источника"
+msgstr ""
+
+#: templates/data_sources/detail.html:111
+msgid "Строк данных"
+msgstr ""
+
+#: templates/data_sources/detail.html:123
+msgid "Колонок"
+msgstr ""
+
+#: templates/data_sources/detail.html:134
+msgid "Распознанные колонки таблицы"
+msgstr ""
+
+#: templates/data_sources/detail.html:136
+msgid "колонок"
+msgstr ""
+
+#: templates/data_sources/detail.html:148
+msgid "Колонки не обнаружены."
+msgstr ""
+
+#: templates/data_sources/detail.html:158
+msgid "Записи источника данных"
+msgstr ""
+
+#: templates/data_sources/detail.html:163
+msgid "Поиск по записям"
+msgstr ""
+
+#: templates/data_sources/detail.html:164
+msgid "Поиск в строках..."
+msgstr ""
+
+#: templates/data_sources/detail.html:165
+msgid "Найти в строках"
+msgstr ""
+
+#: templates/data_sources/detail.html:169 templates/documents/list.html:39
+#: templates/mapping/list.html:35
+msgid "Сбросить поиск"
+msgstr ""
+
+#: templates/data_sources/detail.html:177
+#, python-format
+msgid "Показано: %(start)s–%(end)s из %(total)s"
+msgstr ""
+
+#: templates/data_sources/detail.html:183
+msgid "Таблица записей источника данных"
+msgstr ""
+
+#: templates/data_sources/detail.html:206
+msgid "По вашему запросу строки не найдены."
+msgstr ""
+
+#: templates/data_sources/detail.html:208
+msgid "В данном источнике отсутствуют записи данных."
 msgstr ""
 
 #: templates/data_sources/list.html:10
-msgid ""
-"Импортированные таблицы CSV и XLSX для автоматической подстановки в шаблоны "
-"документов."
-msgstr ""
-
-#: templates/data_sources/list.html:15
-msgid "Загрузить таблицу"
-msgstr ""
-
-#: templates/data_sources/list.html:24
-msgid "Табличные наборы данных"
+msgid "Импортированные таблицы CSV и XLSX для автоматической подстановки в шаблоны документов."
 msgstr ""
 
 #: templates/data_sources/list.html:27
-msgid "источников"
+msgid "Поиск таблиц"
 msgstr ""
 
-#: templates/data_sources/list.html:35 templates/documents/list.html:25
-msgid "Наименование"
+#: templates/data_sources/list.html:28
+msgid "Название или описание источника данных..."
 msgstr ""
 
-#: templates/data_sources/list.html:36
+#: templates/data_sources/list.html:31 templates/data_sources/list.html:68
 msgid "Формат"
 msgstr ""
 
-#: templates/data_sources/list.html:38
-msgid "Строк"
+#: templates/data_sources/list.html:33
+msgid "Все форматы"
 msgstr ""
 
-#: templates/data_sources/list.html:40
+#: templates/data_sources/list.html:58 templates/data_sources/list.html:63
+msgid "Табличные наборы данных"
+msgstr ""
+
+#: templates/data_sources/list.html:67 templates/documents/list.html:54
+msgid "Наименование"
+msgstr ""
+
+#: templates/data_sources/list.html:70
+msgid "Строки × Кол."
+msgstr ""
+
+#: templates/data_sources/list.html:71
 msgid "Загружено"
 msgstr ""
 
-#: templates/data_sources/list.html:41 templates/documents/detail.html:124
-#: templates/documents/list.html:30 templates/generation/list.html:41
-#: templates/mapping/list.html:40 templates/templates_manager/list.html:31
-msgid "Действия"
-msgstr ""
-
-#: templates/data_sources/list.html:59
+#: templates/data_sources/list.html:91
 msgid "Лист Excel"
 msgstr ""
 
-#: templates/data_sources/list.html:93
+#: templates/data_sources/list.html:124 templates/documents/list.html:94
+#: templates/templates_manager/list.html:133
+msgid "Настроить сопоставление для"
+msgstr ""
+
+#: templates/data_sources/list.html:128
 msgid "Просмотр записей"
 msgstr ""
 
-#: templates/data_sources/list.html:97
+#: templates/data_sources/list.html:132
 msgid "Скачать исходный файл"
 msgstr ""
 
-#: templates/data_sources/list.html:120
-msgid "Вы действительно хотите удалить источник данных"
+#: templates/data_sources/list.html:141
+msgid "Удалить источник данных"
 msgstr ""
 
-#: templates/data_sources/list.html:121
-msgid "Все связанные строки ("
-msgstr ""
-
-#: templates/data_sources/list.html:121
-msgid " записей) и исходный файл на сервере будут безвозвратно удалены."
-msgstr ""
-
-#: templates/data_sources/list.html:142
-msgid "Источники данных пока не загружены."
+#: templates/data_sources/list.html:144
+#, python-format
+msgid "Вы действительно хотите удалить источник данных «%(name)s»?"
 msgstr ""
 
 #: templates/data_sources/list.html:145
+#, python-format
+msgid "Все связанные строки (%(count)s записей) и исходный файл на сервере будут безвозвратно удалены."
+msgstr ""
+
+#: templates/data_sources/list.html:159
+msgid "Источники данных пока не загружены."
+msgstr ""
+
+#: templates/data_sources/list.html:162
 msgid "Загрузить первую таблицу"
 msgstr ""
 
@@ -1255,96 +2460,119 @@ msgstr ""
 msgid "Новый источник данных"
 msgstr ""
 
-#: templates/data_sources/upload.html:20
+#: templates/data_sources/upload.html:17
+msgid "Импортируйте таблицу CSV или Excel, чтобы связать колонки с полями шаблона."
+msgstr ""
+
+#: templates/data_sources/upload.html:27
 msgid "Импорт таблицы CSV или Excel"
 msgstr ""
 
-#: templates/data_sources/upload.html:87
+#: templates/data_sources/upload.html:37
+msgid "Определяю листы книги Excel..."
+msgstr ""
+
+#: templates/data_sources/upload.html:38
+msgid "Найденные листы:"
+msgstr ""
+
+#: templates/data_sources/upload.html:39
+msgid "Не удалось автоматически определить листы файла."
+msgstr ""
+
+#: templates/data_sources/upload.html:58
+msgid "Перетащите .csv или .xlsx сюда или выберите файл с диска"
+msgstr ""
+
+#: templates/data_sources/upload.html:112
 msgid "Импортировать таблицу"
 msgstr ""
 
-#: templates/data_sources/upload.html:102
+#: templates/data_sources/upload.html:128
 msgid "Требования к таблицам"
 msgstr ""
 
-#: templates/data_sources/upload.html:105
+#: templates/data_sources/upload.html:132
 msgid "Форматы файлов"
 msgstr ""
 
-#: templates/data_sources/upload.html:107
-msgid ""
-"UTF-8 или UTF-8 с BOM. Разделители определяются автоматически (запятая, "
-"точка с запятой, табуляция, пайп)."
+#: templates/data_sources/upload.html:134
+msgid "UTF-8, UTF-8 с BOM или Windows-1251. Разделители определяются автоматически."
 msgstr ""
 
-#: templates/data_sources/upload.html:108
-msgid "Таблицы Excel (SpreadsheetML). Возможность указать конкретный лист."
+#: templates/data_sources/upload.html:135
+msgid "Книги Excel. После выбора файла доступные листы определятся автоматически."
 msgstr ""
 
-#: templates/data_sources/upload.html:111
+#: templates/data_sources/upload.html:138
 msgid "Структура заголовков"
 msgstr ""
 
-#: templates/data_sources/upload.html:113
+#: templates/data_sources/upload.html:140
 msgid "Первая непустая строка файла считается строкой заголовков колонок."
 msgstr ""
 
-#: templates/data_sources/upload.html:114
+#: templates/data_sources/upload.html:141
 msgid "Все названия колонок должны быть непустыми и уникальными."
 msgstr ""
 
-#: templates/data_sources/upload.html:115
-msgid ""
-"Пустые строки в начале, середине и конце файла пропускаются автоматически."
+#: templates/data_sources/upload.html:142
+msgid "Пустые строки в начале, середине и конце файла пропускаются автоматически."
 msgstr ""
 
-#: templates/data_sources/upload.html:118
+#: templates/data_sources/upload.html:145
 msgid "Системные лимиты"
 msgstr ""
 
-#: templates/data_sources/upload.html:120
-msgid "Максимальный размер файла:"
+#: templates/data_sources/upload.html:147
+msgid "Максимальный размер файла: 20 МБ"
 msgstr ""
 
-#: templates/data_sources/upload.html:121
-msgid "Максимум колонок:"
+#: templates/data_sources/upload.html:148
+msgid "Максимум колонок: 200"
 msgstr ""
 
-#: templates/data_sources/upload.html:122
-msgid "Максимум строк:"
+#: templates/data_sources/upload.html:149
+msgid "Максимум строк: 50 000"
 msgstr ""
 
 #: templates/documents/create.html:4
 msgid "Создание типа документа"
 msgstr ""
 
-#: templates/documents/create.html:25
+#: templates/documents/create.html:19
+msgid "После создания категории вы сразу сможете загрузить для неё первый DOCX-шаблон."
+msgstr ""
+
+#: templates/documents/create.html:27
+msgid "Параметры типа документа"
+msgstr ""
+
+#: templates/documents/create.html:43
 msgid "Наименование типа документа"
 msgstr ""
 
-#: templates/documents/create.html:32
-msgid ""
-"Например: Трудовой договор, Договор подряда, Акт выполненных работ, Справка "
-"с места работы."
+#: templates/documents/create.html:50
+msgid "Например: Трудовой договор, Договор подряда, Акт выполненных работ, Справка с места работы."
 msgstr ""
 
-#: templates/documents/create.html:38
+#: templates/documents/create.html:56
 msgid "Описание и назначение"
 msgstr ""
 
-#: templates/documents/create.html:51
+#: templates/documents/create.html:69
 msgid "Создать и перейти к шаблонам"
 msgstr ""
 
-#: templates/documents/detail.html:28
+#: templates/documents/detail.html:35
 msgid "Загрузить новый шаблон"
 msgstr ""
 
-#: templates/documents/detail.html:48
+#: templates/documents/detail.html:52
 msgid "Активная версия"
 msgstr ""
 
-#: templates/documents/detail.html:60 templates/documents/list.html:28
+#: templates/documents/detail.html:64 templates/documents/list.html:57
 msgid "Всего версий"
 msgstr ""
 
@@ -1352,220 +2580,296 @@ msgstr ""
 msgid "Переменных в активном шаблоне"
 msgstr ""
 
-#: templates/documents/detail.html:89
-msgid "Переменные текущей активной версии (v"
+#: templates/documents/detail.html:90
+#, python-format
+msgid "Переменные активной версии (v%(ver)s)"
 msgstr ""
 
-#: templates/documents/detail.html:91 templates/mapping/create.html:85
+#: templates/documents/detail.html:93 templates/mapping/create.html:41
+#: templates/mapping/create.html:170
 msgid "переменных"
 msgstr ""
 
-#: templates/documents/detail.html:110
+#: templates/documents/detail.html:103
+msgid "Скопировано!"
+msgstr ""
+
+#: templates/documents/detail.html:104
+msgid "Скопировать тег переменной"
+msgstr ""
+
+#: templates/documents/detail.html:119 templates/documents/detail.html:124
 msgid "История версий шаблона"
 msgstr ""
 
-#: templates/documents/detail.html:112 templates/documents/list.html:58
-msgid "версий"
-msgstr ""
-
-#: templates/documents/detail.html:123 templates/templates_manager/list.html:30
+#: templates/documents/detail.html:132 templates/templates_manager/list.html:71
 msgid "Дата загрузки"
 msgstr ""
 
-#: templates/documents/detail.html:171 templates/templates_manager/list.html:87
+#: templates/documents/detail.html:180
+#: templates/templates_manager/list.html:126
 msgid "Нет переменных"
 msgstr ""
 
-#: templates/documents/detail.html:177 templates/templates_manager/list.html:93
+#: templates/documents/detail.html:187
+#: templates/templates_manager/list.html:146
 msgid "Скачать DOCX"
 msgstr ""
 
-#: templates/documents/detail.html:184
+#: templates/documents/detail.html:195
 msgid "Сделать активным"
 msgstr ""
 
-#: templates/documents/detail.html:185
-msgid "Активировать"
+#: templates/documents/detail.html:201
+msgid "Маппинг"
 msgstr ""
 
-#: templates/documents/detail.html:192
+#: templates/documents/detail.html:208 templates/documents/detail.html:214
 msgid "Переместить в архив"
 msgstr ""
 
-#: templates/documents/detail.html:205
+#: templates/documents/detail.html:209
+msgid "Переместить в архив версию"
+msgstr ""
+
+#: templates/documents/detail.html:211
+msgid "Архивация версии шаблона"
+msgstr ""
+
+#: templates/documents/detail.html:212
+#, python-format
+msgid "Вы действительно хотите переместить шаблон «%(name)s» v%(ver)s в архив?"
+msgstr ""
+
+#: templates/documents/detail.html:213
+msgid "Архивная версия сохранится в истории, но перестанет использоваться при создании новых документов."
+msgstr ""
+
+#: templates/documents/detail.html:229
 msgid "Для этого типа документа ещё не загружено ни одного шаблона."
 msgstr ""
 
-#: templates/documents/detail.html:208
+#: templates/documents/detail.html:232
+#: templates/templates_manager/list.html:165
 msgid "Загрузить первый DOCX шаблон"
 msgstr ""
 
-#: templates/documents/detail.html:226
+#: templates/documents/detail.html:253
 msgid "Загрузка нового DOCX-шаблона"
 msgstr ""
 
-#: templates/documents/detail.html:235
-msgid "Шаблон будет привязан к типу документа:"
+#: templates/documents/detail.html:269
+#, python-format
+msgid "Шаблон будет привязан к типу «%(doc_name)s» (версия v%(next_ver)s)."
 msgstr ""
 
-#: templates/documents/detail.html:236
-msgid "Система автоматически присвоит следующую версию (v"
-msgstr ""
-
-#: templates/documents/detail.html:241
+#: templates/documents/detail.html:274
+#: templates/templates_manager/upload.html:44
 msgid "Файл DOCX"
 msgstr ""
 
-#: templates/documents/detail.html:245
-msgid ""
-"Поддерживаются переменные вида {{ full_name }}, {{ group }}, "
-"{{ specialty }}, {{ issue_date }}. Максимальный размер: 10 МБ."
+#: templates/documents/detail.html:279
+msgid "Перетащите файл .docx сюда или выберите с диска (до 10 МБ)"
 msgstr ""
 
-#: templates/documents/detail.html:251
+#: templates/documents/detail.html:291
 msgid "Название шаблона (необязательно)"
 msgstr ""
 
-#: templates/documents/detail.html:258
+#: templates/documents/detail.html:301
 msgid "Начальный статус"
 msgstr ""
 
-#: templates/documents/detail.html:262
-msgid ""
-"При выборе «Активен» предыдущие активные шаблоны этого типа будут перемещены "
-"в архив."
+#: templates/documents/detail.html:308
+msgid "При выборе «Активен» предыдущие активные шаблоны этого типа будут перемещены в архив."
 msgstr ""
 
-#: templates/documents/detail.html:268
+#: templates/documents/detail.html:314
 msgid "Описание изменений в этой версии"
 msgstr ""
 
-#: templates/documents/detail.html:276
+#: templates/documents/detail.html:325
 msgid "Загрузить и проанализировать"
 msgstr ""
 
 #: templates/documents/list.html:10
-msgid "Классификация документов организации и привязанные DOCX-шаблоны"
+msgid "Категории документов организации и привязанные к ним версии DOCX-шаблонов."
 msgstr ""
 
-#: templates/documents/list.html:15
+#: templates/documents/list.html:16
+msgid "Все шаблоны"
+msgstr ""
+
+#: templates/documents/list.html:20
 msgid "Добавить тип документа"
 msgstr ""
 
-#: templates/documents/list.html:29
+#: templates/documents/list.html:31
+msgid "Поиск типов документов"
+msgstr ""
+
+#: templates/documents/list.html:32
+msgid "Название или описание типа документа..."
+msgstr ""
+
+#: templates/documents/list.html:50
+msgid "Каталог типов документов"
+msgstr ""
+
+#: templates/documents/list.html:58
 msgid "Дата создания"
 msgstr ""
 
-#: templates/documents/list.html:52
+#: templates/documents/list.html:81
 msgid "Нет активного шаблона"
 msgstr ""
 
-#: templates/documents/list.html:72
+#: templates/documents/list.html:87
+msgid "версий"
+msgstr ""
+
+#: templates/documents/list.html:108
 msgid "Типы документов пока не зарегистрированы."
 msgstr ""
 
-#: templates/documents/list.html:75
+#: templates/documents/list.html:111
 msgid "Создать первый тип документа"
 msgstr ""
 
-#: templates/generation/detail.html:4 templates/generation/detail.html:18
-msgid "Пакет генерации #"
+#: templates/generation/detail.html:4 templates/generation/detail.html:35
+#, python-format
+msgid "Пакет генерации #%(batch_id)s"
 msgstr ""
 
 #: templates/generation/detail.html:10
-msgid "Пакет #"
+#, python-format
+msgid "Пакет #%(batch_id)s"
 msgstr ""
 
-#: templates/generation/detail.html:35
+#: templates/generation/detail.html:14 templates/generation/wizard.html:29
+msgid "Этапы генерации"
+msgstr ""
+
+#: templates/generation/detail.html:18 templates/generation/wizard.html:33
+msgid "Выбор схемы"
+msgstr ""
+
+#: templates/generation/detail.html:22 templates/generation/wizard.html:37
+msgid "Проверка и выбор строк"
+msgstr ""
+
+#: templates/generation/detail.html:26 templates/generation/wizard.html:41
+msgid "Готовый пакет и ZIP"
+msgstr ""
+
+#: templates/generation/detail.html:43 templates/generation/list.html:35
+#: templates/generation/list.html:114
+msgid "Завершено с ошибками"
+msgstr ""
+
+#: templates/generation/detail.html:56
 msgid "Источник данных:"
 msgstr ""
 
-#: templates/generation/detail.html:36
+#: templates/generation/detail.html:57
 msgid "Запущено:"
 msgstr ""
 
-#: templates/generation/detail.html:37
+#: templates/generation/detail.html:58
 msgid "Инициатор:"
 msgstr ""
 
-#: templates/generation/detail.html:45
+#: templates/generation/detail.html:66
 msgid "Скачать архив (ZIP)"
 msgstr ""
 
-#: templates/generation/detail.html:50 templates/generation/list.html:15
+#: templates/generation/detail.html:72
+msgid "Повторить с этой схемой"
+msgstr ""
+
+#: templates/generation/detail.html:72 templates/generation/list.html:16
 msgid "Новая генерация"
 msgstr ""
 
-#: templates/generation/detail.html:60
-msgid "Сообщение об ошибке пакета"
+#: templates/generation/detail.html:85
+msgid "Предупреждение пакета"
 msgstr ""
 
 #: templates/generation/detail.html:87
+msgid "Сообщение об ошибке пакета"
+msgstr ""
+
+#: templates/generation/detail.html:116
 msgid "Сформировано успешно"
 msgstr ""
 
-#: templates/generation/detail.html:99
+#: templates/generation/detail.html:128
 msgid "Ошибок формирования"
 msgstr ""
 
-#: templates/generation/detail.html:111
+#: templates/generation/detail.html:140
 msgid "Успешность пакета"
 msgstr ""
 
-#: templates/generation/detail.html:122
+#: templates/generation/detail.html:151 templates/generation/detail.html:156
 msgid "Сформированные документы пакета"
 msgstr ""
 
-#: templates/generation/detail.html:124
+#: templates/generation/detail.html:153
 msgid "документов"
 msgstr ""
 
-#: templates/generation/detail.html:132
+#: templates/generation/detail.html:161
 msgid "Строка / Идентификатор записи"
 msgstr ""
 
-#: templates/generation/detail.html:135
-msgid "Действие"
+#: templates/generation/detail.html:174
+#, python-format
+msgid "Строка %(row)s"
 msgstr ""
 
-#: templates/generation/detail.html:180
+#: templates/generation/detail.html:197
+msgid "Скачать DOCX для"
+msgstr ""
+
+#: templates/generation/detail.html:209
 msgid "В данном пакете нет сформированных документов."
 msgstr ""
 
 #: templates/generation/list.html:10
-msgid "Журнал сформированных пакетов документов и архивов."
-msgstr ""
-
-#: templates/generation/list.html:24
-msgid "Пакеты сформированных документов"
+msgid "Журнал сформированных пакетов документов и готовых ZIP-архивов."
 msgstr ""
 
 #: templates/generation/list.html:27
-msgid "пакетов"
+msgid "Поиск пакетов"
 msgstr ""
 
-#: templates/generation/list.html:38
+#: templates/generation/list.html:28
+msgid "Номер пакета, шаблон, таблица или схема..."
+msgstr ""
+
+#: templates/generation/list.html:31 templates/generation/list.html:70
 msgid "Результат"
 msgstr ""
 
-#: templates/generation/list.html:68
+#: templates/generation/list.html:33
+msgid "Все статусы"
+msgstr ""
+
+#: templates/generation/list.html:34
+msgid "Завершено без ошибок"
+msgstr ""
+
+#: templates/generation/list.html:58 templates/generation/list.html:63
+msgid "Пакеты сформированных документов"
+msgstr ""
+
+#: templates/generation/list.html:69
+msgid "Источник данных и схема"
+msgstr ""
+
+#: templates/generation/list.html:100
 msgid "Ошибок"
-msgstr ""
-
-#: templates/generation/list.html:102
-msgid "Детали пакета"
-msgstr ""
-
-#: templates/generation/list.html:106
-msgid "Скачать ZIP архив"
-msgstr ""
-
-#: templates/generation/list.html:120
-msgid "Запустить первую генерацию"
-msgstr ""
-
-#: templates/generation/wizard.html:9
-msgid "Генерация"
 msgstr ""
 
 #: templates/generation/wizard.html:10
@@ -1577,68 +2881,148 @@ msgid "Мастер пакетной генерации документов"
 msgstr ""
 
 #: templates/generation/wizard.html:17
-msgid ""
-"Выберите схему сопоставления, укажите строки таблицы и сформируйте пакет "
-"DOCX-файлов."
+msgid "Выберите схему сопоставления, проверьте подстановку полей, отметьте строки и сформируйте документы."
 msgstr ""
 
-#: templates/generation/wizard.html:26
-msgid "Шаг 1: Выбор схемы сопоставления (Mapping)"
+#: templates/generation/wizard.html:22
+msgid "Создать схему маппинга"
 msgstr ""
 
-#: templates/generation/wizard.html:33
-msgid "— Выберите схему маппинга для генерации —"
+#: templates/generation/wizard.html:51
+msgid "Шаг 1: Выбор схемы сопоставления"
 msgstr ""
 
-#: templates/generation/wizard.html:43
+#: templates/generation/wizard.html:55
+msgid "Изменить правила маппинга"
+msgstr ""
+
+#: templates/generation/wizard.html:63
+msgid "Схема сопоставления (Шаблон + Таблица данных)"
+msgstr ""
+
+#: templates/generation/wizard.html:65
+msgid "— Выберите схему сопоставления для генерации —"
+msgstr ""
+
+#: templates/generation/wizard.html:75
 msgid "Загрузить данные"
 msgstr ""
 
-#: templates/generation/wizard.html:56
-msgid "Генерация заблокирована: схема содержит ошибки"
-msgstr ""
-
-#: templates/generation/wizard.html:68
-msgid "Конфигурация проверена и готова к генерации."
-msgstr ""
-
-#: templates/generation/wizard.html:69
-msgid "Шаблон «"
-msgstr ""
-
-#: templates/generation/wizard.html:69
-msgid "» активен, источник данных доступен."
+#: templates/generation/wizard.html:81
+msgid "У вас пока нет ни одной схемы сопоставления шаблона и таблицы данных."
 msgstr ""
 
 #: templates/generation/wizard.html:83
-msgid "Шаг 2: Выбор записей для формирования"
+msgid "Создать первую схему сопоставления"
 msgstr ""
 
-#: templates/generation/wizard.html:86
-msgid "всего записей"
+#: templates/generation/wizard.html:97
+msgid "Генерация заблокирована: схема содержит ошибки"
+msgstr ""
+
+#: templates/generation/wizard.html:101
+msgid "Исправить схему"
+msgstr ""
+
+#: templates/generation/wizard.html:115
+msgid "Конфигурация проверена и готова к генерации."
 msgstr ""
 
 #: templates/generation/wizard.html:117
+#, python-format
+msgid "Шаблон «%(tpl_name)s» активен, таблица «%(ds_name)s» (%(rows)s строк) доступна."
+msgstr ""
+
+#: templates/generation/wizard.html:129
+msgid "Предпросмотр подстановки переменных на первых строках"
+msgstr ""
+
+#: templates/generation/wizard.html:136
+#, python-format
+msgid "Строка #%(row)s"
+msgstr ""
+
+#: templates/generation/wizard.html:138
+msgid "Есть ошибки"
+msgstr ""
+
+#: templates/generation/wizard.html:140
+msgid "OK"
+msgstr ""
+
+#: templates/generation/wizard.html:165
+msgid "Выбрано документов:"
+msgstr ""
+
+#: templates/generation/wizard.html:174
+msgid "Шаг 2: Выбор записей для формирования"
+msgstr ""
+
+#: templates/generation/wizard.html:178
+msgid "всего записей"
+msgstr ""
+
+#: templates/generation/wizard.html:185 templates/generation/wizard.html:189
+#, python-format
+msgid "Показать ещё %(extra)s кол."
+msgstr ""
+
+#: templates/generation/wizard.html:186
+msgid "Скрыть лишние кол."
+msgstr ""
+
+#: templates/generation/wizard.html:199
+msgid "Фильтр записей таблицы"
+msgstr ""
+
+#: templates/generation/wizard.html:200
+msgid "Быстрый фильтр по показанным строкам (ФИО, номер, значение)..."
+msgstr ""
+
+#: templates/generation/wizard.html:204
+msgid "Показаны первые 100 строк таблицы; для всего файла включите общий флаг ниже."
+msgstr ""
+
+#: templates/generation/wizard.html:206
+msgid "Снимите галочки со строк, которые не нужно включать в пакет."
+msgstr ""
+
+#: templates/generation/wizard.html:213
+msgid "Таблица выбора записей для генерации"
+msgstr ""
+
+#: templates/generation/wizard.html:218
+msgid "Выбрать или снять все показанные строки"
+msgstr ""
+
+#: templates/generation/wizard.html:219
+msgid "Выбрать все показанные строки"
+msgstr ""
+
+#: templates/generation/wizard.html:231
+#, python-format
+msgid "Выбрать строку %(row)s"
+msgstr ""
+
+#: templates/generation/wizard.html:242
 msgid "В выбранном источнике данных отсутствуют строки."
 msgstr ""
 
-#: templates/generation/wizard.html:127
-msgid "Показаны первые 100 строк. Для генерации всех"
+#: templates/generation/wizard.html:248
+msgid "Среди показанных строк нет совпадений по фильтру."
 msgstr ""
 
-#: templates/generation/wizard.html:127
-msgid "строк набора отметьте флаг ниже:"
+#: templates/generation/wizard.html:258
+#, python-format
+msgid "Показаны первые 100 строк. Чтобы сформировать документы для всех %(total)s строк без ручного выбора, отметьте переключатель справа:"
 msgstr ""
 
-#: templates/generation/wizard.html:131
-msgid "Обработать весь набор данных целиком"
+#: templates/generation/wizard.html:263
+#, python-format
+msgid "Обработать весь набор данных (%(total)s строк)"
 msgstr ""
 
-#: templates/generation/wizard.html:131
-msgid "строк"
-msgstr ""
-
-#: templates/generation/wizard.html:141
+#: templates/generation/wizard.html:273
 msgid "Запустить пакетную генерацию"
 msgstr ""
 
@@ -1646,310 +3030,468 @@ msgstr ""
 msgid "Создание схемы маппинга"
 msgstr ""
 
-#: templates/mapping/create.html:9 templates/mapping/detail.html:9
-msgid "Маппинг"
+#: templates/mapping/create.html:12
+msgid "Редактирование"
 msgstr ""
 
-#: templates/mapping/create.html:10
+#: templates/mapping/create.html:14 templates/mapping/create.html:22
 msgid "Новая схема сопоставления"
 msgstr ""
 
+#: templates/mapping/create.html:22
+msgid "Редактирование схемы сопоставления"
+msgstr ""
+
 #: templates/mapping/create.html:24
-msgid "Основные параметры конфигурации"
+msgid "Свяжите переменные выбранного DOCX-шаблона с колонками таблицы данных."
 msgstr ""
 
-#: templates/mapping/create.html:82
-msgid "Правила сопоставления переменных"
+#: templates/mapping/create.html:42 templates/mapping/create.html:212
+msgid "Системная"
 msgstr ""
 
-#: templates/mapping/create.html:92
-msgid ""
-"Для каждой переменной выберите колонку источника данных или задайте "
-"фиксированное значение по умолчанию."
+#: templates/mapping/create.html:43 templates/mapping/create.html:211
+msgid "Системная переменная — вычисляется автоматически"
 msgstr ""
 
-#: templates/mapping/create.html:100
-msgid "Колонка источника данных"
-msgstr ""
-
-#: templates/mapping/create.html:102 templates/mapping/detail.html:166
-msgid "Обязательное"
-msgstr ""
-
-#: templates/mapping/create.html:115
+#: templates/mapping/create.html:44 templates/mapping/create.html:219
 msgid "— Не привязано (по умолчанию / системное) —"
 msgstr ""
 
-#: templates/mapping/create.html:124
+#: templates/mapping/create.html:45 templates/mapping/create.html:230
 msgid "По умолчанию..."
 msgstr ""
 
-#: templates/mapping/create.html:139
-msgid ""
-"Выберите шаблон и источник данных выше, затем нажмите кнопку «Обновить "
-"переменные» для настройки полей."
+#: templates/mapping/create.html:46
+msgid "Не удалось обновить список переменных."
 msgstr ""
 
-#: templates/mapping/create.html:148
-msgid "Сохранить схему сопоставления"
+#: templates/mapping/create.html:47
+msgid "Пример:"
 msgstr ""
 
-#: templates/mapping/create.html:151
-msgid "Обновить переменные"
+#: templates/mapping/create.html:48
+msgid "пусто в первых строках"
 msgstr ""
 
-#: templates/mapping/create.html:164
-msgid "Системные переменные"
+#: templates/mapping/create.html:49
+msgid "Готово правил:"
 msgstr ""
 
-#: templates/mapping/create.html:167
-msgid ""
-"Если в шаблоне присутствуют эти переменные, система вычисляет их "
-"автоматически при генерации:"
+#: templates/mapping/create.html:50
+msgid "требуют настройки:"
 msgstr ""
 
-#: templates/mapping/create.html:169
-msgid "Текущая дата (ДД.ММ.ГГГГ)"
+#: templates/mapping/create.html:61
+msgid "Основные параметры конфигурации"
 msgstr ""
 
-#: templates/mapping/create.html:170
-msgid "Дата и время"
+#: templates/mapping/create.html:83
+msgid "Нет нужного шаблона?"
 msgstr ""
 
-#: templates/mapping/create.html:171
-msgid "Текущий год"
+#: templates/mapping/create.html:83
+msgid "Открыть шаблоны"
 msgstr ""
 
-#: templates/mapping/create.html:180
+#: templates/mapping/create.html:96
+msgid "Нет нужной таблицы?"
+msgstr ""
+
+#: templates/mapping/create.html:96
+msgid "Загрузить CSV/XLSX"
+msgstr ""
+
+#: templates/mapping/create.html:128
 msgid "Правила валидации"
 msgstr ""
 
-#: templates/mapping/create.html:184
-msgid ""
-"Обязательные поля должны иметь либо привязанную колонку с непустыми "
-"значениями, либо значение по умолчанию."
+#: templates/mapping/create.html:133
+msgid "Обязательные поля должны иметь либо привязанную колонку с непустыми значениями, либо значение по умолчанию."
 msgstr ""
 
-#: templates/mapping/create.html:185
-msgid ""
-"Если колонка пуста в строке данных, автоматически подставляется значение по "
-"умолчанию."
+#: templates/mapping/create.html:134
+msgid "Если колонка пуста в строке данных, автоматически подставляется значение по умолчанию."
 msgstr ""
 
-#: templates/mapping/create.html:186
-msgid "Не разрешается привязывать переменные к несуществующим колонкам."
+#: templates/mapping/create.html:135
+msgid "Системные переменные даты и времени заполняются автоматически, их необязательно привязывать к таблице."
+msgstr ""
+
+#: templates/mapping/create.html:143
+msgid "Справочник системных переменных (8)"
+msgstr ""
+
+#: templates/mapping/create.html:145
+msgid "Если эти переменные присутствуют в шаблоне, система вычисляет их автоматически:"
+msgstr ""
+
+#: templates/mapping/create.html:147
+msgid "Дата (ДД.ММ.ГГГГ)"
+msgstr ""
+
+#: templates/mapping/create.html:151
+msgid "Год"
+msgstr ""
+
+#: templates/mapping/create.html:166
+msgid "Правила сопоставления переменных"
+msgstr ""
+
+#: templates/mapping/create.html:172
+msgid "Автоматически подобрать колонки по совпадению имён"
+msgstr ""
+
+#: templates/mapping/create.html:173
+msgid "Автоподбор"
+msgstr ""
+
+#: templates/mapping/create.html:175
+msgid "Сбросить выбранные колонки"
+msgstr ""
+
+#: templates/mapping/create.html:176
+msgid "Очистить"
+msgstr ""
+
+#: templates/mapping/create.html:187
+msgid "Выберите колонку таблицы или задайте фиксированное значение. Ниже колонки сразу отображается пример реального значения."
+msgstr ""
+
+#: templates/mapping/create.html:193
+msgid "Прогресс настройки сопоставления"
+msgstr ""
+
+#: templates/mapping/create.html:195
+msgid "Матрица правил сопоставления"
+msgstr ""
+
+#: templates/mapping/create.html:200
+msgid "Колонка источника данных"
+msgstr ""
+
+#: templates/mapping/create.html:202 templates/mapping/detail.html:185
+msgid "Обязательное"
+msgstr ""
+
+#: templates/mapping/create.html:217
+msgid "Колонка для"
+msgstr ""
+
+#: templates/mapping/create.html:229
+msgid "Значение по умолчанию для"
+msgstr ""
+
+#: templates/mapping/create.html:247
+msgid "Выберите шаблон и источник данных выше — таблица правил загрузится автоматически."
+msgstr ""
+
+#: templates/mapping/create.html:255
+msgid "Сохранить схему сопоставления"
+msgstr ""
+
+#: templates/mapping/create.html:258
+msgid "Обновить переменные"
 msgstr ""
 
 #: templates/mapping/detail.html:4
 msgid "Схема сопоставления"
 msgstr ""
 
-#: templates/mapping/detail.html:29 templates/mapping/list.html:78
+#: templates/mapping/detail.html:29 templates/mapping/list.html:98
 msgid "Перейти к генерации"
 msgstr ""
 
-#: templates/mapping/detail.html:44
+#: templates/mapping/detail.html:41 templates/mapping/list.html:117
+msgid "Удаление схемы маппинга"
+msgstr ""
+
+#: templates/mapping/detail.html:42 templates/mapping/list.html:118
+#, python-format
+msgid "Вы действительно хотите удалить схему сопоставления «%(name)s»?"
+msgstr ""
+
+#: templates/mapping/detail.html:58
 msgid "Схема готова к генерации."
 msgstr ""
 
-#: templates/mapping/detail.html:45
-msgid ""
-"Все переменные шаблона корректно сопоставлены с колонками или обеспечены "
-"значениями по умолчанию."
+#: templates/mapping/detail.html:59
+msgid "Все переменные шаблона корректно сопоставлены с колонками или обеспечены значениями по умолчанию."
 msgstr ""
 
-#: templates/mapping/detail.html:52
+#: templates/mapping/detail.html:67
 msgid "Обнаружены замечания в конфигурации маппинга"
 msgstr ""
 
 #: templates/mapping/detail.html:71
-msgid "Шаблон (v"
+msgid "Исправить правила"
 msgstr ""
 
-#: templates/mapping/detail.html:83
+#: templates/mapping/detail.html:92
+#, python-format
+msgid "Шаблон (v%(ver)s)"
+msgstr ""
+
+#: templates/mapping/detail.html:104
 msgid "строк данных"
 msgstr ""
 
-#: templates/mapping/detail.html:95
+#: templates/mapping/detail.html:116
 msgid "Настроенных правил"
 msgstr ""
 
-#: templates/mapping/detail.html:107
+#: templates/mapping/detail.html:128
 msgid "Валидна"
 msgstr ""
 
-#: templates/mapping/detail.html:107
+#: templates/mapping/detail.html:128
 msgid "Замечания"
 msgstr ""
 
-#: templates/mapping/detail.html:109
+#: templates/mapping/detail.html:130
 msgid "Статус проверки"
 msgstr ""
 
-#: templates/mapping/detail.html:120
+#: templates/mapping/detail.html:141 templates/mapping/detail.html:146
 msgid "Таблица сопоставления переменных"
 msgstr ""
 
-#: templates/mapping/detail.html:122 templates/mapping/list.html:64
+#: templates/mapping/detail.html:143 templates/mapping/list.html:87
 msgid "правил"
 msgstr ""
 
-#: templates/mapping/detail.html:130
+#: templates/mapping/detail.html:151
 msgid "Целевая колонка таблицы"
 msgstr ""
 
-#: templates/mapping/detail.html:132
+#: templates/mapping/detail.html:153
 msgid "Обязательность"
 msgstr ""
 
-#: templates/mapping/detail.html:150
+#: templates/mapping/detail.html:169
 msgid "Системное значение"
 msgstr ""
 
-#: templates/mapping/detail.html:153
+#: templates/mapping/detail.html:172
 msgid "Не привязано"
 msgstr ""
 
-#: templates/mapping/detail.html:170
+#: templates/mapping/detail.html:189
 msgid "Необязательное"
 msgstr ""
 
-#: templates/mapping/detail.html:178
+#: templates/mapping/detail.html:197
 msgid "Правила сопоставления не настроены."
 msgstr ""
 
-#: templates/mapping/detail.html:194 templates/mapping/list.html:94
-msgid "Удаление схемы маппинга"
-msgstr ""
-
-#: templates/mapping/detail.html:199 templates/mapping/list.html:99
-msgid "Вы действительно хотите удалить схему сопоставления"
-msgstr ""
-
-#: templates/mapping/list.html:9
-msgid "Схемы сопоставления (Mapping)"
-msgstr ""
-
 #: templates/mapping/list.html:10
-msgid ""
-"Связывание переменных DOCX-шаблонов с колонками импортированных таблиц "
-"данных."
+msgid "Связывание переменных DOCX-шаблонов с колонками таблиц данных и значениями по умолчанию."
 msgstr ""
 
-#: templates/mapping/list.html:15
-msgid "Создать маппинг"
-msgstr ""
-
-#: templates/mapping/list.html:24
-msgid "Схемы сопоставления"
+#: templates/mapping/list.html:16
+msgid "Создать схему"
 msgstr ""
 
 #: templates/mapping/list.html:27
-msgid "схем"
+msgid "Поиск схем"
 msgstr ""
 
-#: templates/mapping/list.html:35
+#: templates/mapping/list.html:28
+msgid "Название схемы, шаблон или источник данных..."
+msgstr ""
+
+#: templates/mapping/list.html:49
+msgid "Сохранённые конфигурации"
+msgstr ""
+
+#: templates/mapping/list.html:58
 msgid "Название схемы"
 msgstr ""
 
-#: templates/mapping/list.html:38
+#: templates/mapping/list.html:61
 msgid "Правил"
 msgstr ""
 
-#: templates/mapping/list.html:74
+#: templates/mapping/list.html:98
+msgid "Перейти к генерации по схеме"
+msgstr ""
+
+#: templates/mapping/list.html:107
 msgid "Просмотр схемы"
 msgstr ""
 
-#: templates/mapping/list.html:120
+#: templates/mapping/list.html:115
+msgid "Удалить схему"
+msgstr ""
+
+#: templates/mapping/list.html:132
 msgid "Схемы сопоставления полей пока не созданы."
 msgstr ""
 
-#: templates/mapping/list.html:123
+#: templates/mapping/list.html:135
 msgid "Создать первую схему"
 msgstr ""
 
-#: templates/organizations/settings.html:13
+#: templates/organizations/settings.html:10
+msgid "Реквизиты компании, параметры форматирования и статус системы."
+msgstr ""
+
+#: templates/organizations/settings.html:32
 msgid "Реквизиты организации"
 msgstr ""
 
-#: templates/organizations/settings.html:18
+#: templates/organizations/settings.html:38
 msgid "Название воркспейса"
 msgstr ""
 
-#: templates/organizations/settings.html:22
+#: templates/organizations/settings.html:45
 msgid "Юридическое наименование"
 msgstr ""
 
-#: templates/organizations/settings.html:26
+#: templates/organizations/settings.html:52
 msgid "ИНН / ОГРН / Рег. номер"
 msgstr ""
 
-#: templates/organizations/settings.html:30
+#: templates/organizations/settings.html:59
 msgid "Контактный Email"
 msgstr ""
 
-#: templates/organizations/settings.html:38
+#: templates/organizations/settings.html:73
 msgid "Веб-сайт"
 msgstr ""
 
-#: templates/organizations/settings.html:42
+#: templates/organizations/settings.html:80
 msgid "Юридический адрес"
 msgstr ""
 
-#: templates/organizations/settings.html:51
+#: templates/organizations/settings.html:94
 msgid "Форматирование документов"
 msgstr ""
 
-#: templates/organizations/settings.html:56
+#: templates/organizations/settings.html:100
 msgid "Формат даты"
 msgstr ""
 
-#: templates/organizations/settings.html:60
+#: templates/organizations/settings.html:107
 msgid "Валюта по умолчанию"
 msgstr ""
 
-#: templates/organizations/settings.html:64
+#: templates/organizations/settings.html:114
 msgid "Срок хранения файлов (дней)"
 msgstr ""
 
-#: templates/organizations/settings.html:71
+#: templates/organizations/settings.html:124
 msgid "Сохранить настройки"
 msgstr ""
 
-#: templates/organizations/settings.html:82
+#: templates/organizations/settings.html:137
+msgid "Состояние системы"
+msgstr ""
+
+#: templates/organizations/settings.html:140
+msgid "Исправна"
+msgstr ""
+
+#: templates/organizations/settings.html:147
+msgid "База данных"
+msgstr ""
+
+#: templates/organizations/settings.html:149
+msgid "Подключена"
+msgstr ""
+
+#: templates/organizations/settings.html:151
+msgid "Недоступна"
+msgstr ""
+
+#: templates/organizations/settings.html:155
+msgid "Активных пользователей"
+msgstr ""
+
+#: templates/organizations/settings.html:159
+msgid "Роли (Адм / Мен / Опер / Набл)"
+msgstr ""
+
+#: templates/organizations/settings.html:165
+msgid "Управление пользователями"
+msgstr ""
+
+#: templates/organizations/settings.html:168
+msgid "Открыть журнал аудита"
+msgstr ""
+
+#: templates/organizations/settings.html:183
 msgid "Single-Tenant режим"
 msgstr ""
 
-#: templates/organizations/settings.html:85
+#: templates/organizations/settings.html:187
 msgid "Данная установка Flowdow работает в режиме изолированной организации."
 msgstr ""
 
-#: templates/organizations/settings.html:86
-msgid ""
-"Все шаблоны документов, наборы данных и сгенерированные файлы принадлежат "
-"исключительно вашей компании."
+#: templates/organizations/settings.html:188
+msgid "Все шаблоны документов, наборы данных и сгенерированные файлы принадлежат исключительно вашей компании."
 msgstr ""
 
 #: templates/templates_manager/list.html:10
-msgid "Все загруженные версии шаблонов по типам документов"
+msgid "Все загруженные версии шаблонов, их статусы и обнаруженные переменные."
 msgstr ""
 
-#: templates/templates_manager/list.html:15
-msgid "Перейти к типам документов"
+#: templates/templates_manager/list.html:35
+msgid "Поиск шаблонов"
 msgstr ""
 
-#: templates/templates_manager/list.html:25
-msgid "Название"
+#: templates/templates_manager/list.html:36
+msgid "Название, тип документа или описание..."
 msgstr ""
 
-#: templates/templates_manager/list.html:96
+#: templates/templates_manager/list.html:49
+msgid "Фильтр"
+msgstr ""
+
+#: templates/templates_manager/list.html:63
+msgid "Список DOCX шаблонов"
+msgstr ""
+
+#: templates/templates_manager/list.html:140
+msgid "Активировать версию"
+msgstr ""
+
+#: templates/templates_manager/list.html:151
 msgid "Открыть тип документа"
 msgstr ""
 
-#: templates/templates_manager/list.html:106
-msgid "Шаблоны DOCX пока не загружены."
+#: templates/templates_manager/list.html:162
+msgid "Шаблоны DOCX не найдены."
 msgstr ""
 
-#: templates/templates_manager/list.html:108
-msgid "Выбрать тип документа для загрузки шаблона"
+#: templates/templates_manager/upload.html:17
+msgid "Загрузите файл шаблона с переменными, выбрав существующий или новый тип документа."
+msgstr ""
+
+#: templates/templates_manager/upload.html:49
+msgid "Перетащите .docx сюда или выберите с компьютера (до 10 МБ)"
+msgstr ""
+
+#: templates/templates_manager/upload.html:77
+msgid "Заполните это поле, если нужного типа документа ещё нет в списке выше."
+msgstr ""
+
+#: templates/templates_manager/upload.html:101
+msgid "Комментарий к версии"
+msgstr ""
+
+#: templates/templates_manager/upload.html:108
+msgid "Загрузить и проверить"
+msgstr ""
+
+#: templates/templates_manager/upload.html:121
+msgid "Поддерживаемый синтаксис"
+msgstr ""
+
+#: templates/templates_manager/upload.html:123
+msgid "Используйте переменные в фигурных скобках в тексте или таблицах документа Word:"
+msgstr ""
+
+#: templates/templates_manager/upload.html:129
+msgid "Формат .docx автоматически проверяется на безопасность и извлекает переменные для следующего шага сопоставления."
 msgstr ""

@@ -6,6 +6,7 @@ from django import forms
 from django.forms.utils import ErrorDict, ErrorList
 from django.utils.translation import gettext_lazy as _
 
+from apps.documents.models import DocumentType
 from apps.templates_manager.models import Template, TemplateStatus
 from apps.templates_manager.services import DocxSecurityValidator, TemplateValidationError
 
@@ -20,7 +21,7 @@ class TemplateUploadForm(forms.ModelForm):
             "name": forms.TextInput(
                 attrs={
                     "class": "form-control",
-                    "placeholder": _("Необязательно (по умолчанию берется имя файла)"),
+                    "placeholder": _("По умолчанию (из имени файла)"),
                 }
             ),
             "file": forms.FileInput(
@@ -82,3 +83,61 @@ class TemplateUploadForm(forms.ModelForm):
             raise forms.ValidationError(str(exc)) from exc
 
         return uploaded_file
+
+
+class GlobalTemplateUploadForm(TemplateUploadForm):
+    """Upload form used from the unified Templates catalog (supports existing or new document type)."""
+
+    document_type = forms.ModelChoiceField(
+        queryset=DocumentType.objects.order_by("name"),
+        required=False,
+        label=_("Тип документа"),
+        empty_label=_("— Выберите тип —"),
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+    new_document_type_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label=_("Или создайте новый тип документа"),
+        widget=forms.TextInput(
+            attrs={
+                "class": "form-control",
+                "placeholder": _("Например: Трудовой договор"),
+            }
+        ),
+    )
+
+    class Meta(TemplateUploadForm.Meta):
+        fields = [
+            "document_type",
+            "new_document_type_name",
+            "name",
+            "file",
+            "status",
+            "description",
+        ]
+
+    def clean(self) -> dict[str, Any]:
+        cleaned_data = super().clean()
+        doc_type = cleaned_data.get("document_type")
+        new_name = (cleaned_data.get("new_document_type_name") or "").strip()
+        cleaned_data["new_document_type_name"] = new_name
+
+        if not doc_type and not new_name:
+            raise forms.ValidationError(
+                _("Выберите существующий тип документа или укажите название нового типа.")
+            )
+        if not doc_type and new_name:
+            if DocumentType.objects.filter(name__iexact=new_name).exists():
+                self.add_error(
+                    "new_document_type_name",
+                    _("Тип документа с таким названием уже существует. Выберите его из списка."),
+                )
+        return cleaned_data
+
+    def serialize_error_state(self) -> dict[str, Any]:
+        """Serializes non-file values and validation errors for PRG catalog modal restoration."""
+        state = super().serialize_error_state()
+        state["data"]["document_type"] = str(self.data.get("document_type", ""))
+        state["data"]["new_document_type_name"] = str(self.data.get("new_document_type_name", ""))
+        return state

@@ -1,0 +1,166 @@
+"""Server-side record selection for the batch generation wizard."""
+
+from collections.abc import Iterable
+from uuid import uuid4
+
+from django.contrib.sessions.backends.base import SessionBase
+from django.core import signing
+from django.db.models import QuerySet
+from django.utils.translation import gettext_lazy as _
+
+from apps.core.pagination import paginate_queryset
+from apps.data_sources.models import DataRecord
+from apps.data_sources.services import DataSourceService
+from apps.generation.services import GenerationValidationError, SelectedDataRecords
+from apps.mapping.models import MappingConfig
+
+SESSION_KEY = "generation_drafts"
+PAGE_TOKEN_SALT = "generation.wizard.page"
+MAX_DRAFTS_PER_SESSION = 8
+
+
+class WizardSelection:
+    """Stores a separate selection for each open wizard and verifies the page being edited."""
+
+    def __init__(
+        self, session: SessionBase, mapping: MappingConfig, draft_id: str | None = None
+    ) -> None:
+        self.session = session
+        self.source = mapping.data_source
+        self.drafts = session.get(SESSION_KEY, {})
+        self.draft_id = draft_id or uuid4().hex
+        if draft_id is None:
+            self.state = {
+                "mapping_id": mapping.pk,
+                "source_id": self.source.pk,
+                "selected": [],
+                "search": "",
+                "page": 1,
+                "revision": 0,
+            }
+            self.save()
+        else:
+            self.state = self.drafts.get(draft_id)
+            if (
+                self.state is None
+                or self.state["mapping_id"] != mapping.pk
+                or self.state["source_id"] != self.source.pk
+            ):
+                raise GenerationValidationError(
+                    _("Этот выбор больше недоступен. Проверьте схему и выберите записи заново.")
+                )
+
+    def save(self) -> None:
+        self.drafts.pop(self.draft_id, None)
+        self.drafts[self.draft_id] = self.state
+        self.session[SESSION_KEY] = dict(list(self.drafts.items())[-MAX_DRAFTS_PER_SESSION:])
+
+    def finish(self) -> None:
+        self.drafts.pop(self.draft_id, None)
+        self.session[SESSION_KEY] = self.drafts
+
+    def page_context(self) -> dict:
+        search = self.state["search"]
+        selected = set(self.state["selected"])
+        source_records = self.source.records.order_by("row_number")
+        if search:
+            matches = DataSourceService.matching_record_ids(self.source, search)
+            page = paginate_queryset(matches, page_number=self.state["page"])
+            page_records = list(source_records.filter(pk__in=page.object_list))
+            hidden_count = len(selected.difference(matches))
+        else:
+            page = paginate_queryset(source_records, page_number=self.state["page"])
+            page_records = list(page.object_list)
+            hidden_count = 0
+
+        page_ids = [record.pk for record in page_records]
+        selected_on_page = len(selected.intersection(page_ids))
+        return {
+            "record_page": page,
+            "records": page_records,
+            "search_query": search,
+            "selected_ids": selected,
+            "selected_count": len(selected),
+            "selected_on_page": selected_on_page,
+            "selected_off_page": len(selected) - selected_on_page,
+            "hidden_by_filter_count": hidden_count,
+            "page_token": signing.dumps(
+                [self.draft_id, self.state["revision"], page_ids],
+                salt=PAGE_TOKEN_SALT,
+                compress=True,
+            ),
+            "draft_id": self.draft_id,
+        }
+
+    def update(
+        self,
+        *,
+        page_token: str,
+        checked_ids: Iterable[str],
+        action: str,
+        search: str,
+        target_page: int | None,
+    ) -> None:
+        try:
+            draft_id, revision, page_ids = signing.loads(page_token, salt=PAGE_TOKEN_SALT)
+        except signing.BadSignature:
+            draft_id, revision, page_ids = None, None, []
+        if draft_id != self.draft_id or revision != self.state["revision"]:
+            raise GenerationValidationError(
+                _("Страница выбора устарела. Проверьте текущий выбор и повторите действие.")
+            )
+
+        checked = set(checked_ids)
+        page_ids_by_value = {str(pk): pk for pk in page_ids}
+        if not checked.issubset(page_ids_by_value):
+            raise GenerationValidationError(
+                _("На странице есть недоступные записи. Проверьте текущий выбор.")
+            )
+        selected = set(self.state["selected"]).difference(page_ids)
+        selected.update(page_ids_by_value[value] for value in checked)
+
+        if action in {"search", "reset_search"}:
+            self.state.update(search=search if action == "search" else "", page=1)
+        elif target_page is not None:
+            self.state["page"] = target_page
+        elif action == "select_matches":
+            selected = set(DataSourceService.matching_record_ids(self.source, self.state["search"]))
+        elif action == "select_all":
+            selected = set(DataSourceService.matching_record_ids(self.source, ""))
+        elif action == "clear":
+            selected.clear()
+
+        self.state.update(selected=sorted(selected), revision=revision + 1)
+        self.save()
+
+    def records_for_launch(self) -> SelectedDataRecords:
+        selected = set(self.state["selected"])
+        if not selected:
+            raise GenerationValidationError(_("Не выбрано ни одной строки данных для генерации."))
+
+        source_ids = self.source.records.order_by("row_number").values_list("pk", flat=True)
+        ordered_ids = tuple(pk for pk in source_ids.iterator(chunk_size=500) if pk in selected)
+        if len(ordered_ids) != len(selected):
+            self.state["selected"] = sorted(ordered_ids)
+            self.save()
+            raise GenerationValidationError(
+                _("Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск.")
+            )
+        return SelectedDataRecords(self.source, ordered_ids)
+
+
+def get_legacy_launch_records(
+    mapping: MappingConfig, record_ids: Iterable[str], *, select_all: bool
+) -> QuerySet[DataRecord]:
+    """Preserves explicit selection for clients posting the original form fields."""
+    records = mapping.data_source.records.order_by("row_number")
+    if not select_all:
+        parsed_ids = [
+            int(value)
+            for value in record_ids
+            if value.isascii() and value.isdigit() and len(value) <= 19 and int(value) <= 2**63 - 1
+        ]
+        records = records.filter(pk__in=parsed_ids)
+    if not records.exists():
+        raise GenerationValidationError(_("Не выбрано ни одной строки данных для генерации."))
+    return records

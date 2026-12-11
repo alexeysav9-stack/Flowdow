@@ -1,15 +1,26 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Профиль пользователя" %} — Flowdow{% endblock %}
+{% block title %}{% trans "Профиль пользователя" %}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
   <div class="col-lg-8">
+    <div class="fd-page-header">
+      <div>
+        <h1 class="fd-page-title">{% trans "Мой профиль" %}</h1>
+        <p class="fd-page-subtitle">{% trans "Личные данные учётной записи и контактная информация." %}</p>
+      </div>
+      <span class="badge bg-secondary text-white">{{ user.get_role_display|default:user.role }}</span>
+    </div>
+
     <div class="fd-card">
       <div class="fd-card-header">
-        <span><i class="bi bi-person me-2 text-primary"></i>{% trans "Данные профиля" %}</span>
-        <span class="badge bg-secondary text-white">{{ user.get_role_display|default:user.role }}</span>
+        <h2 class="fd-card-title">
+          <i class="bi bi-person text-primary" aria-hidden="true"></i>
+          <span>{% trans "Данные профиля" %}</span>
+        </h2>
+        <span class="font-monospace small text-muted">@{{ user.username }}</span>
       </div>
       <div class="p-4">
         {% if form.non_field_errors %}
@@ -61,7 +72,7 @@
 
           <div class="mt-4 pt-3 border-top d-flex justify-content-end">
             <button type="submit" class="btn btn-primary px-4">
-              <i class="bi bi-check2 me-1"></i> {% trans "Сохранить изменения" %}
+              <i class="bi bi-check2 me-1" aria-hidden="true"></i> {% trans "Сохранить изменения" %}
             </button>
           </div>
         </form>

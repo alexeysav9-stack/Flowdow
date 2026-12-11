@@ -8,13 +8,15 @@ import shutil
 import tempfile
 import time
 import zipfile
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import dataclass
+from itertools import batched
 from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.core.files.base import File
 from django.db import OperationalError, connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
@@ -24,6 +26,7 @@ from apps.core.permissions import (
     can_generate_documents,
     can_view_mapping_config,
     require_permission,
+    scope_generation_batches,
 )
 from apps.core.storage import (
     delete_storage_file,
@@ -40,7 +43,7 @@ from apps.core.template_security import (
     render_docx_safely,
     render_prepared_docx,
 )
-from apps.data_sources.models import DataRecord
+from apps.data_sources.models import DataRecord, DataSource
 from apps.generation.models import (
     BatchStatus,
     GeneratedDocument,
@@ -69,11 +72,37 @@ class GenerationValidationError(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class SelectedDataRecords:
+    """An exact, source-scoped selection ordered by source row number."""
+
+    source: DataSource
+    ordered_ids: tuple[int, ...]
+
+    def count(self) -> int:
+        return len(self.ordered_ids)
+
+    def __iter__(self) -> Iterator[DataRecord]:
+        return self.iterator(chunk_size=500)
+
+    def iterator(self, *, chunk_size: int) -> Iterator[DataRecord]:
+        for ids in batched(self.ordered_ids, chunk_size):
+            records = list(self.source.records.filter(pk__in=ids).order_by("row_number"))
+            if len(records) != len(ids):
+                raise GenerationValidationError(
+                    _(
+                        "Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск."
+                    )
+                )
+            yield from records
+
+
 __all__ = [
     "DocumentGenerationService",
     "GenerationError",
     "GenerationPermissionMixin",
     "GenerationValidationError",
+    "SelectedDataRecords",
     "can_generate_documents",
     "sanitize_filename",
 ]
@@ -442,7 +471,7 @@ class DocumentGenerationService:
         if not is_valid:
             raise GenerationValidationError("; ".join(config_errors))
 
-        if isinstance(data_records, QuerySet):
+        if isinstance(data_records, (QuerySet, SelectedDataRecords)):
             total_records = data_records.count()
             record_iterator = data_records.iterator(chunk_size=cls.DATA_RECORD_STREAM_CHUNK_SIZE)
         else:
@@ -707,3 +736,81 @@ class DocumentGenerationService:
             },
         )
         return batch
+
+    @classmethod
+    def list_batches_for_user(
+        cls,
+        user: Any,
+        *,
+        status_filter: str = "",
+        search: str = "",
+    ) -> QuerySet[GenerationBatch]:
+        """Returns GenerationBatch records accessible to user filtered by outcome or query."""
+        qs = scope_generation_batches(
+            GenerationBatch.objects.select_related(
+                "template", "data_source", "initiated_by", "mapping_config"
+            ).all(),
+            user,
+        ).order_by("-created_at")
+
+        cleaned_status = (status_filter or "").strip().lower()
+        if cleaned_status == "completed":
+            qs = qs.filter(status=BatchStatus.COMPLETED, failed_records=0)
+        elif cleaned_status == "partial":
+            qs = qs.filter(status=BatchStatus.COMPLETED, failed_records__gt=0)
+        elif cleaned_status == "failed":
+            qs = qs.filter(status=BatchStatus.FAILED)
+
+        cleaned_search = (search or "").strip()
+        if cleaned_search:
+            query = (
+                Q(template__name__icontains=cleaned_search)
+                | Q(data_source__name__icontains=cleaned_search)
+                | Q(mapping_config__name__icontains=cleaned_search)
+            )
+            if cleaned_search.isdigit():
+                query |= Q(id=int(cleaned_search))
+            qs = qs.filter(query)
+
+        return qs
+
+    @classmethod
+    def build_wizard_sample_preview(
+        cls,
+        mapping_config: MappingConfig,
+        *,
+        limit: int = 3,
+    ) -> list[dict[str, Any]]:
+        """Builds resolved variable values for the first N records as pre-flight UX preview."""
+        if not mapping_config.template or not mapping_config.data_source:
+            return []
+        rules_dict = mapping_config.get_rules_dict()
+        template_vars = list(mapping_config.template.detected_variables or [])
+        system_vars = get_system_variables(
+            date_format=OrganizationService.get_effective_date_format()
+        )
+        sample_records = list(
+            mapping_config.data_source.records.all().order_by("row_number")[:limit]
+        )
+
+        previews: list[dict[str, Any]] = []
+        for rec in sample_records:
+            context, row_errors = MappingValidationService.build_record_context(
+                mapping_config,
+                rec.data,
+                row_number=rec.row_number,
+                rules_dict=rules_dict,
+                template_vars=template_vars,
+                system_vars=system_vars,
+            )
+            previews.append(
+                {
+                    "row_number": rec.row_number,
+                    "items": [
+                        {"variable": var, "value": str(context.get(var, ""))}
+                        for var in template_vars
+                    ],
+                    "errors": row_errors,
+                }
+            )
+        return previews

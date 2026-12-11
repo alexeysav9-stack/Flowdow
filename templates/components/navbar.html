@@ -1,6 +1,6 @@
 {% load i18n %}
-<nav class="fd-topbar">
-  <div class="d-flex align-items-center gap-3">
+<header class="fd-topbar">
+  <div class="d-flex align-items-center gap-2 min-w-0">
     <button
       class="btn btn-outline-secondary btn-sm d-md-none"
       id="sidebarToggle"
@@ -13,54 +13,30 @@
     >
       <i class="bi bi-list" aria-hidden="true"></i>
     </button>
-    <h5 class="mb-0 fw-semibold text-dark">{{ title|default:_("Обзор") }}</h5>
+    <span class="text-muted small fw-medium text-truncate d-none d-sm-inline">{{ title|default:_("Обзор") }}</span>
   </div>
 
-  <div class="d-flex align-items-center gap-3">
-    <!-- Language Switcher -->
-    {% get_current_language as CURRENT_LANGUAGE %}
-    <div class="dropdown">
-      <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown" aria-expanded="false" title="{% trans 'Сменить язык' %}">
-        <i class="bi bi-translate"></i>
-        <span class="small fw-semibold">{% if CURRENT_LANGUAGE == 'ru' %}RU{% else %}EN{% endif %}</span>
-      </button>
-      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-        <li>
-          <form action="{% url 'set_language' %}" method="post">
-            {% csrf_token %}
-            <input name="next" type="hidden" value="{{ request.get_full_path }}">
-            <input name="language" type="hidden" value="ru">
-            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'ru' %}active{% endif %}">
-              <span>🇷🇺 Русский</span>
-              {% if CURRENT_LANGUAGE == 'ru' %}<i class="bi bi-check ms-2"></i>{% endif %}
-            </button>
-          </form>
-        </li>
-        <li>
-          <form action="{% url 'set_language' %}" method="post">
-            {% csrf_token %}
-            <input name="next" type="hidden" value="{{ request.get_full_path }}">
-            <input name="language" type="hidden" value="en">
-            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'en' %}active{% endif %}">
-              <span>🇬🇧 English</span>
-              {% if CURRENT_LANGUAGE == 'en' %}<i class="bi bi-check ms-2"></i>{% endif %}
-            </button>
-          </form>
-        </li>
-      </ul>
-    </div>
+  <div class="d-flex align-items-center gap-2 flex-shrink-0">
+    <!-- Language Switcher (RU/EN) -->
+    {% include "components/lang_switcher.html" %}
 
     <!-- Workspace Badge -->
-    <div class="badge bg-light text-dark border d-none d-sm-inline-flex align-items-center gap-1 py-2 px-3">
-      <span class="rounded-circle bg-success d-inline-block fd-status-dot"></span>
-      {{ ORGANIZATION_NAME }}
+    <div class="badge bg-light text-dark border d-none d-lg-inline-flex align-items-center gap-1 py-2 px-3">
+      <span class="rounded-circle bg-success d-inline-block fd-status-dot" aria-hidden="true"></span>
+      <span>{{ ORGANIZATION_NAME }}</span>
     </div>
 
-    <!-- User Menu -->
+    <!-- Compact Personal Account Menu -->
     <div class="dropdown">
-      <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
-        <i class="bi bi-person-circle"></i>
+      <button
+        class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-2"
+        type="button"
+        data-bs-toggle="dropdown"
+        aria-expanded="false"
+      >
+        <i class="bi bi-person-circle" aria-hidden="true"></i>
         <span class="d-none d-md-inline">{{ user.username }}</span>
+        <span class="visually-hidden d-md-none">{% trans "Аккаунт" %}</span>
       </button>
       <ul class="dropdown-menu dropdown-menu-end shadow-sm">
         <li class="px-3 py-1 text-muted small">
@@ -70,47 +46,29 @@
         <li><hr class="dropdown-divider"></li>
         <li>
           <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'accounts:profile' %}">
-            <i class="bi bi-person"></i> {% trans "Мой профиль" %}
+            <i class="bi bi-person" aria-hidden="true"></i>
+            <span>{% trans "Мой профиль" %}</span>
           </a>
         </li>
-        {% if user_permissions.can_manage_users %}
-        <li>
-          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'accounts:user_list' %}">
-            <i class="bi bi-people"></i> {% trans "Пользователи и роли" %}
-          </a>
-        </li>
-        {% endif %}
-        {% if user_permissions.can_view_audit_logs %}
-        <li>
-          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'audit:list' %}">
-            <i class="bi bi-shield-check"></i> {% trans "Журнал аудита" %}
-          </a>
-        </li>
-        {% endif %}
-        {% if user_permissions.can_manage_settings %}
-        <li>
-          <a class="dropdown-item d-flex align-items-center gap-2" href="{% url 'organizations:settings' %}">
-            <i class="bi bi-gear"></i> {% trans "Настройки организации" %}
-          </a>
-        </li>
-        {% endif %}
         {% if user.is_superuser %}
-        <li>
-          <a class="dropdown-item d-flex align-items-center gap-2 text-muted" href="{% url 'admin:index' %}">
-            <i class="bi bi-terminal"></i> Django Admin
-          </a>
-        </li>
+          <li>
+            <a class="dropdown-item d-flex align-items-center gap-2 text-muted" href="{% url 'admin:index' %}">
+              <i class="bi bi-terminal" aria-hidden="true"></i>
+              <span>Django Admin</span>
+            </a>
+          </li>
         {% endif %}
         <li><hr class="dropdown-divider"></li>
         <li>
           <form method="post" action="{% url 'accounts:logout' %}">
             {% csrf_token %}
             <button type="submit" class="dropdown-item text-danger d-flex align-items-center gap-2">
-              <i class="bi bi-box-arrow-right"></i> {% trans "Выйти" %}
+              <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
+              <span>{% trans "Выйти" %}</span>
             </button>
           </form>
         </li>
       </ul>
     </div>
   </div>
-</nav>
+</header>

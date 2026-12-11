@@ -17,78 +17,94 @@
       ></button>
     </div>
 
-    <nav class="fd-nav">
-      <div class="text-uppercase small fw-bold px-3 mb-2 fd-sidebar-heading">
-      {% trans "Операции" %}
-    </div>
-    <a href="{% url 'core:dashboard' %}" class="fd-nav-item {% if active_nav == 'dashboard' %}active{% endif %}">
-      <i class="bi bi-grid-1x2"></i>
-      <span>{% trans "Панель управления" %}</span>
-    </a>
-    <a href="{% url 'documents:list' %}" class="fd-nav-item {% if active_nav == 'documents' %}active{% endif %}">
-      <i class="bi bi-file-earmark-text"></i>
-      <span>{% trans "Документы" %}</span>
-    </a>
-    <a href="{% url 'templates_manager:list' %}" class="fd-nav-item {% if active_nav == 'templates' %}active{% endif %}">
-      <i class="bi bi-file-earmark-word"></i>
-      <span>{% trans "Шаблоны" %}</span>
-    </a>
-    {% if user_permissions.can_manage_data_sources %}
-    <a href="{% url 'data_sources:list' %}" class="fd-nav-item {% if active_nav == 'data_sources' %}active{% endif %}">
-      <i class="bi bi-table"></i>
-      <span>{% trans "Источники данных" %}</span>
-    </a>
-    {% endif %}
-    {% if user_permissions.can_manage_mappings %}
-    <a href="{% url 'mapping:list' %}" class="fd-nav-item {% if active_nav == 'mapping' %}active{% endif %}">
-      <i class="bi bi-diagram-3"></i>
-      <span>{% trans "Сопоставление полей" %}</span>
-    </a>
-    {% endif %}
-    {% if user_permissions.can_generate_documents %}
-    <a href="{% url 'generation:history' %}" class="fd-nav-item {% if active_nav == 'generation' %}active{% endif %}">
-      <i class="bi bi-clock-history"></i>
-      <span>{% trans "История генераций" %}</span>
-    </a>
-    {% endif %}
+    <nav class="fd-nav" aria-label="{% trans 'Основная навигация' %}">
+      {% if user_permissions.can_generate_documents %}
+        <a
+          href="{% url 'generation:wizard' %}"
+          class="fd-nav-cta {% if active_nav == 'generation_wizard' %}active{% endif %}"
+        >
+          <i class="bi bi-magic" aria-hidden="true"></i>
+          <span>{% trans "Создать документы" %}</span>
+        </a>
+      {% endif %}
 
-    {% if user_permissions.can_manage_users or user_permissions.can_view_audit_logs or user_permissions.can_manage_settings %}
-    <div class="text-uppercase small fw-bold px-3 mt-4 mb-2 fd-sidebar-heading">
-      {% trans "Администрирование" %}
-    </div>
-    {% if user_permissions.can_manage_users %}
-    <a href="{% url 'accounts:user_list' %}" class="fd-nav-item {% if active_nav == 'users' %}active{% endif %}">
-      <i class="bi bi-people"></i>
-      <span>{% trans "Пользователи и роли" %}</span>
-    </a>
-    {% endif %}
-    {% if user_permissions.can_view_audit_logs %}
-    <a href="{% url 'audit:list' %}" class="fd-nav-item {% if active_nav == 'audit' %}active{% endif %}">
-      <i class="bi bi-shield-check"></i>
-      <span>{% trans "Журнал аудита" %}</span>
-    </a>
-    {% endif %}
-    {% if user_permissions.can_manage_settings %}
-    <a href="{% url 'organizations:settings' %}" class="fd-nav-item {% if active_nav == 'settings' %}active{% endif %}">
-      <i class="bi bi-gear"></i>
-      <span>{% trans "Настройки организации" %}</span>
-    </a>
-    {% endif %}
-    {% endif %}
+      <div class="text-uppercase small fw-bold px-3 mb-2 fd-sidebar-heading">
+        {% trans "Работа" %}
+      </div>
+      <a href="{% url 'core:dashboard' %}" class="fd-nav-item {% if active_nav == 'dashboard' %}active{% endif %}"{% if active_nav == 'dashboard' %} aria-current="page"{% endif %}>
+        <i class="bi bi-grid-1x2" aria-hidden="true"></i>
+        <span>{% trans "Панель управления" %}</span>
+      </a>
+      {% if user_permissions.can_generate_documents %}
+        <a href="{% url 'generation:history' %}" class="fd-nav-item {% if active_nav == 'generation' %}active{% endif %}"{% if active_nav == 'generation' %} aria-current="page"{% endif %}>
+          <i class="bi bi-clock-history" aria-hidden="true"></i>
+          <span>{% trans "История генераций" %}</span>
+        </a>
+      {% endif %}
+
+      <div class="text-uppercase small fw-bold px-3 mt-3 mb-2 fd-sidebar-heading">
+        {% trans "Ресурсы" %}
+      </div>
+      <a href="{% url 'templates_manager:list' %}" class="fd-nav-item {% if active_nav == 'templates' %}active{% endif %}"{% if active_nav == 'templates' %} aria-current="page"{% endif %}>
+        <i class="bi bi-file-earmark-word" aria-hidden="true"></i>
+        <span>{% trans "Шаблоны DOCX" %}</span>
+      </a>
+      <a href="{% url 'documents:list' %}" class="fd-nav-item {% if active_nav == 'documents' %}active{% endif %}"{% if active_nav == 'documents' %} aria-current="page"{% endif %}>
+        <i class="bi bi-folder2-open" aria-hidden="true"></i>
+        <span>{% trans "Типы документов" %}</span>
+      </a>
+      {% if user_permissions.can_manage_data_sources %}
+        <a href="{% url 'data_sources:list' %}" class="fd-nav-item {% if active_nav == 'data_sources' %}active{% endif %}"{% if active_nav == 'data_sources' %} aria-current="page"{% endif %}>
+          <i class="bi bi-table" aria-hidden="true"></i>
+          <span>{% trans "Источники данных" %}</span>
+        </a>
+      {% endif %}
+      {% if user_permissions.can_manage_mappings %}
+        <a href="{% url 'mapping:list' %}" class="fd-nav-item {% if active_nav == 'mapping' %}active{% endif %}"{% if active_nav == 'mapping' %} aria-current="page"{% endif %}>
+          <i class="bi bi-diagram-3" aria-hidden="true"></i>
+          <span>{% trans "Сопоставление полей" %}</span>
+        </a>
+      {% endif %}
+
+      {% if user_permissions.can_manage_users or user_permissions.can_view_audit_logs or user_permissions.can_manage_settings %}
+        <div class="text-uppercase small fw-bold px-3 mt-3 mb-2 fd-sidebar-heading">
+          {% trans "Администрирование" %}
+        </div>
+        {% if user_permissions.can_manage_users %}
+          <a href="{% url 'accounts:user_list' %}" class="fd-nav-item {% if active_nav == 'users' %}active{% endif %}"{% if active_nav == 'users' %} aria-current="page"{% endif %}>
+            <i class="bi bi-people" aria-hidden="true"></i>
+            <span>{% trans "Пользователи и роли" %}</span>
+          </a>
+        {% endif %}
+        {% if user_permissions.can_view_audit_logs %}
+          <a href="{% url 'audit:list' %}" class="fd-nav-item {% if active_nav == 'audit' %}active{% endif %}"{% if active_nav == 'audit' %} aria-current="page"{% endif %}>
+            <i class="bi bi-shield-check" aria-hidden="true"></i>
+            <span>{% trans "Журнал аудита" %}</span>
+          </a>
+        {% endif %}
+        {% if user_permissions.can_manage_settings %}
+          <a href="{% url 'organizations:settings' %}" class="fd-nav-item {% if active_nav == 'settings' %}active{% endif %}"{% if active_nav == 'settings' %} aria-current="page"{% endif %}>
+            <i class="bi bi-gear" aria-hidden="true"></i>
+            <span>{% trans "Настройки организации" %}</span>
+          </a>
+        {% endif %}
+      {% endif %}
     </nav>
 
     <div class="fd-sidebar-footer">
       <div class="fd-user-pill">
-        <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center fd-avatar-sm">
-          <i class="bi bi-person" aria-hidden="true"></i>
-        </div>
-        <div class="flex-grow-1 overflow-hidden fd-user-meta">
-          <div class="text-white text-truncate fw-medium small">{{ user.get_full_name|default:user.username }}</div>
-          <div class="fd-user-role text-truncate">{{ user.get_role_display|default:user.role }}</div>
-        </div>
+        <a href="{% url 'accounts:profile' %}" class="fd-user-link" title="{% trans 'Мой профиль' %}">
+          <div class="rounded-circle bg-secondary text-white d-flex align-items-center justify-content-center fd-avatar-sm">
+            <i class="bi bi-person" aria-hidden="true"></i>
+          </div>
+          <div class="fd-user-meta">
+            <div class="text-white text-truncate fw-medium small">{{ user.get_full_name|default:user.username }}</div>
+            <div class="fd-user-role text-truncate">{{ user.get_role_display|default:user.role }}</div>
+          </div>
+        </a>
         <form method="post" action="{% url 'accounts:logout' %}">
           {% csrf_token %}
-          <button type="submit" class="btn btn-link fd-logout-btn p-0" title="{% trans 'Выйти' %}" aria-label="{% trans 'Выйти' %}">
+          <button type="submit" class="btn btn-link fd-logout-btn" title="{% trans 'Выйти' %}" aria-label="{% trans 'Выйти' %}">
             <i class="bi bi-box-arrow-right" aria-hidden="true"></i>
           </button>
         </form>

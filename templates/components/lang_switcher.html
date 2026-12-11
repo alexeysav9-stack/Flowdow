@@ -1,0 +1,45 @@
+{% load i18n %}
+{% get_current_language as CURRENT_LANGUAGE %}
+<div class="dropdown">
+  <button
+    class="btn btn-sm btn-outline-secondary dropdown-toggle d-inline-flex align-items-center gap-1"
+    type="button"
+    data-bs-toggle="dropdown"
+    aria-expanded="false"
+    title="{% trans 'Сменить язык' %}"
+  >
+    <i class="bi bi-translate" aria-hidden="true"></i>
+    <span class="visually-hidden">{% trans "Язык интерфейса:" %}</span>
+    <span class="small fw-semibold">{% if CURRENT_LANGUAGE == 'ru' %}RU{% else %}EN{% endif %}</span>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+    <li>
+      <form action="{% url 'set_language' %}" method="post">
+        {% csrf_token %}
+        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+        <input name="language" type="hidden" value="ru">
+        <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between gap-3 {% if CURRENT_LANGUAGE == 'ru' %}active{% endif %}">
+          <span class="d-inline-flex align-items-center gap-2">
+            <span class="badge bg-light text-dark border font-monospace">RU</span>
+            <span>Русский</span>
+          </span>
+          {% if CURRENT_LANGUAGE == 'ru' %}<i class="bi bi-check" aria-hidden="true"></i>{% endif %}
+        </button>
+      </form>
+    </li>
+    <li>
+      <form action="{% url 'set_language' %}" method="post">
+        {% csrf_token %}
+        <input name="next" type="hidden" value="{{ request.get_full_path }}">
+        <input name="language" type="hidden" value="en">
+        <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between gap-3 {% if CURRENT_LANGUAGE == 'en' %}active{% endif %}">
+          <span class="d-inline-flex align-items-center gap-2">
+            <span class="badge bg-light text-dark border font-monospace">EN</span>
+            <span>English</span>
+          </span>
+          {% if CURRENT_LANGUAGE == 'en' %}<i class="bi bi-check" aria-hidden="true"></i>{% endif %}
+        </button>
+      </form>
+    </li>
+  </ul>
+</div>

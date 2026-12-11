@@ -5,6 +5,39 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.mapping.models import MappingConfig
 
+MAX_SEARCH_LENGTH = 200
+
+
+class WizardMappingForm(forms.Form):
+    mapping_id = forms.IntegerField(min_value=1, max_value=2**63 - 1)
+
+
+class WizardSelectionForm(forms.Form):
+    page_token = forms.CharField(max_length=8192)
+    search = forms.CharField(required=False, max_length=MAX_SEARCH_LENGTH)
+    target_page = forms.IntegerField(required=False, min_value=1, max_value=2**31 - 1)
+    action = forms.ChoiceField(
+        required=False,
+        choices=[
+            (action, action)
+            for action in (
+                "search",
+                "reset_search",
+                "select_matches",
+                "select_all",
+                "clear",
+                "save",
+                "launch",
+            )
+        ],
+    )
+
+    def clean(self) -> dict:
+        data = super().clean()
+        if not self.errors and bool(data["action"]) == bool(data["target_page"]):
+            raise forms.ValidationError(_("Выберите действие для текущего набора записей."))
+        return data
+
 
 class BatchLaunchForm(forms.Form):
     """Form for selecting mapping and initiating batch generation."""

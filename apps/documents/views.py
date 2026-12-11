@@ -19,8 +19,9 @@ class DocumentListView(LoginRequiredMixin, View):
     """Displays the catalog of all configured document types."""
 
     def get(self, request: HttpRequest) -> HttpResponse:
+        search = request.GET.get("q", "").strip()
         page_obj = paginate_queryset(
-            DocumentTypeService.list_all(),
+            DocumentTypeService.list_filtered(search=search),
             request,
             setting_name="FLOWDOW_DOCUMENT_TYPES_PAGE_SIZE",
         )
@@ -32,6 +33,7 @@ class DocumentListView(LoginRequiredMixin, View):
                 "active_nav": "documents",
                 "document_types": page_obj,
                 "page_obj": page_obj,
+                "search_query": search,
             },
         )
 

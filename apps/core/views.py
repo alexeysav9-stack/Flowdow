@@ -27,7 +27,7 @@ class DashboardView(LoginRequiredMixin, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         metrics = DashboardService.get_metrics(user=request.user)
         context = {
-            "title": "Dashboard",
+            "title": _("Панель управления"),
             "active_nav": "dashboard",
             **metrics,
         }

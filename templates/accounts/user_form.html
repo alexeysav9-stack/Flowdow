@@ -1,37 +1,51 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% if is_edit %}{% trans "Редактирование пользователя" %}{% else %}{% trans "Новый пользователь" %}{% endif %} — Flowdow{% endblock %}
+{% block title %}{% if is_edit %}{% trans "Редактирование пользователя" %}{% else %}{% trans "Новый пользователь" %}{% endif %}{% endblock %}
 
 {% block content %}
-<div class="mb-3">
-  <a href="{% url 'accounts:user_list' %}" class="text-decoration-none text-muted small d-inline-flex align-items-center gap-1">
-    <i class="bi bi-arrow-left"></i> {% trans "Назад к списку пользователей" %}
-  </a>
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
+  <ol class="breadcrumb small">
+    <li class="breadcrumb-item"><a href="{% url 'accounts:user_list' %}" class="text-decoration-none">{% trans "Пользователи и роли" %}</a></li>
+    <li class="breadcrumb-item active" aria-current="page">
+      {% if is_edit %}@{{ target_user.username }}{% else %}{% trans "Новый пользователь" %}{% endif %}
+    </li>
+  </ol>
+</nav>
+
+<div class="fd-page-header">
+  <div>
+    <h1 class="fd-page-title">
+      {% if is_edit %}
+        {% trans "Редактирование учётной записи" %}: <span class="font-monospace">@{{ target_user.username }}</span>
+      {% else %}
+        {% trans "Создание учётной записи" %}
+      {% endif %}
+    </h1>
+    <p class="fd-page-subtitle">{% trans "Заполните профиль сотрудника и задайте его роль в системе." %}</p>
+  </div>
+  {% if is_edit %}
+    <div class="fd-page-actions">
+      <a href="{% url 'accounts:user_password_reset' target_user.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-key me-1" aria-hidden="true"></i>{% trans "Сбросить пароль" %}
+      </a>
+    </div>
+  {% endif %}
 </div>
 
 <div class="row g-4">
   <div class="col-lg-8">
     <div class="fd-card">
       <div class="fd-card-header">
-        <span>
-          <i class="bi {% if is_edit %}bi-person-gear{% else %}bi-person-plus{% endif %} me-2 text-primary"></i>
-          {% if is_edit %}
-            {% trans "Редактирование учётной записи" %}: <span class="font-monospace">@{{ target_user.username }}</span>
-          {% else %}
-            {% trans "Создание учётной записи" %}
-          {% endif %}
-        </span>
-        {% if is_edit %}
-          <a href="{% url 'accounts:user_password_reset' target_user.pk %}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-key me-1"></i>{% trans "Сбросить пароль" %}
-          </a>
-        {% endif %}
+        <h2 class="fd-card-title">
+          <i class="bi {% if is_edit %}bi-person-gear{% else %}bi-person-plus{% endif %} text-primary" aria-hidden="true"></i>
+          <span>{% trans "Параметры учётной записи" %}</span>
+        </h2>
       </div>
 
       <div class="p-4">
         {% if form.non_field_errors %}
-          <div class="alert alert-danger py-2 small">
+          <div class="alert alert-danger py-2 small" role="alert">
             {% for error in form.non_field_errors %}
               <div>{{ error }}</div>
             {% endfor %}
@@ -43,7 +57,7 @@
           <div class="row g-3">
             {% if not is_edit %}
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">{% trans "Логин (username)" %} *</label>
+                <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold">{% trans "Логин (username)" %} <span class="text-danger">*</span></label>
                 {{ form.username }}
                 {% for error in form.username.errors %}
                   <div class="text-danger small mt-1">{{ error }}</div>
@@ -52,7 +66,7 @@
             {% endif %}
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Email" %} *</label>
+              <label for="{{ form.email.id_for_label }}" class="form-label small fw-semibold">{% trans "Email" %} <span class="text-danger">*</span></label>
               {{ form.email }}
               {% for error in form.email.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -60,7 +74,7 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Роль в системе" %} *</label>
+              <label for="{{ form.role.id_for_label }}" class="form-label small fw-semibold">{% trans "Роль в системе" %} <span class="text-danger">*</span></label>
               {{ form.role }}
               {% for error in form.role.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -68,7 +82,7 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Имя" %}</label>
+              <label for="{{ form.first_name.id_for_label }}" class="form-label small fw-semibold">{% trans "Имя" %}</label>
               {{ form.first_name }}
               {% for error in form.first_name.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -76,7 +90,7 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Фамилия" %}</label>
+              <label for="{{ form.last_name.id_for_label }}" class="form-label small fw-semibold">{% trans "Фамилия" %}</label>
               {{ form.last_name }}
               {% for error in form.last_name.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -84,7 +98,7 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Должность" %}</label>
+              <label for="{{ form.job_title.id_for_label }}" class="form-label small fw-semibold">{% trans "Должность" %}</label>
               {{ form.job_title }}
               {% for error in form.job_title.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -92,7 +106,7 @@
             </div>
 
             <div class="col-md-6">
-              <label class="form-label small fw-semibold">{% trans "Телефон" %}</label>
+              <label for="{{ form.phone.id_for_label }}" class="form-label small fw-semibold">{% trans "Телефон" %}</label>
               {{ form.phone }}
               {% for error in form.phone.errors %}
                 <div class="text-danger small mt-1">{{ error }}</div>
@@ -101,14 +115,14 @@
 
             {% if not is_edit %}
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">{% trans "Пароль" %} *</label>
+                <label for="{{ form.password1.id_for_label }}" class="form-label small fw-semibold">{% trans "Пароль" %} <span class="text-danger">*</span></label>
                 {{ form.password1 }}
                 {% for error in form.password1.errors %}
                   <div class="text-danger small mt-1">{{ error }}</div>
                 {% endfor %}
               </div>
               <div class="col-md-6">
-                <label class="form-label small fw-semibold">{% trans "Подтверждение пароля" %} *</label>
+                <label for="{{ form.password2.id_for_label }}" class="form-label small fw-semibold">{% trans "Подтверждение пароля" %} <span class="text-danger">*</span></label>
                 {{ form.password2 }}
                 {% for error in form.password2.errors %}
                   <div class="text-danger small mt-1">{{ error }}</div>
@@ -132,7 +146,7 @@
           <div class="mt-4 pt-3 border-top d-flex justify-content-end gap-2">
             <a href="{% url 'accounts:user_list' %}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
             <button type="submit" class="btn btn-primary px-4">
-              <i class="bi bi-check2 me-1"></i>
+              <i class="bi bi-check2 me-1" aria-hidden="true"></i>
               {% if is_edit %}{% trans "Сохранить изменения" %}{% else %}{% trans "Создать пользователя" %}{% endif %}
             </button>
           </div>
@@ -144,7 +158,10 @@
   <div class="col-lg-4">
     <div class="fd-card">
       <div class="fd-card-header">
-        <span><i class="bi bi-shield-check me-2 text-primary"></i>{% trans "Справка по ролям" %}</span>
+        <h2 class="fd-card-title">
+          <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
+          <span>{% trans "Справка по ролям" %}</span>
+        </h2>
       </div>
       <div class="p-3 small text-muted">
         <div class="mb-3">
@@ -168,4 +185,3 @@
   </div>
 </div>
 {% endblock %}
-

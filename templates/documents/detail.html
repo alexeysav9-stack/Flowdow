@@ -4,7 +4,7 @@
 {% block title %}{{ doc_type.name }} — {% trans "Шаблоны документов" %}{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
     <li class="breadcrumb-item"><a href="{% url 'documents:list' %}" class="text-decoration-none">{% trans "Типы документов" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ doc_type.name }}</li>
@@ -12,38 +12,42 @@
 </nav>
 
 <!-- Document Type Header -->
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="fd-page-header">
   <div>
-    <div class="d-flex align-items-center gap-2">
-      <h4 class="fw-bold mb-0 text-dark">{{ doc_type.name }}</h4>
-      <span class="badge bg-light text-dark border"><code>{{ doc_type.slug }}</code></span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <h1 class="fd-page-title">{{ doc_type.name }}</h1>
+      <span class="fd-code-token">{{ doc_type.slug }}</span>
     </div>
     {% if doc_type.description %}
-      <p class="text-muted small mt-1 mb-0">{{ doc_type.description }}</p>
+      <p class="fd-page-subtitle">{{ doc_type.description }}</p>
     {% endif %}
   </div>
-  {% if user_permissions.can_manage_documents %}
-    <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
-      <i class="bi bi-cloud-arrow-up"></i>
-      <span>{% trans "Загрузить новый шаблон" %}</span>
-    </button>
-  {% endif %}
+  <div class="fd-page-actions">
+    {% if active_template and user_permissions.can_manage_mappings %}
+      <a href="{% url 'mapping:create' %}?template_id={{ active_template.pk }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+        <i class="bi bi-diagram-3" aria-hidden="true"></i>
+        <span>{% trans "Настроить сопоставление" %}</span>
+      </a>
+    {% endif %}
+    {% if user_permissions.can_manage_documents %}
+      <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
+        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+        <span>{% trans "Загрузить новый шаблон" %}</span>
+      </button>
+    {% endif %}
+  </div>
 </div>
 
 <!-- Summary Metrics Cards -->
 <div class="row g-3 mb-4">
   <div class="col-sm-6 col-md-4">
     <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-success-subtle text-success">
-        <i class="bi bi-check-circle"></i>
+      <div class="fd-stat-icon bg-success-subtle text-success-emphasis">
+        <i class="bi bi-check-circle" aria-hidden="true"></i>
       </div>
       <div>
         <div class="fd-stat-number">
-          {% if active_template %}
-            v{{ active_template.version }}
-          {% else %}
-            —
-          {% endif %}
+          {% if active_template %}v{{ active_template.version }}{% else %}—{% endif %}
         </div>
         <div class="fd-stat-label">{% trans "Активная версия" %}</div>
       </div>
@@ -52,8 +56,8 @@
 
   <div class="col-sm-6 col-md-4">
     <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-primary-subtle text-primary">
-        <i class="bi bi-layers"></i>
+      <div class="fd-stat-icon bg-primary-subtle text-primary-emphasis">
+        <i class="bi bi-layers" aria-hidden="true"></i>
       </div>
       <div>
         <div class="fd-stat-number">{{ total_templates }}</div>
@@ -64,16 +68,12 @@
 
   <div class="col-sm-12 col-md-4">
     <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-info-subtle text-info">
-        <i class="bi bi-code-slash"></i>
+      <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
+        <i class="bi bi-code-slash" aria-hidden="true"></i>
       </div>
       <div class="overflow-hidden">
         <div class="fd-stat-number">
-          {% if active_template %}
-            {{ active_template.detected_variables|length }}
-          {% else %}
-            0
-          {% endif %}
+          {% if active_template %}{{ active_template.detected_variables|length }}{% else %}0{% endif %}
         </div>
         <div class="fd-stat-label">{% trans "Переменных в активном шаблоне" %}</div>
       </div>
@@ -84,18 +84,27 @@
 <!-- Active Template Variables Highlight -->
 {% if active_template and active_template.detected_variables %}
   <div class="fd-card mb-4 border-primary-subtle">
-    <div class="fd-card-header bg-light-subtle d-flex align-items-center justify-content-between py-2">
-      <span class="small fw-semibold text-primary">
-        <i class="bi bi-cpu me-1"></i> {% trans "Переменные текущей активной версии (v" %}{{ active_template.version }}):
+    <div class="fd-card-header bg-light-subtle py-2">
+      <h2 class="fd-card-title text-primary-emphasis">
+        <i class="bi bi-cpu" aria-hidden="true"></i>
+        <span>{% blocktrans with ver=active_template.version %}Переменные активной версии (v{{ ver }}){% endblocktrans %}</span>
+      </h2>
+      <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
+        {{ active_template.detected_variables|length }} {% trans "переменных" %}
       </span>
-      <span class="badge bg-primary-subtle text-primary">{{ active_template.detected_variables|length }} {% trans "переменных" %}</span>
     </div>
     <div class="p-3">
       <div class="d-flex flex-wrap gap-2">
         {% for var in active_template.detected_variables %}
-          <span class="badge bg-light text-dark border font-monospace py-2 px-2 fd-badge-mono-md">
-            <span class="text-primary fw-bold">&#123;&#123;</span> {{ var }} <span class="text-primary fw-bold">&#125;&#125;</span>
-          </span>
+          <button
+            type="button"
+            class="btn btn-sm btn-light border fd-code-token fd-badge-mono-md"
+            data-copy-text="&#123;&#123; {{ var }} &#125;&#125;"
+            data-copy-done-label="{% trans 'Скопировано!' %}"
+            title="{% trans 'Скопировать тег переменной' %}"
+          >
+            &#123;&#123; {{ var }} &#125;&#125;
+          </button>
         {% endfor %}
       </div>
     </div>
@@ -104,24 +113,24 @@
 
 <!-- Template Versions Table -->
 <div class="fd-card">
-  <div class="fd-card-header d-flex align-items-center justify-content-between">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-clock-history text-primary"></i>
+  <div class="fd-card-header">
+    <h2 class="fd-card-title">
+      <i class="bi bi-clock-history text-primary" aria-hidden="true"></i>
       <span>{% trans "История версий шаблона" %}</span>
-    </div>
-    <span class="badge bg-light text-dark border">{{ total_templates }} {% trans "версий" %}</span>
+    </h2>
+    <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ total_templates }}</span>
   </div>
 
-  <div class="table-responsive">
+  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'История версий шаблона' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th class="fd-col-w-90">{% trans "Версия" %}</th>
-          <th>{% trans "Название шаблона" %}</th>
-          <th class="fd-col-w-120">{% trans "Статус" %}</th>
-          <th>{% trans "Обнаруженные переменные" %}</th>
-          <th>{% trans "Дата загрузки" %}</th>
-          <th class="text-end">{% trans "Действия" %}</th>
+          <th scope="col" class="fd-col-w-90">{% trans "Версия" %}</th>
+          <th scope="col">{% trans "Название шаблона" %}</th>
+          <th scope="col" class="fd-col-w-120">{% trans "Статус" %}</th>
+          <th scope="col">{% trans "Обнаруженные переменные" %}</th>
+          <th scope="col">{% trans "Дата загрузки" %}</th>
+          <th scope="col" class="text-end">{% trans "Действия" %}</th>
         </tr>
       </thead>
       <tbody>
@@ -140,15 +149,15 @@
             </td>
             <td>
               {% if tpl.status == "active" %}
-                <span class="badge bg-success-subtle text-success border border-success-subtle px-2 py-1">
-                  <i class="bi bi-check-circle me-1"></i>{% trans "Активен" %}
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle px-2 py-1">
+                  <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{% trans "Активен" %}
                 </span>
               {% elif tpl.status == "draft" %}
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle px-2 py-1">
                   {% trans "Черновик" %}
                 </span>
               {% else %}
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle px-2 py-1">
                   {% trans "В архиве" %}
                 </span>
               {% endif %}
@@ -157,12 +166,12 @@
               {% if tpl.detected_variables %}
                 <div class="d-flex flex-wrap gap-1 align-items-center">
                   {% for var in tpl.detected_variables|slice:":5" %}
-                    <span class="badge bg-light text-dark border font-monospace small fd-badge-mono-sm">
+                    <span class="fd-code-token fd-badge-mono-sm">
                       &#123;&#123; {{ var }} &#125;&#125;
                     </span>
                   {% endfor %}
                   {% if tpl.detected_variables|length > 5 %}
-                    <span class="badge bg-secondary-subtle text-secondary small" title="{{ tpl.detected_variables|join:', ' }}">
+                    <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle small" title="{{ tpl.detected_variables|join:', ' }}">
                       +{{ tpl.detected_variables|length|add:"-5" }}
                     </span>
                   {% endif %}
@@ -171,30 +180,43 @@
                 <span class="text-muted small fst-italic">{% trans "Нет переменных" %}</span>
               {% endif %}
             </td>
-            <td class="text-muted small">{{ tpl.created_at|date:"d.m.Y H:i" }}</td>
+            <td class="text-muted small text-nowrap">{{ tpl.created_at|date:"d.m.Y H:i" }}</td>
             <td class="text-end">
-              <div class="btn-group btn-group-sm">
+              <div class="fd-actions-row">
                 {% if user_permissions.can_download_templates %}
-                  <a href="{% url 'templates_manager:download' tpl.pk %}" class="btn btn-outline-secondary" title="{% trans 'Скачать DOCX' %}">
-                    <i class="bi bi-download"></i>
+                  <a href="{% url 'templates_manager:download' tpl.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Скачать DOCX' %}" aria-label="{% trans 'Скачать DOCX' %} v{{ tpl.version }}">
+                    <i class="bi bi-download" aria-hidden="true"></i>
                   </a>
                 {% endif %}
                 {% if user_permissions.can_manage_documents %}
                   {% if tpl.status != "active" %}
                     <form method="post" action="{% url 'templates_manager:activate' tpl.pk %}" class="d-inline">
                       {% csrf_token %}
-                      <button type="submit" class="btn btn-outline-success" title="{% trans 'Сделать активным' %}">
-                        <i class="bi bi-check-lg"></i> {% trans "Активировать" %}
+                      <button type="submit" class="btn btn-sm btn-outline-success text-nowrap" title="{% trans 'Сделать активным' %}">
+                        <i class="bi bi-check-lg" aria-hidden="true"></i> {% trans "Активировать" %}
                       </button>
                     </form>
+                  {% elif user_permissions.can_manage_mappings %}
+                    <a href="{% url 'mapping:create' %}?template_id={{ tpl.pk }}" class="btn btn-sm btn-outline-primary text-nowrap" title="{% trans 'Настроить сопоставление' %}">
+                      <i class="bi bi-diagram-3" aria-hidden="true"></i> {% trans "Маппинг" %}
+                    </a>
                   {% endif %}
                   {% if tpl.status != "archived" %}
-                    <form method="post" action="{% url 'templates_manager:archive' tpl.pk %}" class="d-inline">
-                      {% csrf_token %}
-                      <button type="submit" class="btn btn-outline-danger" title="{% trans 'Переместить в архив' %}">
-                        <i class="bi bi-archive"></i>
-                      </button>
-                    </form>
+                    <button
+                      type="button"
+                      class="btn btn-sm btn-outline-danger"
+                      title="{% trans 'Переместить в архив' %}"
+                      aria-label="{% trans 'Переместить в архив версию' %} v{{ tpl.version }}"
+                      data-confirm-url="{% url 'templates_manager:archive' tpl.pk %}"
+                      data-confirm-title="{% trans 'Архивация версии шаблона' %}"
+                      data-confirm-message="{% blocktrans with name=tpl.name ver=tpl.version %}Вы действительно хотите переместить шаблон «{{ name }}» v{{ ver }} в архив?{% endblocktrans %}"
+                      data-confirm-detail="{% trans 'Архивная версия сохранится в истории, но перестанет использоваться при создании новых документов.' %}"
+                      data-confirm-btn-label="{% trans 'Переместить в архив' %}"
+                      data-confirm-variant="danger"
+                      data-confirm-next="{{ request.get_full_path }}"
+                    >
+                      <i class="bi bi-archive" aria-hidden="true"></i>
+                    </button>
                   {% endif %}
                 {% endif %}
               </div>
@@ -203,11 +225,11 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-file-earmark-plus d-block fs-1 mb-2 text-secondary"></i>
+              <i class="bi bi-file-earmark-plus d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
               <p class="mb-2">{% trans "Для этого типа документа ещё не загружено ни одного шаблона." %}</p>
               {% if user_permissions.can_manage_documents %}
                 <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
-                  <i class="bi bi-cloud-arrow-up me-1"></i> {% trans "Загрузить первый DOCX шаблон" %}
+                  <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i> {% trans "Загрузить первый DOCX шаблон" %}
                 </button>
               {% endif %}
             </td>
@@ -218,91 +240,94 @@
   </div>
   {% include "components/pagination.html" with page_obj=page_obj %}
 </div>
-
-<!-- Upload Template Modal -->
-{% if user_permissions.can_manage_documents %}
-<div class="modal fade" id="uploadTemplateModal" tabindex="-1" aria-labelledby="uploadTemplateModalLabel" aria-hidden="true"{% if open_upload_modal %} data-auto-open="true"{% endif %}>
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content border-0 shadow">
-      <div class="modal-header">
-        <h5 class="modal-title fw-bold" id="uploadTemplateModalLabel">
-          <i class="bi bi-cloud-arrow-up text-primary me-2"></i>{% trans "Загрузка нового DOCX-шаблона" %}
-        </h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Закрыть' %}"></button>
-      </div>
-      <form method="post" action="{% url 'documents:template_upload' doc_type.pk %}" enctype="multipart/form-data" novalidate>
-        {% csrf_token %}
-        <div class="modal-body">
-          {% if upload_form.non_field_errors %}
-            <div class="alert alert-danger py-2 small mb-3" role="alert">
-              {% for error in upload_form.non_field_errors %}
-                <div>{{ error }}</div>
-              {% endfor %}
-            </div>
-          {% endif %}
-          <div class="alert alert-info py-2 small mb-3">
-            <i class="bi bi-info-circle me-1"></i>
-            {% trans "Шаблон будет привязан к типу документа:" %} <strong>{{ doc_type.name }}</strong>.
-            {% trans "Система автоматически присвоит следующую версию (v" %}{{ total_templates|add:1 }}).
-          </div>
-
-          <div class="mb-3">
-            <label for="{{ upload_form.file.id_for_label }}" class="form-label small fw-semibold">
-              {% trans "Файл DOCX" %} <span class="text-danger">*</span>
-            </label>
-            {{ upload_form.file }}
-            {% for error in upload_form.file.errors %}
-              <div class="text-danger small mt-1">{{ error }}</div>
-            {% endfor %}
-            <div class="form-text small">
-              {% trans "Поддерживаются переменные вида {{ full_name }}, {{ group }}, {{ specialty }}, {{ issue_date }}. Максимальный размер: 10 МБ." %}
-            </div>
-          </div>
-
-          <div class="mb-3">
-            <label for="{{ upload_form.name.id_for_label }}" class="form-label small fw-semibold">
-              {% trans "Название шаблона (необязательно)" %}
-            </label>
-            {{ upload_form.name }}
-            {% for error in upload_form.name.errors %}
-              <div class="text-danger small mt-1">{{ error }}</div>
-            {% endfor %}
-          </div>
-
-          <div class="mb-3">
-            <label for="{{ upload_form.status.id_for_label }}" class="form-label small fw-semibold">
-              {% trans "Начальный статус" %}
-            </label>
-            {{ upload_form.status }}
-            {% for error in upload_form.status.errors %}
-              <div class="text-danger small mt-1">{{ error }}</div>
-            {% endfor %}
-            <div class="form-text small">
-              {% trans "При выборе «Активен» предыдущие активные шаблоны этого типа будут перемещены в архив." %}
-            </div>
-          </div>
-
-          <div class="mb-2">
-            <label for="{{ upload_form.description.id_for_label }}" class="form-label small fw-semibold">
-              {% trans "Описание изменений в этой версии" %}
-            </label>
-            {{ upload_form.description }}
-            {% for error in upload_form.description.errors %}
-              <div class="text-danger small mt-1">{{ error }}</div>
-            {% endfor %}
-          </div>
-        </div>
-        <div class="modal-footer bg-light">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Отмена" %}</button>
-          <button type="submit" class="btn btn-primary px-4">
-            <i class="bi bi-upload me-1"></i> {% trans "Загрузить и проанализировать" %}
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-</div>
-{% endif %}
-
 {% endblock %}
 
+{% block page_modals %}
+<!-- Upload Template Modal (placed cleanly outside tables) -->
+{% if user_permissions.can_manage_documents %}
+  <div class="modal fade" id="uploadTemplateModal" tabindex="-1" aria-labelledby="uploadTemplateModalLabel" aria-hidden="true"{% if open_upload_modal %} data-auto-open="true"{% endif %}>
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="uploadTemplateModalLabel">
+            <i class="bi bi-cloud-arrow-up text-primary me-2" aria-hidden="true"></i>{% trans "Загрузка нового DOCX-шаблона" %}
+          </h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Закрыть' %}"></button>
+        </div>
+        <form method="post" action="{% url 'documents:template_upload' doc_type.pk %}" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          <div class="modal-body">
+            {% if upload_form.non_field_errors %}
+              <div class="alert alert-danger py-2 small mb-3" role="alert">
+                {% for error in upload_form.non_field_errors %}
+                  <div>{{ error }}</div>
+                {% endfor %}
+              </div>
+            {% endif %}
+            <div class="alert alert-info py-2 small mb-3">
+              <i class="bi bi-info-circle me-1" aria-hidden="true"></i>
+              {% blocktrans with doc_name=doc_type.name next_ver=total_templates|add:1 %}Шаблон будет привязан к типу «{{ doc_name }}» (версия v{{ next_ver }}).{% endblocktrans %}
+            </div>
+
+            <div class="mb-3">
+              <label for="{{ upload_form.file.id_for_label }}" class="form-label small fw-semibold">
+                {% trans "Файл DOCX" %} <span class="text-danger">*</span>
+              </label>
+              <div class="fd-dropzone">
+                <div class="fd-dropzone-hint">
+                  <i class="bi bi-file-earmark-word text-primary fs-4" aria-hidden="true"></i>
+                  <span>{% trans "Перетащите файл .docx сюда или выберите с диска (до 10 МБ)" %}</span>
+                </div>
+                {{ upload_form.file }}
+                <div class="fd-dropzone-meta d-none"></div>
+              </div>
+              {% for error in upload_form.file.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              <label for="{{ upload_form.name.id_for_label }}" class="form-label small fw-semibold">
+                {% trans "Название шаблона (необязательно)" %}
+              </label>
+              {{ upload_form.name }}
+              {% for error in upload_form.name.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+
+            <div class="mb-3">
+              <label for="{{ upload_form.status.id_for_label }}" class="form-label small fw-semibold">
+                {% trans "Начальный статус" %}
+              </label>
+              {{ upload_form.status }}
+              {% for error in upload_form.status.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+              <div class="form-text small">
+                {% trans "При выборе «Активен» предыдущие активные шаблоны этого типа будут перемещены в архив." %}
+              </div>
+            </div>
+
+            <div class="mb-2">
+              <label for="{{ upload_form.description.id_for_label }}" class="form-label small fw-semibold">
+                {% trans "Описание изменений в этой версии" %}
+              </label>
+              {{ upload_form.description }}
+              {% for error in upload_form.description.errors %}
+                <div class="text-danger small mt-1">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="modal-footer bg-light">
+            <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{% trans "Отмена" %}</button>
+            <button type="submit" class="btn btn-primary px-4">
+              <i class="bi bi-upload me-1" aria-hidden="true"></i> {% trans "Загрузить и проанализировать" %}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,20 +1,42 @@
 {% extends "base.html" %}
-{% load i18n static %}
+{% load i18n static data_sources_tags %}
 
-{% block title %}{% trans "Создание схемы маппинга" %} — Flowdow{% endblock %}
+{% block title %}{% if is_edit %}{% trans "Редактирование схемы маппинга" %}{% else %}{% trans "Создание схемы маппинга" %}{% endif %}{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'mapping:list' %}" class="text-decoration-none">{% trans "Маппинг" %}</a></li>
-    <li class="breadcrumb-item active" aria-current="page">{% trans "Новая схема сопоставления" %}</li>
+    <li class="breadcrumb-item"><a href="{% url 'mapping:list' %}" class="text-decoration-none">{% trans "Сопоставление полей" %}</a></li>
+    {% if is_edit and mapping_config %}
+      <li class="breadcrumb-item"><a href="{% url 'mapping:detail' mapping_config.pk %}" class="text-decoration-none">{{ mapping_config.name }}</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{% trans "Редактирование" %}</li>
+    {% else %}
+      <li class="breadcrumb-item active" aria-current="page">{% trans "Новая схема сопоставления" %}</li>
+    {% endif %}
   </ol>
 </nav>
+
+<div class="fd-page-header">
+  <div>
+    <h1 class="fd-page-title">
+      {% if is_edit %}{% trans "Редактирование схемы сопоставления" %}{% else %}{% trans "Новая схема сопоставления" %}{% endif %}
+    </h1>
+    <p class="fd-page-subtitle">{% trans "Свяжите переменные выбранного DOCX-шаблона с колонками таблицы данных." %}</p>
+  </div>
+</div>
+
+<!-- Hidden initial sample values for live UI column previews -->
+<div id="mappingSampleStore" hidden>
+  {% for col in data_columns %}
+    <span data-col="{{ col }}" data-val="{{ sample_values|get_item:col|default:'' }}"></span>
+  {% endfor %}
+</div>
 
 <form
   method="post"
   novalidate
   id="mappingForm"
+  data-is-edit="{% if is_edit %}true{% else %}false{% endif %}"
   data-preview-url="{% url 'mapping:preview_rules' %}"
   data-label-variables="{% trans 'переменных' %}"
   data-label-system="{% trans 'Системная' %}"
@@ -22,37 +44,31 @@
   data-label-unmapped="{% trans '— Не привязано (по умолчанию / системное) —' %}"
   data-label-default-placeholder="{% trans 'По умолчанию...' %}"
   data-label-load-error="{% trans 'Не удалось обновить список переменных.' %}"
+  data-label-sample-prefix="{% trans 'Пример:' %}"
+  data-label-sample-empty="{% trans 'пусто в первых строках' %}"
+  data-label-readiness="{% trans 'Готово правил:' %}"
+  data-label-missing="{% trans 'требуют настройки:' %}"
 >
   {% csrf_token %}
 
-  <div class="row g-4">
+  <div class="row g-4 mb-4">
     <!-- Main Configuration Column -->
     <div class="col-lg-8">
-      <div class="fd-card mb-4">
+      <div class="fd-card h-100 mb-0">
         <div class="fd-card-header">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-gear-fill text-primary"></i>
-            <span class="fw-semibold">{% trans "Основные параметры конфигурации" %}</span>
-          </div>
+          <h2 class="fd-card-title">
+            <i class="bi bi-gear-fill text-primary" aria-hidden="true"></i>
+            <span>{% trans "Основные параметры конфигурации" %}</span>
+          </h2>
         </div>
         <div class="p-4">
           {% if form.non_field_errors %}
             <div class="alert alert-danger mb-3" role="alert">
               {% for error in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}</div>
+                <div><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ error }}</div>
               {% endfor %}
             </div>
           {% endif %}
-
-          <div class="mb-3">
-            <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold">
-              {{ form.name.label }} <span class="text-danger">*</span>
-            </label>
-            {{ form.name }}
-            {% if form.name.errors %}
-              <div class="text-danger small mt-1">{{ form.name.errors|first }}</div>
-            {% endif %}
-          </div>
 
           <div class="row g-3 mb-3">
             <div class="col-md-6">
@@ -63,6 +79,9 @@
               {% if form.template.errors %}
                 <div class="text-danger small mt-1">{{ form.template.errors|first }}</div>
               {% endif %}
+              <div class="form-text small">
+                {% trans "Нет нужного шаблона?" %} <a href="{% url 'templates_manager:list' %}">{% trans "Открыть шаблоны" %}</a>
+              </div>
             </div>
 
             <div class="col-md-6">
@@ -73,7 +92,21 @@
               {% if form.data_source.errors %}
                 <div class="text-danger small mt-1">{{ form.data_source.errors|first }}</div>
               {% endif %}
+              <div class="form-text small">
+                {% trans "Нет нужной таблицы?" %} <a href="{% url 'data_sources:upload' %}">{% trans "Загрузить CSV/XLSX" %}</a>
+              </div>
             </div>
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.name.id_for_label }}" class="form-label fw-semibold">
+              {{ form.name.label }}
+            </label>
+            {{ form.name }}
+            {% if form.name.errors %}
+              <div class="text-danger small mt-1">{{ form.name.errors|first }}</div>
+            {% endif %}
+            <div class="form-text small">{{ form.name.help_text }}</div>
           </div>
 
           <div class="mb-0">
@@ -84,50 +117,105 @@
           </div>
         </div>
       </div>
+    </div>
 
-      <!-- Variable Mapping Rules Matrix -->
-      <div class="fd-card mb-4">
-        <div class="fd-card-header d-flex align-items-center justify-content-between">
-          <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-table text-success"></i>
-            <span class="fw-semibold">{% trans "Правила сопоставления переменных" %}</span>
+    <!-- Compact Contextual Help Column -->
+    <div class="col-lg-4">
+      <div class="fd-card mb-3">
+        <div class="fd-card-header">
+          <h2 class="fd-card-title">
+            <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
+            <span>{% trans "Правила валидации" %}</span>
+          </h2>
+        </div>
+        <div class="p-3 small text-muted">
+          <ul class="ps-3 mb-0">
+            <li class="mb-2">{% trans "Обязательные поля должны иметь либо привязанную колонку с непустыми значениями, либо значение по умолчанию." %}</li>
+            <li class="mb-2">{% trans "Если колонка пуста в строке данных, автоматически подставляется значение по умолчанию." %}</li>
+            <li class="mb-0">{% trans "Системные переменные даты и времени заполняются автоматически, их необязательно привязывать к таблице." %}</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="fd-card mb-0">
+        <details class="p-3 small text-muted">
+          <summary class="fw-semibold text-dark">
+            <i class="bi bi-cpu text-primary me-1" aria-hidden="true"></i>{% trans "Справочник системных переменных (8)" %}
+          </summary>
+          <p class="mt-2 mb-2">{% trans "Если эти переменные присутствуют в шаблоне, система вычисляет их автоматически:" %}</p>
+          <ul class="list-unstyled mb-0 font-monospace fd-text-xs">
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_date &#125;&#125;</span> — {% trans "Дата (ДД.ММ.ГГГГ)" %}</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_date_iso &#125;&#125;</span> — YYYY-MM-DD</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_datetime &#125;&#125;</span> — {% trans "Дата и время" %}</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_datetime_iso &#125;&#125;</span> — YYYY-MM-DD HH:MM:SS</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_year &#125;&#125;</span> — {% trans "Год" %}</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_month &#125;&#125;</span> — MM</li>
+            <li class="mb-1"><span class="fd-code-token">&#123;&#123; current_day &#125;&#125;</span> — DD</li>
+            <li class="mb-0"><span class="fd-code-token">&#123;&#123; system_platform &#125;&#125;</span> — Flowdow</li>
+          </ul>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full-Width Variable Mapping Rules Matrix -->
+  <div class="fd-card mb-4">
+        <div class="fd-card-header">
+          <h2 class="fd-card-title">
+            <i class="bi bi-table text-success" aria-hidden="true"></i>
+            <span>{% trans "Правила сопоставления переменных" %}</span>
+          </h2>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <span id="mappingVariablesCount" class="badge bg-light text-dark border fd-num{% if not template_variables %} d-none{% endif %}">
+              {% if template_variables %}{{ template_variables|length }} {% trans "переменных" %}{% endif %}
+            </span>
+            <button type="button" id="autoMatchBtn" class="btn btn-sm btn-outline-primary" title="{% trans 'Автоматически подобрать колонки по совпадению имён' %}">
+              <i class="bi bi-stars me-1" aria-hidden="true"></i>{% trans "Автоподбор" %}
+            </button>
+            <button type="button" id="clearMappingRulesBtn" class="btn btn-sm btn-outline-secondary" title="{% trans 'Сбросить выбранные колонки' %}">
+              <i class="bi bi-eraser me-1" aria-hidden="true"></i>{% trans "Очистить" %}
+            </button>
           </div>
-          <span id="mappingVariablesCount" class="badge bg-light text-dark border{% if not template_variables %} d-none{% endif %}">{% if template_variables %}{{ template_variables|length }} {% trans "переменных" %}{% endif %}</span>
         </div>
 
         <div class="p-3">
           <div id="mappingPreviewError" class="alert alert-danger py-2 small mb-3 d-none" role="alert"></div>
 
           <div id="mappingRulesTableWrap"{% if not template_variables %} class="d-none"{% endif %}>
-            <p class="text-muted small mb-3">
-              {% trans "Для каждой переменной выберите колонку источника данных или задайте фиксированное значение по умолчанию." %}
-            </p>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+              <p class="text-muted small mb-0">
+                {% trans "Выберите колонку таблицы или задайте фиксированное значение. Ниже колонки сразу отображается пример реального значения." %}
+              </p>
+              <div class="d-flex align-items-center gap-2 small fw-semibold text-dark" aria-live="polite">
+                <span id="mappingReadinessText"></span>
+              </div>
+            </div>
+            <progress id="mappingReadinessBar" class="fd-progress mb-3" max="1" value="0" aria-label="{% trans 'Прогресс настройки сопоставления' %}"></progress>
 
-            <div class="table-responsive">
-              <table class="table table-bordered table-hover align-middle mb-0 font-monospace small">
+            <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Матрица правил сопоставления' %}">
+              <table class="table table-bordered table-hover align-middle mb-0 small">
                 <thead class="table-light">
                   <tr>
-                    <th class="fd-col-min-180">{% trans "Переменная шаблона" %}</th>
-                    <th class="fd-col-min-220">{% trans "Колонка источника данных" %}</th>
-                    <th class="fd-col-min-180">{% trans "Значение по умолчанию" %}</th>
-                    <th class="text-center fd-col-w-110">{% trans "Обязательное" %}</th>
+                    <th scope="col" class="fd-col-min-140">{% trans "Переменная шаблона" %}</th>
+                    <th scope="col" class="fd-col-min-220">{% trans "Колонка источника данных" %}</th>
+                    <th scope="col" class="fd-col-min-140">{% trans "Значение по умолчанию" %}</th>
+                    <th scope="col" class="text-center fd-col-w-90">{% trans "Обязательное" %}</th>
                   </tr>
                 </thead>
                 <tbody id="mappingRulesBody">
                   {% for item in variable_rows %}
-                    <tr data-variable="{{ item.name }}">
+                    <tr data-variable="{{ item.name }}" data-is-system="{% if item.is_system %}true{% else %}false{% endif %}">
                       <td>
-                        <span class="badge bg-light text-dark border p-2">
-                          <code>&#123;&#123; {{ item.name }} &#125;&#125;</code>
-                        </span>
+                        <span class="fd-code-token">&#123;&#123; {{ item.name }} &#125;&#125;</span>
                         {% if item.is_system %}
-                          <span class="badge bg-info-subtle text-info border border-info-subtle ms-1" title="{% trans 'Системная переменная — вычисляется автоматически' %}">
+                          <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" title="{% trans 'Системная переменная — вычисляется автоматически' %}">
                             <i class="bi bi-cpu me-1" aria-hidden="true"></i>{% trans "Системная" %}
                           </span>
                         {% endif %}
                       </td>
                       <td>
-                        <select name="col_{{ item.name }}" class="form-select form-select-sm" aria-label="{{ item.name }}">
+                        <label for="col_{{ item.name }}" class="visually-hidden">{% trans "Колонка для" %} {{ item.name }}</label>
+                        <select name="col_{{ item.name }}" id="col_{{ item.name }}" class="form-select form-select-sm" aria-label="{{ item.name }}">
                           <option value="">{% trans "— Не привязано (по умолчанию / системное) —" %}</option>
                           {% for col in data_columns %}
                             <option value="{{ col }}" {% if col == item.source_column %}selected{% endif %}>
@@ -135,12 +223,15 @@
                             </option>
                           {% endfor %}
                         </select>
+                        <div class="fd-sample-chip d-none"></div>
                       </td>
                       <td>
-                        <input type="text" name="def_{{ item.name }}" class="form-control form-control-sm" placeholder="{% trans 'По умолчанию...' %}" value="{{ item.default_value }}" aria-label="{{ item.name }}">
+                        <label for="def_{{ item.name }}" class="visually-hidden">{% trans "Значение по умолчанию для" %} {{ item.name }}</label>
+                        <input type="text" name="def_{{ item.name }}" id="def_{{ item.name }}" class="form-control form-control-sm" placeholder="{% trans 'По умолчанию...' %}" value="{{ item.default_value }}" aria-label="{{ item.name }}">
                       </td>
                       <td class="text-center">
                         <div class="form-check form-switch d-inline-block">
+                          <label for="req_{{ item.name }}" class="visually-hidden">{% trans "Обязательное поле" %} {{ item.name }}</label>
                           <input class="form-check-input" type="checkbox" name="req_{{ item.name }}" id="req_{{ item.name }}" {% if item.required %}checked{% endif %} aria-label="{{ item.name }}">
                         </div>
                       </td>
@@ -152,62 +243,23 @@
           </div>
 
           <div id="mappingRulesEmpty" class="text-center py-4 text-muted{% if template_variables %} d-none{% endif %}">
-            <i class="bi bi-arrow-up-circle d-block fs-3 mb-2 text-secondary"></i>
-            <p class="mb-0">{% trans "Выберите шаблон и источник данных выше, затем нажмите кнопку «Обновить переменные» для настройки полей." %}</p>
+            <i class="bi bi-arrow-up-circle d-block fs-3 mb-2 text-secondary" aria-hidden="true"></i>
+            <p class="mb-0">{% trans "Выберите шаблон и источник данных выше — таблица правил загрузится автоматически." %}</p>
           </div>
         </div>
       </div>
 
-      <div class="d-flex align-items-center gap-2">
-        <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
-          <i class="bi bi-check2-circle"></i>
-          <span>{% trans "Сохранить схему сопоставления" %}</span>
-        </button>
-        <button type="button" id="refreshVariablesBtn" class="btn btn-outline-secondary">
-          <i class="bi bi-arrow-repeat me-1"></i>{% trans "Обновить переменные" %}
-        </button>
-        <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary">
-          {% trans "Отмена" %}
-        </a>
-      </div>
-    </div>
-
-    <!-- Help & System Variables Column -->
-    <div class="col-lg-4">
-      <div class="fd-card mb-3">
-        <div class="fd-card-header">
-          <i class="bi bi-cpu text-primary me-2"></i>
-          <span>{% trans "Системные переменные" %}</span>
-        </div>
-        <div class="p-3 small text-muted">
-          <p class="mb-2">{% trans "Если в шаблоне присутствуют эти переменные, система вычисляет их автоматически при генерации:" %}</p>
-          <ul class="list-unstyled mb-0 font-monospace">
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_date &#125;&#125;</code> — {% trans "Текущая дата (ДД.ММ.ГГГГ)" %}</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_date_iso &#125;&#125;</code> — YYYY-MM-DD</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_datetime &#125;&#125;</code> — {% trans "Дата и время" %}</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_datetime_iso &#125;&#125;</code> — YYYY-MM-DD HH:MM:SS</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_year &#125;&#125;</code> — {% trans "Текущий год" %}</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_month &#125;&#125;</code> — MM</li>
-            <li class="mb-1"><code class="text-primary">&#123;&#123; current_day &#125;&#125;</code> — DD</li>
-            <li class="mb-0"><code class="text-primary">&#123;&#123; system_platform &#125;&#125;</code> — Flowdow</li>
-          </ul>
-        </div>
-      </div>
-
-      <div class="fd-card">
-        <div class="fd-card-header">
-          <i class="bi bi-info-circle text-primary me-2"></i>
-          <span>{% trans "Правила валидации" %}</span>
-        </div>
-        <div class="p-3 small text-muted">
-          <ul class="ps-3 mb-0">
-            <li class="mb-2">{% trans "Обязательные поля должны иметь либо привязанную колонку с непустыми значениями, либо значение по умолчанию." %}</li>
-            <li class="mb-2">{% trans "Если колонка пуста в строке данных, автоматически подставляется значение по умолчанию." %}</li>
-            <li class="mb-0">{% trans "Не разрешается привязывать переменные к несуществующим колонкам." %}</li>
-          </ul>
-        </div>
-      </div>
-    </div>
+  <div class="d-flex flex-wrap align-items-center gap-2">
+    <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
+      <i class="bi bi-check2-circle" aria-hidden="true"></i>
+      <span>{% if is_edit %}{% trans "Сохранить изменения" %}{% else %}{% trans "Сохранить схему сопоставления" %}{% endif %}</span>
+    </button>
+    <button type="button" id="refreshVariablesBtn" class="btn btn-outline-secondary">
+      <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>{% trans "Обновить переменные" %}
+    </button>
+    <a href="{% if is_edit and mapping_config %}{% url 'mapping:detail' mapping_config.pk %}{% else %}{% url 'mapping:list' %}{% endif %}" class="btn btn-outline-secondary">
+      {% trans "Отмена" %}
+    </a>
   </div>
 </form>
 {% endblock %}
@@ -215,4 +267,3 @@
 {% block extra_js %}
 <script src="{% static 'js/mapping.js' %}"></script>
 {% endblock %}
-

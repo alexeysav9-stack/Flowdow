@@ -1,49 +1,19 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Первичная настройка" %} — {{ APP_NAME }}{% endblock %}
+{% block title %}{% trans "Первичная настройка" %}{% endblock %}
 
 {% block auth_content %}
 <div class="fd-auth-card fd-auth-card-wide">
-  {% get_current_language as CURRENT_LANGUAGE %}
   <div class="d-flex justify-content-end mb-2">
-    <div class="dropdown">
-      <button class="btn btn-sm btn-outline-secondary dropdown-toggle d-flex align-items-center gap-1" type="button" data-bs-toggle="dropdown">
-        <i class="bi bi-translate"></i>
-        <span class="small fw-semibold">{% if CURRENT_LANGUAGE == 'ru' %}RU{% else %}EN{% endif %}</span>
-      </button>
-      <ul class="dropdown-menu dropdown-menu-end shadow-sm">
-        <li>
-          <form action="{% url 'set_language' %}" method="post">
-            {% csrf_token %}
-            <input name="next" type="hidden" value="{{ request.get_full_path }}">
-            <input name="language" type="hidden" value="ru">
-            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'ru' %}active{% endif %}">
-              <span>RU Русский</span>
-              {% if CURRENT_LANGUAGE == 'ru' %}<i class="bi bi-check ms-2"></i>{% endif %}
-            </button>
-          </form>
-        </li>
-        <li>
-          <form action="{% url 'set_language' %}" method="post">
-            {% csrf_token %}
-            <input name="next" type="hidden" value="{{ request.get_full_path }}">
-            <input name="language" type="hidden" value="en">
-            <button type="submit" class="dropdown-item d-flex align-items-center justify-content-between {% if CURRENT_LANGUAGE == 'en' %}active{% endif %}">
-              <span>EN English</span>
-              {% if CURRENT_LANGUAGE == 'en' %}<i class="bi bi-check ms-2"></i>{% endif %}
-            </button>
-          </form>
-        </li>
-      </ul>
-    </div>
+    {% include "components/lang_switcher.html" %}
   </div>
 
   <div class="text-center mb-4">
     <div class="fd-brand-badge fd-brand-badge-lg mx-auto mb-3">
-      <i class="bi bi-gear-wide-connected"></i>
+      <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>
     </div>
-    <h4 class="fw-bold mb-1">{% trans "Первичная настройка Flowdow" %}</h4>
+    <h1 class="h4 fw-bold mb-1">{% trans "Первичная настройка Flowdow" %}</h1>
     <p class="text-muted small mb-0">
       {% if token_required %}
         {% trans "Сервер ожидает подтверждения прав на первоначальную настройку" %}
@@ -57,7 +27,7 @@
     {% if not remote_allowed %}
       <div class="alert alert-warning py-3 small mb-0" role="alert">
         <div class="fw-semibold mb-1">
-          <i class="bi bi-shield-lock me-1"></i>
+          <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
           {% trans "Доступ с сетевого адреса ограничен" %}
         </div>
         <div>
@@ -66,7 +36,7 @@
       </div>
     {% else %}
       <div class="alert alert-info py-2 small mb-3" role="alert">
-        <i class="bi bi-shield-lock me-1"></i>
+        <i class="bi bi-shield-lock me-1" aria-hidden="true"></i>
         {% trans "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)." %}
       </div>
 
@@ -91,7 +61,7 @@
         </div>
 
         <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
-          <i class="bi bi-unlock me-1"></i>
+          <i class="bi bi-unlock me-1" aria-hidden="true"></i>
           {% trans "Подтвердить токен" %}
         </button>
       </form>
@@ -165,7 +135,7 @@
       </div>
 
       <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
-        <i class="bi bi-check2-circle me-1"></i>
+        <i class="bi bi-check2-circle me-1" aria-hidden="true"></i>
         {% trans "Завершить настройку и войти" %}
       </button>
     </form>

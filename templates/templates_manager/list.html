@@ -1,41 +1,85 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Шаблоны документов" %} — Flowdow{% endblock %}
+{% block title %}{% trans "Шаблоны документов" %}{% endblock %}
 
 {% block content %}
-<div class="d-flex align-items-center justify-content-between mb-3">
+<div class="fd-page-header">
   <div>
-    <h4 class="fw-bold mb-1">{% trans "DOCX Шаблоны" %}</h4>
-    <p class="text-muted small mb-0">{% trans "Все загруженные версии шаблонов по типам документов" %}</p>
+    <h1 class="fd-page-title">{% trans "DOCX Шаблоны" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Все загруженные версии шаблонов, их статусы и обнаруженные переменные." %}</p>
   </div>
-  {% if user_permissions.can_manage_documents %}
-    <a href="{% url 'documents:list' %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-      <i class="bi bi-folder2-open"></i>
-      <span>{% trans "Перейти к типам документов" %}</span>
+  <div class="fd-page-actions">
+    <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary d-inline-flex align-items-center gap-2">
+      <i class="bi bi-folder2-open" aria-hidden="true"></i>
+      <span>{% trans "Типы документов" %}</span>
     </a>
-  {% endif %}
+    {% if user_permissions.can_manage_documents %}
+      <a href="{% url 'templates_manager:upload' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+        <span>{% trans "Загрузить шаблон" %}</span>
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Search & Filters -->
+<div class="fd-card mb-3">
+  <div class="p-3">
+    <search>
+      <form method="get" class="row g-2 align-items-end">
+        {% if selected_doc_type %}
+          <input type="hidden" name="doc_type" value="{{ selected_doc_type }}">
+        {% endif %}
+        <div class="col-md-7">
+          <label for="tplFilterQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск шаблонов" %}</label>
+          <input id="tplFilterQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название, тип документа или описание...' %}">
+        </div>
+        <div class="col-md-3">
+          <label for="tplFilterStatus" class="form-label small fw-semibold text-muted mb-1">{% trans "Статус" %}</label>
+          <select id="tplFilterStatus" name="status" class="form-select form-select-sm">
+            <option value="">{% trans "Все" %}</option>
+            {% for code, label in status_choices %}
+              <option value="{{ code }}" {% if selected_status == code %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-2 d-flex gap-2">
+          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+            <i class="bi bi-funnel me-1" aria-hidden="true"></i>{% trans "Фильтр" %}
+          </button>
+          {% if search_query or selected_status or selected_doc_type %}
+            <a href="{% url 'templates_manager:list' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить фильтры' %}" aria-label="{% trans 'Сбросить фильтры' %}">
+              <i class="bi bi-x-lg" aria-hidden="true"></i>
+            </a>
+          {% endif %}
+        </div>
+      </form>
+    </search>
+  </div>
 </div>
 
 <div class="fd-card">
-  <div class="table-responsive">
+  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Список DOCX шаблонов' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th>{% trans "Название" %}</th>
-          <th>{% trans "Тип документа" %}</th>
-          <th class="fd-col-w-90">{% trans "Версия" %}</th>
-          <th class="fd-col-w-120">{% trans "Статус" %}</th>
-          <th>{% trans "Обнаруженные переменные" %}</th>
-          <th>{% trans "Дата загрузки" %}</th>
-          <th class="text-end">{% trans "Действия" %}</th>
+          <th scope="col">{% trans "Шаблон" %}</th>
+          <th scope="col">{% trans "Тип документа" %}</th>
+          <th scope="col" class="fd-col-w-120">{% trans "Статус" %}</th>
+          <th scope="col">{% trans "Обнаруженные переменные" %}</th>
+          <th scope="col">{% trans "Дата загрузки" %}</th>
+          <th scope="col" class="text-end">{% trans "Действия" %}</th>
         </tr>
       </thead>
       <tbody>
         {% for template in templates %}
           <tr>
             <td>
-              <div class="fw-semibold text-dark">{{ template.name }}</div>
+              <div class="d-flex align-items-center gap-2 flex-wrap">
+                <span class="fw-semibold text-dark">{{ template.name }}</span>
+                <span class="badge bg-light text-dark border font-monospace">v{{ template.version }}</span>
+              </div>
               {% if template.description %}
                 <div class="text-muted small fd-text-xs">{{ template.description|truncatechars:60 }}</div>
               {% endif %}
@@ -50,21 +94,16 @@
               {% endif %}
             </td>
             <td>
-              <span class="badge bg-light text-dark border font-monospace">
-                v{{ template.version }}
-              </span>
-            </td>
-            <td>
               {% if template.status == "active" %}
-                <span class="badge bg-success-subtle text-success border border-success-subtle">
-                  <i class="bi bi-check-circle me-1"></i>{% trans "Активен" %}
+                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                  <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{% trans "Активен" %}
                 </span>
               {% elif template.status == "draft" %}
                 <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">
                   {% trans "Черновик" %}
                 </span>
               {% else %}
-                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                <span class="badge bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle">
                   {% trans "В архиве" %}
                 </span>
               {% endif %}
@@ -73,12 +112,12 @@
               {% if template.detected_variables %}
                 <div class="d-flex flex-wrap gap-1 align-items-center">
                   {% for var in template.detected_variables|slice:":4" %}
-                    <span class="badge bg-light text-dark border font-monospace small fd-badge-mono-sm">
+                    <span class="fd-code-token fd-badge-mono-sm">
                       &#123;&#123; {{ var }} &#125;&#125;
                     </span>
                   {% endfor %}
                   {% if template.detected_variables|length > 4 %}
-                    <span class="badge bg-primary-subtle text-primary small">
+                    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle small" title="{{ template.detected_variables|join:', ' }}">
                       +{{ template.detected_variables|length|add:"-4" }}
                     </span>
                   {% endif %}
@@ -87,28 +126,43 @@
                 <span class="text-muted small fst-italic">{% trans "Нет переменных" %}</span>
               {% endif %}
             </td>
-            <td class="text-muted small">{{ template.created_at|date:"d.m.Y H:i" }}</td>
+            <td class="text-muted small text-nowrap">{{ template.created_at|date:"d.m.Y H:i" }}</td>
             <td class="text-end">
-              <div class="btn-group btn-group-sm">
+              <div class="fd-actions-row">
+                {% if template.status == "active" and user_permissions.can_manage_mappings %}
+                  <a href="{% url 'mapping:create' %}?template_id={{ template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Настроить сопоставление' %}" aria-label="{% trans 'Настроить сопоставление для' %} {{ template.name }}">
+                    <i class="bi bi-diagram-3" aria-hidden="true"></i>
+                  </a>
+                {% elif user_permissions.can_manage_documents and template.status != "active" %}
+                  <form method="post" action="{% url 'templates_manager:activate' template.pk %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="{% trans 'Активировать версию' %}" aria-label="{% trans 'Активировать' %} {{ template.name }} v{{ template.version }}">
+                      <i class="bi bi-check-lg" aria-hidden="true"></i>
+                    </button>
+                  </form>
+                {% endif %}
                 {% if user_permissions.can_download_templates %}
-                  <a href="{% url 'templates_manager:download' template.pk %}" class="btn btn-outline-secondary" title="{% trans 'Скачать DOCX' %}">
-                    <i class="bi bi-download"></i>
+                  <a href="{% url 'templates_manager:download' template.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Скачать DOCX' %}" aria-label="{% trans 'Скачать DOCX' %} {{ template.name }}">
+                    <i class="bi bi-download" aria-hidden="true"></i>
                   </a>
                 {% endif %}
-                <a href="{% url 'documents:detail' template.document_type.pk %}" class="btn btn-outline-primary" title="{% trans 'Открыть тип документа' %}">
-                  <i class="bi bi-arrow-right"></i>
-                </a>
+                {% if template.document_type %}
+                  <a href="{% url 'documents:detail' template.document_type.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Открыть тип документа' %}" aria-label="{% trans 'Открыть тип документа' %} {{ template.document_type.name }}">
+                    <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                  </a>
+                {% endif %}
               </div>
             </td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="7" class="text-center py-5 text-muted">
-              <i class="bi bi-file-earmark-word d-block fs-1 mb-2 text-secondary"></i>
-              <p class="mb-2">{% trans "Шаблоны DOCX пока не загружены." %}</p>
+            <td colspan="6" class="text-center py-5 text-muted">
+              <i class="bi bi-file-earmark-word d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+              <p class="mb-2">{% trans "Шаблоны DOCX не найдены." %}</p>
               {% if user_permissions.can_manage_documents %}
-                <a href="{% url 'documents:list' %}" class="btn btn-sm btn-primary">
-                  {% trans "Выбрать тип документа для загрузки шаблона" %}
+                <a href="{% url 'templates_manager:upload' %}" class="btn btn-sm btn-primary">
+                  <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первый DOCX шаблон" %}
                 </a>
               {% endif %}
             </td>

@@ -17,6 +17,7 @@ from django.contrib.auth import get_user_model
 from django.core.files.base import File
 from django.core.paginator import Page
 from django.db import transaction
+from django.db.models import Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.audit.services import AuditService
@@ -27,6 +28,7 @@ from apps.core.permissions import (
     can_delete_data_source,
     can_manage_data_sources,
     require_permission,
+    scope_data_sources,
 )
 from apps.core.storage import delete_storage_file, get_storage_ref, open_for_processing
 from apps.data_sources.constants import (
@@ -808,20 +810,99 @@ class DataSourceService:
         return True
 
     @classmethod
+    def list_for_user(
+        cls,
+        user: Any,
+        *,
+        search: str = "",
+        file_format: str = "",
+    ) -> QuerySet[DataSource]:
+        """Returns data sources accessible to user filtered by search term or format."""
+        qs = scope_data_sources(
+            DataSource.objects.select_related("uploaded_by"),
+            user,
+        ).order_by("-created_at")
+        cleaned_search = (search or "").strip()
+        if cleaned_search:
+            qs = qs.filter(
+                Q(name__icontains=cleaned_search) | Q(description__icontains=cleaned_search)
+            )
+        cleaned_fmt = (file_format or "").strip().lower()
+        if cleaned_fmt in {DataSourceFormat.CSV, DataSourceFormat.XLSX}:
+            qs = qs.filter(format=cleaned_fmt)
+        return qs
+
+    @classmethod
+    def inspect_xlsx_sheets(cls, uploaded_file: Any, *, user: Any | None = None) -> list[str]:
+        """Validates an uploaded XLSX stream and returns worksheet tab names for upload UX."""
+        if user is not None:
+            require_permission(
+                can_manage_data_sources(user),
+                _("У вашей роли недостаточно прав для загрузки источников данных."),
+            )
+        if uploaded_file is None:
+            raise DataSourceValidationError(_("Файл не передан."))
+        detected_format = DataSourceSecurityValidator.validate_file(uploaded_file)
+        if detected_format != DataSourceFormat.XLSX:
+            return []
+        return XlsxImportService.get_sheet_names(uploaded_file)
+
+    @classmethod
     def get_paginated_records(
         cls,
         data_source: DataSource,
         page_number: int = 1,
         page_size: int | None = None,
+        *,
+        search: str = "",
     ) -> Page:
-        """Returns paginated DataRecord query for previewing tabular records."""
+        """Returns paginated DataRecord query for previewing and searching tabular records."""
         queryset = data_source.records.all().order_by("row_number")
+        cleaned = (search or "").strip()
+        if cleaned:
+            if data_source.row_count > 5000:
+                if cleaned.isdigit():
+                    queryset = queryset.filter(row_number=int(cleaned))
+                else:
+                    queryset = queryset.filter(row_number__lte=5000)
+                    needle = cleaned.casefold()
+                    filtered = [
+                        rec
+                        for rec in queryset
+                        if any(needle in str(val).casefold() for val in rec.data.values())
+                    ]
+                    queryset = filtered
+            else:
+                needle = cleaned.casefold()
+                filtered = [
+                    rec
+                    for rec in queryset
+                    if needle in str(rec.row_number)
+                    or any(needle in str(val).casefold() for val in rec.data.values())
+                ]
+                queryset = filtered
         return paginate_queryset(
             queryset,
             page_number=page_number,
             page_size=page_size,
             setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE",
         )
+
+    @classmethod
+    def matching_record_ids(cls, data_source: DataSource, search: str) -> list[int]:
+        """Finds matching row IDs throughout the source without retaining cell data in memory."""
+        records = data_source.records.order_by("row_number")
+        needle = search.strip().casefold()
+        if not needle:
+            return list(records.values_list("pk", flat=True))
+        return [
+            pk
+            for pk, row_number, data in records.values_list("pk", "row_number", "data").iterator(
+                chunk_size=500
+            )
+            if needle in str(row_number)
+            or any(needle in str(value).casefold() for value in data.values())
+        ]
 
     @classmethod
     def get_preview_records(

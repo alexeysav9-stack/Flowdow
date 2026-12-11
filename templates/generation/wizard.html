@@ -1,49 +1,89 @@
 {% extends "base.html" %}
-{% load i18n static data_sources_tags %}
+{% load i18n static %}
 
-{% block title %}{% trans "Мастер генерации документов" %} — Flowdow{% endblock %}
+{% block title %}{% trans "Мастер генерации документов" %}{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'generation:list' %}" class="text-decoration-none">{% trans "Генерация" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'generation:list' %}" class="text-decoration-none">{% trans "История генераций" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{% trans "Новый пакет документов" %}</li>
   </ol>
 </nav>
 
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+<div class="fd-page-header">
   <div>
-    <h4 class="fw-bold mb-1 text-dark">{% trans "Мастер пакетной генерации документов" %}</h4>
-    <p class="text-muted small mb-0">{% trans "Выберите схему сопоставления, укажите строки таблицы и сформируйте пакет DOCX-файлов." %}</p>
+    <h1 class="fd-page-title">{% trans "Мастер пакетной генерации документов" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Выберите схему сопоставления, проверьте подстановку полей, отметьте строки и сформируйте документы." %}</p>
   </div>
+  {% if not mappings %}
+    <div class="fd-page-actions">
+      <a href="{% url 'mapping:create' %}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{% trans "Создать схему маппинга" %}
+      </a>
+    </div>
+  {% endif %}
 </div>
+
+<!-- 3-Step Visual Progress Tracker -->
+<nav aria-label="{% trans 'Этапы генерации' %}">
+  <ol class="fd-stepper">
+    <li class="fd-step {% if selected_mapping %}is-done{% else %}is-active{% endif %}"{% if not selected_mapping %} aria-current="step"{% endif %}>
+      <span class="fd-step-num" aria-hidden="true">{% if selected_mapping %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}</span>
+      <span>{% trans "Выбор схемы" %}</span>
+    </li>
+    <li class="fd-step {% if selected_mapping %}is-active{% endif %}"{% if selected_mapping %} aria-current="step"{% endif %}>
+      <span class="fd-step-num" aria-hidden="true">2</span>
+      <span>{% trans "Проверка и выбор строк" %}</span>
+    </li>
+    <li class="fd-step">
+      <span class="fd-step-num" aria-hidden="true">3</span>
+      <span>{% trans "Готовый пакет и ZIP" %}</span>
+    </li>
+  </ol>
+</nav>
 
 <!-- Step 1: Mapping Configuration Selection -->
 <div class="fd-card mb-4">
   <div class="fd-card-header">
-    <div class="d-flex align-items-center gap-2">
-      <i class="bi bi-diagram-3-fill text-primary"></i>
-      <span class="fw-semibold">{% trans "Шаг 1: Выбор схемы сопоставления (Mapping)" %}</span>
-    </div>
+    <h2 class="fd-card-title">
+      <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
+      <span>{% trans "Шаг 1: Выбор схемы сопоставления" %}</span>
+    </h2>
+    {% if selected_mapping and user_permissions.can_manage_mappings %}
+      <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% trans "Изменить правила маппинга" %}
+      </a>
+    {% endif %}
   </div>
   <div class="p-3">
-    <form method="get" class="row g-2 align-items-center">
-      <div class="col-md-9">
-        <select name="mapping_id" id="mappingSelect" class="form-select">
-          <option value="">{% trans "— Выберите схему маппинга для генерации —" %}</option>
-          {% for m in mappings %}
-            <option value="{{ m.id }}" {% if selected_mapping and selected_mapping.id == m.id %}selected{% endif %}>
-              {{ m.name }} — {{ m.template.name }} (v{{ m.template.version }}) &rarr; {{ m.data_source.name }}
-            </option>
-          {% endfor %}
-        </select>
+    {% if mappings %}
+      <form method="get" class="row g-2 align-items-end">
+        <div class="col-md-9">
+          <label for="mappingSelect" class="form-label small fw-semibold text-muted mb-1">{% trans "Схема сопоставления (Шаблон + Таблица данных)" %}</label>
+          <select name="mapping_id" id="mappingSelect" class="form-select">
+            <option value="">{% trans "— Выберите схему сопоставления для генерации —" %}</option>
+            {% for m in mappings %}
+              <option value="{{ m.id }}" {% if selected_mapping and selected_mapping.id == m.id %}selected{% endif %}>
+                {{ m.name }} — {{ m.template.name }} (v{{ m.template.version }}) &rarr; {{ m.data_source.name }} ({{ m.data_source.row_count }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-3">
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{% trans "Загрузить данные" %}
+          </button>
+        </div>
+      </form>
+    {% else %}
+      <div class="text-center py-3 text-muted small">
+        <p class="mb-2">{% trans "У вас пока нет ни одной схемы сопоставления шаблона и таблицы данных." %}</p>
+        <a href="{% url 'mapping:create' %}" class="btn btn-sm btn-primary">
+          <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Создать первую схему сопоставления" %}
+        </a>
       </div>
-      <div class="col-md-3">
-        <button type="submit" class="btn btn-outline-primary w-100">
-          <i class="bi bi-arrow-clockwise me-1"></i>{% trans "Загрузить данные" %}
-        </button>
-      </div>
-    </form>
+    {% endif %}
   </div>
 </div>
 
@@ -51,9 +91,16 @@
   <!-- Pre-generation Validation Status -->
   {% if not is_valid %}
     <div class="alert alert-danger mb-4" role="alert">
-      <div class="d-flex align-items-center gap-2 mb-2">
-        <i class="bi bi-x-circle-fill fs-5 flex-shrink-0"></i>
-        <h6 class="alert-heading fw-bold mb-0">{% trans "Генерация заблокирована: схема содержит ошибки" %}</h6>
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-x-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
+          <h2 class="h6 alert-heading fw-bold mb-0">{% trans "Генерация заблокирована: схема содержит ошибки" %}</h2>
+        </div>
+        {% if user_permissions.can_manage_mappings %}
+          <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-light">
+            <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% trans "Исправить схему" %}
+          </a>
+        {% endif %}
       </div>
       <ul class="mb-0 small ps-3">
         {% for err in validation_errors %}
@@ -62,94 +109,57 @@
       </ul>
     </div>
   {% else %}
-    <div class="alert alert-success d-flex align-items-center gap-2 mb-4" role="alert">
-      <i class="bi bi-check-circle-fill fs-5 flex-shrink-0"></i>
+    <div class="alert alert-success d-flex align-items-center gap-2 mb-4" role="status">
+      <i class="bi bi-check-circle-fill fs-5 flex-shrink-0" aria-hidden="true"></i>
       <div>
         <strong>{% trans "Конфигурация проверена и готова к генерации." %}</strong>
-        <span>{% trans "Шаблон «" %}{{ selected_mapping.template.name }}{% trans "» активен, источник данных доступен." %}</span>
+        <span>
+          {% blocktrans with tpl_name=selected_mapping.template.name ds_name=selected_mapping.data_source.name rows=selected_mapping.data_source.row_count %}Шаблон «{{ tpl_name }}» активен, таблица «{{ ds_name }}» ({{ rows }} строк) доступна.{% endblocktrans %}
+        </span>
       </div>
     </div>
   {% endif %}
 
-  <!-- Step 2: Record Selection & Launch -->
-  <form method="post" action="{% url 'generation:wizard' %}">
-    {% csrf_token %}
-    <input type="hidden" name="mapping_id" value="{{ selected_mapping.id }}">
-
+  <!-- Pre-Flight Sample Substitution Preview -->
+  {% if sample_previews %}
     <div class="fd-card mb-4">
-      <div class="fd-card-header d-flex flex-wrap align-items-center justify-content-between gap-2">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-check2-square text-success"></i>
-          <span class="fw-semibold">{% trans "Шаг 2: Выбор записей для формирования" %}</span>
+      <details class="p-3" {% if sample_previews.0.errors %}open{% endif %}>
+        <summary class="fw-semibold small text-dark d-flex align-items-center gap-2">
+          <i class="bi bi-eye text-primary" aria-hidden="true"></i>
+          <span>{% trans "Предпросмотр подстановки переменных на первых строках" %}</span>
+        </summary>
+        <div class="mt-3 row g-3">
+          {% for preview in sample_previews %}
+            <div class="col-md-4">
+              <div class="border rounded p-3 h-100 bg-light-subtle small">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="fw-bold text-dark">{% blocktrans with row=preview.row_number %}Строка #{{ row }}{% endblocktrans %}</span>
+                  {% if preview.errors %}
+                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{% trans "Есть ошибки" %}</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "OK" %}</span>
+                  {% endif %}
+                </div>
+                <dl class="mb-0 fd-text-xs">
+                  {% for item in preview.items %}
+                    <div class="d-flex justify-content-between gap-2 py-1 border-bottom">
+                      <dt class="text-muted fw-normal text-truncate">{{ item.variable }}</dt>
+                      <dd class="mb-0 fw-semibold text-dark text-truncate">{% if item.value %}{{ item.value|truncatechars:28 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
+                    </div>
+                  {% endfor %}
+                </dl>
+              </div>
+            </div>
+          {% endfor %}
         </div>
-        <div class="d-flex align-items-center gap-2">
-          <span class="badge bg-light text-dark border">{{ selected_mapping.data_source.row_count }} {% trans "всего записей" %}</span>
-        </div>
-      </div>
-
-      <div class="table-responsive">
-        <table class="table table-hover align-middle mb-0 font-monospace small">
-          <thead class="table-light">
-            <tr>
-              <th class="text-center fd-col-w-40">
-                <input class="form-check-input" type="checkbox" id="masterCheckbox" checked>
-              </th>
-              <th class="text-center fd-col-w-70">#</th>
-              {% for h in selected_mapping.data_source.headers|slice:":5" %}
-                <th class="text-nowrap">{{ h }}</th>
-              {% endfor %}
-            </tr>
-          </thead>
-          <tbody>
-            {% for rec in records %}
-              <tr>
-                <td class="text-center">
-                  <input class="form-check-input record-checkbox" type="checkbox" name="record_ids" value="{{ rec.id }}" checked>
-                </td>
-                <td class="text-center text-muted">{{ rec.row_number }}</td>
-                {% for h in selected_mapping.data_source.headers|slice:":5" %}
-                  <td class="text-nowrap">{{ rec.data|get_item:h|default:"" }}</td>
-                {% endfor %}
-              </tr>
-            {% empty %}
-              <tr>
-                <td colspan="7" class="text-center py-4 text-muted">
-                  {% trans "В выбранном источнике данных отсутствуют строки." %}
-                </td>
-              </tr>
-            {% endfor %}
-          </tbody>
-        </table>
-      </div>
-
-      {% if selected_mapping.data_source.row_count > 100 %}
-        <div class="p-3 bg-light border-top small text-muted d-flex align-items-center justify-content-between">
-          <span>{% trans "Показаны первые 100 строк. Для генерации всех" %} {{ selected_mapping.data_source.row_count }} {% trans "строк набора отметьте флаг ниже:" %}</span>
-          <div class="form-check">
-            <input class="form-check-input" type="checkbox" name="select_all" value="1" id="selectAllEntireDs">
-            <label class="form-check-label fw-semibold" for="selectAllEntireDs">
-              {% trans "Обработать весь набор данных целиком" %} ({{ selected_mapping.data_source.row_count }} {% trans "строк" %})
-            </label>
-          </div>
-        </div>
-      {% endif %}
+      </details>
     </div>
+  {% endif %}
 
-    <div class="d-flex align-items-center gap-2">
-      <button type="submit" class="btn btn-primary btn-lg d-inline-flex align-items-center gap-2" {% if not is_valid %}disabled{% endif %}>
-        <i class="bi bi-play-fill fs-5"></i>
-        <span>{% trans "Запустить пакетную генерацию" %}</span>
-      </button>
-      <a href="{% url 'generation:list' %}" class="btn btn-outline-secondary btn-lg">
-        {% trans "Отмена" %}
-      </a>
-    </div>
-  </form>
-
+  {% include "generation/record_selection.html" %}
 {% endif %}
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'js/generation-wizard.js' %}"></script>
 {% endblock %}
-

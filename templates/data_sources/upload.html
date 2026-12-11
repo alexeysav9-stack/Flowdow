@@ -1,33 +1,49 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n static %}
 
-{% block title %}{% trans "Загрузка источника данных" %} — Flowdow{% endblock %}
+{% block title %}{% trans "Загрузка источника данных" %}{% endblock %}
 
 {% block content %}
-<nav aria-label="breadcrumb" class="mb-3">
+<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
     <li class="breadcrumb-item"><a href="{% url 'data_sources:list' %}" class="text-decoration-none">{% trans "Источники данных" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{% trans "Новый источник данных" %}</li>
   </ol>
 </nav>
 
+<div class="fd-page-header">
+  <div>
+    <h1 class="fd-page-title">{% trans "Загрузка источника данных" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Импортируйте таблицу CSV или Excel, чтобы связать колонки с полями шаблона." %}</p>
+  </div>
+</div>
+
 <div class="row g-4">
   <div class="col-lg-8">
     <div class="fd-card">
       <div class="fd-card-header">
-        <div class="d-flex align-items-center gap-2">
-          <i class="bi bi-cloud-arrow-up text-primary"></i>
-          <span class="fw-semibold">{% trans "Импорт таблицы CSV или Excel" %}</span>
-        </div>
+        <h2 class="fd-card-title">
+          <i class="bi bi-cloud-arrow-up text-primary" aria-hidden="true"></i>
+          <span>{% trans "Импорт таблицы CSV или Excel" %}</span>
+        </h2>
       </div>
       <div class="p-4">
-        <form method="post" enctype="multipart/form-data" novalidate>
+        <form
+          method="post"
+          enctype="multipart/form-data"
+          novalidate
+          id="dataSourceUploadForm"
+          data-inspect-sheets-url="{% url 'data_sources:inspect_sheets' %}"
+          data-label-inspecting-sheets="{% trans 'Определяю листы книги Excel...' %}"
+          data-label-found-sheets="{% trans 'Найденные листы:' %}"
+          data-label-sheet-error="{% trans 'Не удалось автоматически определить листы файла.' %}"
+        >
           {% csrf_token %}
 
           {% if form.non_field_errors %}
             <div class="alert alert-danger mb-3" role="alert">
               {% for error in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-1"></i>{{ error }}</div>
+                <div><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ error }}</div>
               {% endfor %}
             </div>
           {% endif %}
@@ -36,7 +52,14 @@
             <label for="{{ form.file.id_for_label }}" class="form-label fw-semibold">
               {{ form.file.label }} <span class="text-danger">*</span>
             </label>
-            {{ form.file }}
+            <div class="fd-dropzone">
+              <div class="fd-dropzone-hint">
+                <i class="bi bi-file-earmark-spreadsheet text-success fs-4" aria-hidden="true"></i>
+                <span>{% trans "Перетащите .csv или .xlsx сюда или выберите файл с диска" %}</span>
+              </div>
+              {{ form.file }}
+              <div class="fd-dropzone-meta d-none"></div>
+            </div>
             {% if form.file.help_text %}
               <div class="form-text text-muted">{{ form.file.help_text }}</div>
             {% endif %}
@@ -58,11 +81,13 @@
             {% endif %}
           </div>
 
-          <div class="mb-3">
+          <div class="mb-3" id="sheetFieldGroup">
             <label for="{{ form.sheet_name.id_for_label }}" class="form-label fw-semibold">
               {{ form.sheet_name.label }}
             </label>
             {{ form.sheet_name }}
+            <div id="sheetInspectStatus" class="small d-none mt-2" aria-live="polite"></div>
+            <div id="sheetPickerChips" class="d-flex flex-wrap align-items-center gap-1 mt-2"></div>
             {% if form.sheet_name.help_text %}
               <div class="form-text text-muted">{{ form.sheet_name.help_text }}</div>
             {% endif %}
@@ -81,9 +106,9 @@
             {% endif %}
           </div>
 
-          <div class="d-flex align-items-center gap-2">
+          <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
-              <i class="bi bi-upload"></i>
+              <i class="bi bi-upload" aria-hidden="true"></i>
               <span>{% trans "Импортировать таблицу" %}</span>
             </button>
             <a href="{% url 'data_sources:list' %}" class="btn btn-outline-secondary">
@@ -98,24 +123,26 @@
   <div class="col-lg-4">
     <div class="fd-card mb-3">
       <div class="fd-card-header">
-        <i class="bi bi-info-circle text-primary me-2"></i>
-        <span>{% trans "Требования к таблицам" %}</span>
+        <h2 class="fd-card-title">
+          <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
+          <span>{% trans "Требования к таблицам" %}</span>
+        </h2>
       </div>
       <div class="p-3 small text-muted">
-        <h6 class="fw-bold text-dark mb-2">{% trans "Форматы файлов" %}</h6>
+        <h3 class="h6 fw-bold text-dark mb-2">{% trans "Форматы файлов" %}</h3>
         <ul class="ps-3 mb-3">
-          <li><strong>CSV:</strong> {% trans "UTF-8 или UTF-8 с BOM. Разделители определяются автоматически (запятая, точка с запятой, табуляция, пайп)." %}</li>
-          <li><strong>XLSX:</strong> {% trans "Таблицы Excel (SpreadsheetML). Возможность указать конкретный лист." %}</li>
+          <li><strong>CSV:</strong> {% trans "UTF-8, UTF-8 с BOM или Windows-1251. Разделители определяются автоматически." %}</li>
+          <li><strong>XLSX:</strong> {% trans "Книги Excel. После выбора файла доступные листы определятся автоматически." %}</li>
         </ul>
 
-        <h6 class="fw-bold text-dark mb-2">{% trans "Структура заголовков" %}</h6>
+        <h3 class="h6 fw-bold text-dark mb-2">{% trans "Структура заголовков" %}</h3>
         <ul class="ps-3 mb-3">
           <li>{% trans "Первая непустая строка файла считается строкой заголовков колонок." %}</li>
           <li>{% trans "Все названия колонок должны быть непустыми и уникальными." %}</li>
           <li>{% trans "Пустые строки в начале, середине и конце файла пропускаются автоматически." %}</li>
         </ul>
 
-        <h6 class="fw-bold text-dark mb-2">{% trans "Системные лимиты" %}</h6>
+        <h3 class="h6 fw-bold text-dark mb-2">{% trans "Системные лимиты" %}</h3>
         <ul class="ps-3 mb-0">
           <li>{% trans "Максимальный размер файла: 20 МБ" %}</li>
           <li>{% trans "Максимум колонок: 200" %}</li>
@@ -127,3 +154,6 @@
 </div>
 {% endblock %}
 
+{% block extra_js %}
+<script src="{% static 'js/data-source-upload.js' %}"></script>
+{% endblock %}
