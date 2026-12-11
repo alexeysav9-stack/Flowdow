@@ -856,43 +856,33 @@ class DataSourceService:
         *,
         search: str = "",
     ) -> Page:
-        """Returns paginated DataRecord query for previewing and searching tabular records."""
-        queryset = data_source.records.all().order_by("row_number")
+        """Returns paginated DataRecord objects using the shared streaming search engine."""
         cleaned = (search or "").strip()
-        if cleaned:
-            if data_source.row_count > 5000:
-                if cleaned.isdigit():
-                    queryset = queryset.filter(row_number=int(cleaned))
-                else:
-                    queryset = queryset.filter(row_number__lte=5000)
-                    needle = cleaned.casefold()
-                    filtered = [
-                        rec
-                        for rec in queryset
-                        if any(needle in str(val).casefold() for val in rec.data.values())
-                    ]
-                    queryset = filtered
-            else:
-                needle = cleaned.casefold()
-                filtered = [
-                    rec
-                    for rec in queryset
-                    if needle in str(rec.row_number)
-                    or any(needle in str(val).casefold() for val in rec.data.values())
-                ]
-                queryset = filtered
-        return paginate_queryset(
-            queryset,
+        if not cleaned:
+            return paginate_queryset(
+                data_source.records.all().order_by("row_number"),
+                page_number=page_number,
+                page_size=page_size,
+                setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE",
+            )
+
+        matched_ids = cls.matching_record_ids(data_source, cleaned)
+        page_obj = paginate_queryset(
+            matched_ids,
             page_number=page_number,
             page_size=page_size,
             setting_name="FLOWDOW_DATA_RECORDS_PAGE_SIZE",
         )
+        page_obj.object_list = list(
+            data_source.records.filter(pk__in=page_obj.object_list).order_by("row_number")
+        )
+        return page_obj
 
     @classmethod
     def matching_record_ids(cls, data_source: DataSource, search: str) -> list[int]:
         """Finds matching row IDs throughout the source without retaining cell data in memory."""
         records = data_source.records.order_by("row_number")
-        needle = search.strip().casefold()
+        needle = (search or "").strip().casefold()
         if not needle:
             return list(records.values_list("pk", flat=True))
         return [
@@ -901,7 +891,7 @@ class DataSourceService:
                 chunk_size=500
             )
             if needle in str(row_number)
-            or any(needle in str(value).casefold() for value in data.values())
+            or any(value is not None and needle in str(value).casefold() for value in data.values())
         ]
 
     @classmethod

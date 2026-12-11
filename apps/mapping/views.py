@@ -132,7 +132,10 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
 
     def get(self, request: HttpRequest) -> HttpResponse:
         search = request.GET.get("q", "").strip()
-        mappings_qs = MappingService.list_for_user(request.user, search=search)
+        status_filter = request.GET.get("status", "").strip()
+        mappings_qs = MappingService.list_for_user(
+            request.user, search=search, status_filter=status_filter
+        )
         page_obj = paginate_queryset(
             mappings_qs,
             request,
@@ -148,6 +151,7 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
                 "mappings": page_obj,
                 "page_obj": page_obj,
                 "search_query": search,
+                "selected_status": status_filter,
             },
         )
 

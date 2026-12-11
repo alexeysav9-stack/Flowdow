@@ -23,16 +23,24 @@
   <div class="p-3">
     <search>
       <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-9">
+        <div class="col-md-6">
           <label for="mappingSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск схем" %}</label>
           <input id="mappingSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название схемы, шаблон или источник данных...' %}">
+        </div>
+        <div class="col-md-3">
+          <label for="mappingStatusFilter" class="form-label small fw-semibold text-muted mb-1">{% trans "Готовность" %}</label>
+          <select id="mappingStatusFilter" name="status" class="form-select form-select-sm">
+            <option value="">{% trans "Все схемы" %}</option>
+            <option value="needs_setup" {% if selected_status == 'needs_setup' %}selected{% endif %}>{% trans "Требуют настройки" %}</option>
+            <option value="ready" {% if selected_status == 'ready' %}selected{% endif %}>{% trans "Готовые к генерации" %}</option>
+          </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
           <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
             <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
           </button>
-          {% if search_query %}
-            <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить поиск' %}" aria-label="{% trans 'Сбросить поиск' %}">
+          {% if search_query or selected_status %}
+            <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Сбросить фильтры' %}" aria-label="{% trans 'Сбросить фильтры' %}">
               <i class="bi bi-x-lg" aria-hidden="true"></i>
             </a>
           {% endif %}

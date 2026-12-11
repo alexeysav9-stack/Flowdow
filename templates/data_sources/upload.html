@@ -36,7 +36,9 @@
           data-inspect-sheets-url="{% url 'data_sources:inspect_sheets' %}"
           data-label-inspecting-sheets="{% trans 'Определяю листы книги Excel...' %}"
           data-label-found-sheets="{% trans 'Найденные листы:' %}"
-          data-label-sheet-error="{% trans 'Не удалось автоматически определить листы файла.' %}"
+          data-label-sheet-error="{% trans 'Не удалось автоматически определить листы файла. Укажите имя листа вручную или оставьте поле пустым для первого листа.' %}"
+          data-label-manual-show="{% trans 'Указать имя листа вручную' %}"
+          data-label-manual-hide="{% trans 'Скрыть ручной ввод' %}"
         >
           {% csrf_token %}
 
@@ -82,15 +84,31 @@
           </div>
 
           <div class="mb-3" id="sheetFieldGroup">
-            <label for="{{ form.sheet_name.id_for_label }}" class="form-label fw-semibold">
-              {{ form.sheet_name.label }}
-            </label>
-            {{ form.sheet_name }}
-            <div id="sheetInspectStatus" class="small d-none mt-2" aria-live="polite"></div>
-            <div id="sheetPickerChips" class="d-flex flex-wrap align-items-center gap-1 mt-2"></div>
-            {% if form.sheet_name.help_text %}
-              <div class="form-text text-muted">{{ form.sheet_name.help_text }}</div>
-            {% endif %}
+            <div id="sheetInspectStatus" class="small d-none mb-2" role="status" aria-live="polite"></div>
+
+            <div id="sheetSelectWrap" class="d-none">
+              <label for="sheetSelect" class="form-label fw-semibold">
+                {% trans "Лист книги Excel" %}
+              </label>
+              <select id="sheetSelect" class="form-select" aria-describedby="sheetSelectHelp"></select>
+              <div id="sheetSelectHelp" class="form-text text-muted d-flex flex-wrap align-items-center justify-content-between gap-2 mt-1">
+                <span>{% trans "Выберите один из распознанных листов книги Excel." %}</span>
+                <button type="button" id="toggleManualSheetBtn" class="btn btn-link btn-sm p-0 text-decoration-none">
+                  {% trans "Указать имя листа вручную" %}
+                </button>
+              </div>
+            </div>
+
+            <div id="sheetManualWrap">
+              <label for="{{ form.sheet_name.id_for_label }}" class="form-label fw-semibold">
+                {{ form.sheet_name.label }}
+              </label>
+              {{ form.sheet_name }}
+              {% if form.sheet_name.help_text %}
+                <div class="form-text text-muted">{{ form.sheet_name.help_text }}</div>
+              {% endif %}
+            </div>
+
             {% if form.sheet_name.errors %}
               <div class="text-danger small mt-1">{{ form.sheet_name.errors|first }}</div>
             {% endif %}

@@ -7,6 +7,7 @@ from typing import Any
 import openpyxl
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.utils import translation
 from docx import Document
 
 from apps.accounts.models import User, UserRole
@@ -188,6 +189,14 @@ def other_operator_user(db) -> User:
 def _default_eager_generation(settings) -> None:
     """Runs wizard launches synchronously inside transactional tests unless overridden."""
     settings.FLOWDOW_GENERATION_EAGER = True
+
+
+@pytest.fixture(autouse=True)
+def _reset_active_language(settings):
+    """Prevents LocaleMiddleware tests from leaking active translation across tests."""
+    translation.activate(settings.LANGUAGE_CODE)
+    yield
+    translation.activate(settings.LANGUAGE_CODE)
 
 
 @pytest.fixture

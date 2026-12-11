@@ -1,5 +1,8 @@
 /**
  * Dynamic variable mapping matrix controller for /mapping/create/ and /mapping/<id>/edit/
+ * - Distinct accessible names per row control (UX-09)
+ * - Column reset with undo before save, source-change diff report, and auto-match summary (UX-16)
+ * - Auto-collapses secondary help & optional description once template + source are picked (UX-18)
  */
 document.addEventListener("DOMContentLoaded", function () {
   const form = document.getElementById("mappingForm");
@@ -10,15 +13,21 @@ document.addEventListener("DOMContentLoaded", function () {
   const tmplSelect = document.getElementById("id_template");
   const dsSelect = document.getElementById("id_data_source");
   const nameInput = document.getElementById("id_name");
+  const descInput = document.getElementById("id_description");
+  const descDetails = document.getElementById("mappingDescriptionDetails");
+  const helpDetails = document.getElementById("mappingHelpDetails");
   const refreshBtn = document.getElementById("refreshVariablesBtn");
   const autoMatchBtn = document.getElementById("autoMatchBtn");
   const clearBtn = document.getElementById("clearMappingRulesBtn");
+  const undoClearBtn = document.getElementById("undoClearMappingBtn");
 
   const emptyBox = document.getElementById("mappingRulesEmpty");
   const tableWrap = document.getElementById("mappingRulesTableWrap");
   const tbody = document.getElementById("mappingRulesBody");
   const countBadge = document.getElementById("mappingVariablesCount");
   const statusAlert = document.getElementById("mappingPreviewError");
+  const actionStatus = document.getElementById("mappingActionStatus");
+  const sourceDiffBox = document.getElementById("mappingSourceDiffBox");
   const readinessBar = document.getElementById("mappingReadinessBar");
   const readinessText = document.getElementById("mappingReadinessText");
   const sampleStore = document.getElementById("mappingSampleStore");
@@ -36,6 +45,26 @@ document.addEventListener("DOMContentLoaded", function () {
     sampleEmpty: form.dataset.labelSampleEmpty || "пусто в первых строках",
     readinessTemplate: form.dataset.labelReadiness || "Готово правил:",
     readinessMissing: form.dataset.labelMissing || "требуют настройки:",
+    colAria: form.dataset.labelColAria || "Столбец таблицы для {var}",
+    defAria: form.dataset.labelDefAria || "Если ячейка пуста, подставить для {var}",
+    reqAria: form.dataset.labelReqAria || "Поле {var} обязательно",
+    proposed: form.dataset.labelProposed || "Предложено",
+    diffTitle: form.dataset.labelDiffTitle || "Изменение таблицы данных:",
+    diffKept: form.dataset.labelDiffKept || "Сохранены связи:",
+    diffLost: form.dataset.labelDiffLost || "Потеряны связи (колонка отсутствует в новой таблице):",
+    diffSuggested:
+      form.dataset.labelDiffSuggested || "Предложены по новой таблице (видны в списке до сохранения):",
+    diffNone: form.dataset.labelDiffNone || "нет",
+    automatchDone:
+      form.dataset.labelAutomatchDone ||
+      "Автоподбор: совпадений — {matched}; требуют решения — {pending}.",
+    automatchNone:
+      form.dataset.labelAutomatchNone ||
+      "Автоподбор: новых совпадений не найдено; требуют решения — {pending}.",
+    resetDone:
+      form.dataset.labelResetDone ||
+      "Привязки столбцов сброшены ({count}). Значения по умолчанию и обязательность сохранены — можно отменить до сохранения.",
+    resetUndone: form.dataset.labelResetUndone || "Прежние привязки столбцов восстановлены.",
   };
 
   let sampleMap = new Map();
@@ -55,6 +84,14 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   let activeController = null;
+  let lastSourceId = dsSelect.value || "";
+  let resetSnapshot = null;
+
+  function formatLabel(template, vars) {
+    return Object.entries(vars).reduce(function (acc, [key, val]) {
+      return acc.replace("{" + key + "}", String(val));
+    }, template);
+  }
 
   function normalizeToken(value) {
     return String(value || "")
@@ -63,8 +100,37 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function clearChildren(node) {
+    if (!node) return;
     while (node.firstChild) {
       node.removeChild(node.firstChild);
+    }
+  }
+
+  function showActionStatus(text) {
+    if (!actionStatus) return;
+    if (!text) {
+      actionStatus.classList.add("d-none");
+      actionStatus.textContent = "";
+      return;
+    }
+    actionStatus.textContent = text;
+    actionStatus.classList.remove("d-none");
+  }
+
+  function hideUndoReset() {
+    resetSnapshot = null;
+    if (undoClearBtn) {
+      undoClearBtn.classList.add("d-none");
+    }
+  }
+
+  function syncHelpCollapseState() {
+    const hasBoth = Boolean(tmplSelect.value && dsSelect.value);
+    if (helpDetails) {
+      helpDetails.open = !hasBoth;
+    }
+    if (descDetails && descInput && !descInput.value.trim()) {
+      descDetails.open = !hasBoth;
     }
   }
 
@@ -88,9 +154,26 @@ document.addEventListener("DOMContentLoaded", function () {
       : labels.samplePrefix + " " + labels.sampleEmpty;
   }
 
+  function countPendingDecisionRows() {
+    const rows = Array.from(tbody.querySelectorAll("tr[data-variable]"));
+    const pending = [];
+    rows.forEach(function (row) {
+      const varName = row.dataset.variable || "";
+      if (row.dataset.isSystem === "true") return;
+      const colEl = row.querySelector('select[name="col_' + CSS.escape(varName) + '"]');
+      const defEl = row.querySelector('input[name="def_' + CSS.escape(varName) + '"]');
+      const hasCol = Boolean(colEl && colEl.value.trim());
+      const hasDef = Boolean(defEl && defEl.value.trim());
+      if (!hasCol && !hasDef) {
+        pending.push(varName);
+      }
+    });
+    return pending;
+  }
+
   function updateReadinessSummary() {
     const rows = Array.from(tbody.querySelectorAll("tr[data-variable]"));
-    let total = rows.length;
+    const total = rows.length;
     let readyCount = 0;
     let missingCount = 0;
 
@@ -148,6 +231,8 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (colEl) {
       colEl.addEventListener("change", function () {
+        const proposedBadge = row.querySelector("[data-proposed-badge]");
+        if (proposedBadge) proposedBadge.remove();
         updateRowSampleChip(row);
         updateReadinessSummary();
       });
@@ -178,6 +263,56 @@ document.addEventListener("DOMContentLoaded", function () {
     return state;
   }
 
+  function renderSourceDiffReport(report) {
+    if (!sourceDiffBox) return;
+    clearChildren(sourceDiffBox);
+    if (!report) {
+      sourceDiffBox.classList.add("d-none");
+      return;
+    }
+
+    const title = document.createElement("div");
+    title.className = "fw-bold mb-1";
+    title.textContent = labels.diffTitle;
+    sourceDiffBox.appendChild(title);
+
+    const list = document.createElement("ul");
+    list.className = "mb-0 ps-3";
+
+    [
+      { label: labels.diffKept, items: report.kept },
+      { label: labels.diffLost, items: report.lost },
+      { label: labels.diffSuggested, items: report.suggested },
+    ].forEach(function (group) {
+      const li = document.createElement("li");
+      const strong = document.createElement("strong");
+      strong.textContent = group.label + " ";
+      li.appendChild(strong);
+      li.appendChild(
+        document.createTextNode(
+          group.items.length ? group.items.join(", ") : labels.diffNone
+        )
+      );
+      list.appendChild(li);
+    });
+
+    sourceDiffBox.appendChild(list);
+    sourceDiffBox.classList.remove("d-none");
+  }
+
+  function findSuggestedColumn(varName, explicitSuggested, dataColumns, isSystem) {
+    if (explicitSuggested && dataColumns.includes(explicitSuggested)) {
+      return explicitSuggested;
+    }
+    if (isSystem) return "";
+    const targetNorm = normalizeToken(varName);
+    if (!targetNorm) return "";
+    const exactMatch = dataColumns.find(function (colName) {
+      return normalizeToken(colName) === targetNorm;
+    });
+    return exactMatch || "";
+  }
+
   function showEmptyState() {
     clearChildren(tbody);
     if (tableWrap) tableWrap.classList.add("d-none");
@@ -186,13 +321,15 @@ document.addEventListener("DOMContentLoaded", function () {
       countBadge.classList.add("d-none");
       countBadge.textContent = "";
     }
+    renderSourceDiffReport(null);
     updateReadinessSummary();
   }
 
-  function renderMatrix(payload, preserved) {
+  function renderMatrix(payload, preserved, options) {
     const rows = Array.isArray(payload.rows) ? payload.rows : [];
     const dataColumns = Array.isArray(payload.data_columns) ? payload.data_columns : [];
     const columnSet = new Set(dataColumns);
+    const sourceChanged = Boolean(options && options.sourceChanged);
 
     sampleMap = new Map();
     if (payload.sample_values && typeof payload.sample_values === "object") {
@@ -208,9 +345,44 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
+    const diffReport = { kept: [], lost: [], suggested: [] };
+
     rows.forEach(function (item) {
       const varName = String(item.name || "");
       const prev = preserved.get(varName);
+      const colId = "col_" + varName;
+      const defId = "def_" + varName;
+      const reqId = "req_" + varName;
+
+      let chosenColumn = "";
+      let isProposed = false;
+      const suggestedCol = findSuggestedColumn(
+        varName,
+        item.suggested_column || "",
+        dataColumns,
+        Boolean(item.is_system)
+      );
+
+      if (prev && prev.sourceColumn) {
+        if (columnSet.has(prev.sourceColumn)) {
+          chosenColumn = prev.sourceColumn;
+          if (sourceChanged) diffReport.kept.push(varName + " → " + prev.sourceColumn);
+        } else if (suggestedCol) {
+          chosenColumn = suggestedCol;
+          isProposed = true;
+          if (sourceChanged) {
+            diffReport.lost.push(varName + " («" + prev.sourceColumn + "»)");
+            diffReport.suggested.push(varName + " → " + suggestedCol);
+          }
+        } else {
+          chosenColumn = "";
+          if (sourceChanged) diffReport.lost.push(varName + " («" + prev.sourceColumn + "»)");
+        }
+      } else if (suggestedCol) {
+        chosenColumn = suggestedCol;
+        isProposed = sourceChanged;
+        if (sourceChanged) diffReport.suggested.push(varName + " → " + suggestedCol);
+      }
 
       const tr = document.createElement("tr");
       tr.dataset.variable = varName;
@@ -222,6 +394,14 @@ document.addEventListener("DOMContentLoaded", function () {
       varBadge.className = "fd-code-token";
       varBadge.textContent = "{{ " + varName + " }}";
       tdVar.appendChild(varBadge);
+
+      if (isProposed) {
+        const propBadge = document.createElement("span");
+        propBadge.className = "badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1";
+        propBadge.dataset.proposedBadge = "true";
+        propBadge.textContent = labels.proposed;
+        tdVar.appendChild(propBadge);
+      }
 
       if (item.is_system) {
         const sysBadge = document.createElement("span");
@@ -236,23 +416,23 @@ document.addEventListener("DOMContentLoaded", function () {
         tdVar.appendChild(sysBadge);
       }
 
-      // 2. Column select cell + sample preview
+      // 2. Column select cell + distinct accessible label + sample preview
       const tdCol = document.createElement("td");
+      const colLabel = document.createElement("label");
+      colLabel.htmlFor = colId;
+      colLabel.className = "visually-hidden";
+      colLabel.textContent = formatLabel(labels.colAria, { var: varName });
+      tdCol.appendChild(colLabel);
+
       const select = document.createElement("select");
-      select.name = "col_" + varName;
-      select.id = "col_" + varName;
+      select.name = colId;
+      select.id = colId;
       select.className = "form-select form-select-sm";
-      select.setAttribute("aria-label", varName);
 
       const emptyOpt = document.createElement("option");
       emptyOpt.value = "";
       emptyOpt.textContent = labels.unmappedOption;
       select.appendChild(emptyOpt);
-
-      let chosenColumn = item.suggested_column || "";
-      if (prev && prev.sourceColumn && columnSet.has(prev.sourceColumn)) {
-        chosenColumn = prev.sourceColumn;
-      }
 
       dataColumns.forEach(function (colName) {
         const opt = document.createElement("option");
@@ -269,31 +449,41 @@ document.addEventListener("DOMContentLoaded", function () {
       sampleDiv.className = "fd-sample-chip d-none";
       tdCol.appendChild(sampleDiv);
 
-      // 3. Default value cell
+      // 3. Default value cell + distinct accessible label
       const tdDef = document.createElement("td");
+      const defLabel = document.createElement("label");
+      defLabel.htmlFor = defId;
+      defLabel.className = "visually-hidden";
+      defLabel.textContent = formatLabel(labels.defAria, { var: varName });
+      tdDef.appendChild(defLabel);
+
       const defInput = document.createElement("input");
       defInput.type = "text";
-      defInput.name = "def_" + varName;
-      defInput.id = "def_" + varName;
+      defInput.name = defId;
+      defInput.id = defId;
       defInput.className = "form-control form-control-sm";
       defInput.placeholder = labels.defaultPlaceholder;
-      defInput.setAttribute("aria-label", varName);
       if (prev) {
         defInput.value = prev.defaultValue;
       }
       tdDef.appendChild(defInput);
 
-      // 4. Required switch cell
+      // 4. Required switch cell + distinct accessible label
       const tdReq = document.createElement("td");
       tdReq.className = "text-center";
       const switchWrap = document.createElement("div");
       switchWrap.className = "form-check form-switch d-inline-block";
+      const reqLabel = document.createElement("label");
+      reqLabel.htmlFor = reqId;
+      reqLabel.className = "visually-hidden";
+      reqLabel.textContent = formatLabel(labels.reqAria, { var: varName });
+      switchWrap.appendChild(reqLabel);
+
       const reqInput = document.createElement("input");
       reqInput.type = "checkbox";
       reqInput.className = "form-check-input";
-      reqInput.name = "req_" + varName;
-      reqInput.id = "req_" + varName;
-      reqInput.setAttribute("aria-label", varName);
+      reqInput.name = reqId;
+      reqInput.id = reqId;
       reqInput.checked = prev ? prev.required : Boolean(item.required);
       switchWrap.appendChild(reqInput);
       tdReq.appendChild(switchWrap);
@@ -312,12 +502,19 @@ document.addEventListener("DOMContentLoaded", function () {
       countBadge.textContent = rows.length + " " + labels.variablesSuffix;
       countBadge.classList.remove("d-none");
     }
+    renderSourceDiffReport(sourceChanged ? diffReport : null);
     updateReadinessSummary();
   }
 
   async function refreshRulesMatrix() {
     const tmplId = tmplSelect.value;
     const dsId = dsSelect.value;
+    const sourceChanged = Boolean(lastSourceId && dsId && lastSourceId !== dsId);
+    lastSourceId = dsId;
+
+    syncHelpCollapseState();
+    hideUndoReset();
+    showActionStatus("");
 
     if (statusAlert) {
       statusAlert.classList.add("d-none");
@@ -348,7 +545,7 @@ document.addEventListener("DOMContentLoaded", function () {
         throw new Error("HTTP " + response.status);
       }
       const data = await response.json();
-      renderMatrix(data, preserved);
+      renderMatrix(data, preserved, { sourceChanged: sourceChanged });
 
       if (
         !isEditMode &&
@@ -371,6 +568,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   if (autoMatchBtn) {
     autoMatchBtn.addEventListener("click", function () {
+      let matchedCount = 0;
       tbody.querySelectorAll("tr[data-variable]").forEach(function (row) {
         const varName = row.dataset.variable || "";
         const isSystem = row.dataset.isSystem === "true";
@@ -396,28 +594,65 @@ document.addEventListener("DOMContentLoaded", function () {
 
         if (partialMatch) {
           select.value = partialMatch.value;
+          matchedCount += 1;
           updateRowSampleChip(row);
         }
       });
+
+      const pendingCount = countPendingDecisionRows().length;
+      showActionStatus(
+        matchedCount > 0
+          ? formatLabel(labels.automatchDone, { matched: matchedCount, pending: pendingCount })
+          : formatLabel(labels.automatchNone, { pending: pendingCount })
+      );
       updateReadinessSummary();
     });
   }
 
   if (clearBtn) {
     clearBtn.addEventListener("click", function () {
+      const snapshot = new Map();
+      let clearedCount = 0;
       tbody.querySelectorAll("tr[data-variable]").forEach(function (row) {
         const varName = row.dataset.variable || "";
         const select = row.querySelector('select[name="col_' + CSS.escape(varName) + '"]');
         if (select) {
+          snapshot.set(varName, select.value);
+          if (select.value) clearedCount += 1;
           select.value = "";
+          const proposedBadge = row.querySelector("[data-proposed-badge]");
+          if (proposedBadge) proposedBadge.remove();
           updateRowSampleChip(row);
         }
       });
+      if (clearedCount > 0 && undoClearBtn) {
+        resetSnapshot = snapshot;
+        undoClearBtn.classList.remove("d-none");
+      }
+      showActionStatus(formatLabel(labels.resetDone, { count: clearedCount }));
+      updateReadinessSummary();
+    });
+  }
+
+  if (undoClearBtn) {
+    undoClearBtn.addEventListener("click", function () {
+      if (!resetSnapshot) return;
+      tbody.querySelectorAll("tr[data-variable]").forEach(function (row) {
+        const varName = row.dataset.variable || "";
+        const select = row.querySelector('select[name="col_' + CSS.escape(varName) + '"]');
+        if (select && resetSnapshot.has(varName)) {
+          select.value = resetSnapshot.get(varName) || "";
+          updateRowSampleChip(row);
+        }
+      });
+      hideUndoReset();
+      showActionStatus(labels.resetUndone);
       updateReadinessSummary();
     });
   }
 
   tbody.querySelectorAll("tr[data-variable]").forEach(bindRowEvents);
+  syncHelpCollapseState();
   updateReadinessSummary();
 
   tmplSelect.addEventListener("change", refreshRulesMatrix);

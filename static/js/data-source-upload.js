@@ -2,7 +2,9 @@
  * Progressive upload enhancements for /data-sources/upload/
  * - Auto-suggests readable dataset name from filename
  * - Hides Excel sheet selector for CSV files
- * - Inspects .xlsx worksheet names via CSRF-protected JSON POST
+ * - Presents ONE accessible sheet <select> for recognized XLSX books
+ * - Keeps manual input cleanly hidden until needed or requested on failure
+ * - Ignores stale inspection responses when switching files
  */
 document.addEventListener("DOMContentLoaded", function () {
   const form = document.getElementById("dataSourceUploadForm");
@@ -12,7 +14,10 @@ document.addEventListener("DOMContentLoaded", function () {
   const nameInput = document.getElementById("id_name");
   const sheetInput = document.getElementById("id_sheet_name");
   const sheetGroup = document.getElementById("sheetFieldGroup");
-  const sheetChips = document.getElementById("sheetPickerChips");
+  const sheetSelectWrap = document.getElementById("sheetSelectWrap");
+  const sheetSelect = document.getElementById("sheetSelect");
+  const sheetManualWrap = document.getElementById("sheetManualWrap");
+  const toggleManualBtn = document.getElementById("toggleManualSheetBtn");
   const sheetStatus = document.getElementById("sheetInspectStatus");
   const inspectUrl = form.dataset.inspectSheetsUrl;
   const csrfInput = form.querySelector('input[name="csrfmiddlewaretoken"]');
@@ -45,15 +50,52 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
+  function setManualFallbackVisible(visible) {
+    if (sheetManualWrap) {
+      sheetManualWrap.classList.toggle("d-none", !visible);
+    }
+    if (toggleManualBtn) {
+      toggleManualBtn.textContent = visible
+        ? form.dataset.labelManualHide || "Скрыть ручной ввод"
+        : form.dataset.labelManualShow || "Указать имя листа вручную";
+    }
+  }
+
+  if (sheetSelect) {
+    sheetSelect.addEventListener("change", function () {
+      if (sheetInput) {
+        sheetInput.value = sheetSelect.value;
+      }
+    });
+  }
+
+  if (toggleManualBtn) {
+    toggleManualBtn.addEventListener("click", function () {
+      const currentlyHidden = sheetManualWrap && sheetManualWrap.classList.contains("d-none");
+      setManualFallbackVisible(currentlyHidden);
+      if (currentlyHidden && sheetInput) {
+        sheetInput.focus();
+      }
+    });
+  }
+
   let activeController = null;
+  let inspectSeq = 0;
 
   async function inspectWorkbookSheets(file) {
-    if (!inspectUrl || !csrfInput || !sheetGroup || !sheetChips) return;
+    if (!inspectUrl || !csrfInput || !sheetGroup || !sheetSelect || !sheetSelectWrap) return;
 
-    if (activeController) activeController.abort();
+    inspectSeq += 1;
+    const requestId = inspectSeq;
+    if (activeController) {
+      activeController.abort();
+    }
     activeController = new AbortController();
 
-    clearChildren(sheetChips);
+    clearChildren(sheetSelect);
+    sheetSelectWrap.classList.add("d-none");
+    setManualFallbackVisible(false);
+
     if (sheetStatus) {
       sheetStatus.textContent = form.dataset.labelInspectingSheets || "";
       sheetStatus.classList.remove("d-none", "text-danger");
@@ -74,56 +116,72 @@ document.addEventListener("DOMContentLoaded", function () {
         signal: activeController.signal,
       });
       const payload = await response.json();
+      if (requestId !== inspectSeq) return;
       if (!response.ok) {
-        throw new Error(payload.error || "Inspect error");
+        throw new Error(payload.error || form.dataset.labelSheetError || "Inspect error");
       }
 
       const sheets = Array.isArray(payload.sheets) ? payload.sheets : [];
+      if (!sheets.length) {
+        throw new Error(form.dataset.labelSheetError || "No worksheets found");
+      }
+
       if (sheetStatus) {
         sheetStatus.classList.add("d-none");
         sheetStatus.textContent = "";
       }
 
-      if (!sheets.length) return;
-
-      if (sheetInput && (!sheetInput.value.trim() || !sheets.includes(sheetInput.value.trim()))) {
-        sheetInput.value = sheets[0];
-      }
-
-      const prefix = document.createElement("span");
-      prefix.className = "small text-muted me-1";
-      prefix.textContent = form.dataset.labelFoundSheets || "";
-      sheetChips.appendChild(prefix);
+      const previousValue = sheetInput ? sheetInput.value.trim() : "";
+      const chosen = previousValue && sheets.includes(previousValue) ? previousValue : sheets[0];
 
       sheets.forEach(function (sheetName) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        const isCurrent = sheetInput && sheetInput.value === sheetName;
-        btn.className =
-          "btn btn-sm " + (isCurrent ? "btn-primary" : "btn-outline-secondary");
-        btn.textContent = sheetName;
-        btn.addEventListener("click", function () {
-          if (sheetInput) sheetInput.value = sheetName;
-          sheetChips.querySelectorAll("button").forEach(function (other) {
-            other.className =
-              other === btn ? "btn btn-sm btn-primary" : "btn btn-sm btn-outline-secondary";
-          });
-        });
-        sheetChips.appendChild(btn);
+        const option = document.createElement("option");
+        option.value = sheetName;
+        option.textContent = sheetName;
+        if (sheetName === chosen) {
+          option.selected = true;
+        }
+        sheetSelect.appendChild(option);
       });
+      sheetSelect.value = chosen;
+      if (sheetInput) {
+        sheetInput.value = chosen;
+      }
+
+      sheetSelectWrap.classList.remove("d-none");
+      setManualFallbackVisible(false);
     } catch (err) {
-      if (err && err.name === "AbortError") return;
+      if (requestId !== inspectSeq || (err && err.name === "AbortError")) return;
+      clearChildren(sheetSelect);
+      sheetSelectWrap.classList.add("d-none");
       if (sheetStatus) {
-        sheetStatus.textContent = err.message || form.dataset.labelSheetError || "";
+        sheetStatus.textContent = (err && err.message) || form.dataset.labelSheetError || "";
         sheetStatus.classList.remove("d-none", "text-muted");
         sheetStatus.classList.add("text-danger");
       }
+      setManualFallbackVisible(true);
     }
   }
 
   fileInput.addEventListener("change", function () {
     const file = fileInput.files && fileInput.files[0];
-    if (!file) return;
+    inspectSeq += 1;
+    if (activeController) {
+      activeController.abort();
+      activeController = null;
+    }
+
+    if (!file) {
+      if (sheetGroup) sheetGroup.classList.remove("d-none");
+      if (sheetSelectWrap) sheetSelectWrap.classList.add("d-none");
+      clearChildren(sheetSelect);
+      setManualFallbackVisible(true);
+      if (sheetStatus) {
+        sheetStatus.classList.add("d-none");
+        sheetStatus.textContent = "";
+      }
+      return;
+    }
 
     suggestNameFromFile(file.name);
     const isXlsx = file.name.toLowerCase().endsWith(".xlsx");
@@ -133,7 +191,9 @@ document.addEventListener("DOMContentLoaded", function () {
         inspectWorkbookSheets(file);
       } else {
         sheetGroup.classList.add("d-none");
-        clearChildren(sheetChips);
+        if (sheetSelectWrap) sheetSelectWrap.classList.add("d-none");
+        clearChildren(sheetSelect);
+        setManualFallbackVisible(false);
         if (sheetInput) sheetInput.value = "";
         if (sheetStatus) {
           sheetStatus.classList.add("d-none");
@@ -143,4 +203,3 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   });
 });
-

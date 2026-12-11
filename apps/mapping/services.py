@@ -1,5 +1,6 @@
 """Service layer for variable mapping, data validation, and system variables."""
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
@@ -268,7 +269,8 @@ class MappingValidationService:
                 sys_vars = system_vars if system_vars is not None else get_system_variables()
                 template = mapping_config.template
                 rules_count = getattr(mapping_config, "_rules_count", None)
-                if (
+                broken_rules = getattr(mapping_config, "_broken_required_rules", 0) or 0
+                if broken_rules > 0 or (
                     rules_count == 0
                     and template is not None
                     and any(var not in sys_vars for var in template.detected_variables)
@@ -484,12 +486,31 @@ class MappingService:
         )
 
     @classmethod
-    def list_for_user(cls, user: Any, *, search: str = "") -> QuerySet[MappingConfig]:
-        """Returns mapping configs accessible to user optionally filtered by search term."""
+    def list_for_user(
+        cls,
+        user: Any,
+        *,
+        search: str = "",
+        status_filter: str = "",
+    ) -> QuerySet[MappingConfig]:
+        """Returns mapping configs accessible to user optionally filtered by search and readiness."""
+        sys_var_names = sorted(get_system_variables().keys())
         base_qs = cls.with_active_template_annotations(
             MappingConfig.objects.select_related(
                 "template", "data_source", "template__document_type", "created_by"
-            ).annotate(_rules_count=Count("rules"))
+            ).annotate(
+                _rules_count=Count("rules", distinct=True),
+                _broken_required_rules=Count(
+                    "rules",
+                    filter=Q(
+                        rules__required=True,
+                        rules__source_column="",
+                        rules__default_value="",
+                    )
+                    & ~Q(rules__template_variable__in=sys_var_names),
+                    distinct=True,
+                ),
+            )
         )
         qs = scope_mapping_configs(base_qs, user).order_by("-created_at")
         cleaned = (search or "").strip()
@@ -500,7 +521,36 @@ class MappingService:
                 | Q(template__name__icontains=cleaned)
                 | Q(data_source__name__icontains=cleaned)
             )
+        normalized_status = (status_filter or "").strip().lower()
+        if normalized_status in ("needs_setup", "ready"):
+            needs_setup_q = (
+                ~Q(template__status=TemplateStatus.ACTIVE)
+                | Q(template__file="")
+                | ~Q(data_source__status=DataSourceStatus.READY)
+                | Q(_broken_required_rules__gt=0)
+                | (Q(_rules_count=0) & ~Q(template__detected_variables=[]))
+            )
+            qs = (
+                qs.filter(needs_setup_q)
+                if normalized_status == "needs_setup"
+                else qs.exclude(needs_setup_q)
+            )
         return qs
+
+    @staticmethod
+    def _find_suggested_column(var: str, data_columns: list[str], *, is_system: bool) -> str:
+        """Finds exact or separator/case-normalized matching column header."""
+        if is_system or not data_columns:
+            return ""
+        if var in data_columns:
+            return var
+        norm_var = re.sub(r"[\s_-]+", "", var).casefold()
+        if not norm_var:
+            return ""
+        for col in data_columns:
+            if re.sub(r"[\s_-]+", "", col).casefold() == norm_var:
+                return col
+        return ""
 
     @staticmethod
     def build_default_mapping_name(template: Template, data_source: DataSource) -> str:
@@ -651,7 +701,7 @@ class MappingService:
         for var in template_variables:
             is_sys = var in system_vars
             saved_rule = existing_rules.get(var)
-            suggested_col = var if var in data_columns else ""
+            suggested_col = cls._find_suggested_column(var, data_columns, is_system=is_sys)
             if saved_rule:
                 chosen_col = (
                     saved_rule.get("source_column", "")
