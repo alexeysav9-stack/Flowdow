@@ -4443,3 +4443,186 @@ msgstr ""
 #: templates/templates_manager/upload.html:129
 msgid "Формат .docx автоматически проверяется на безопасность и извлекает переменные для следующего шага сопоставления."
 msgstr ""
+
+#: apps/audit/services.py:24
+msgid "Формирование пакета прервано"
+msgstr "Формирование пакета прервано"
+
+#: apps/generation/async_services.py:249
+msgid "Не удалось поставить пакет в очередь. Повторите запуск из карточки пакета."
+msgstr "Не удалось поставить пакет в очередь. Повторите запуск из карточки пакета."
+
+#: apps/generation/lease_services.py:153
+msgid "Исполнитель перестал отвечать. Проверьте готовые документы и повторите оставшиеся строки."
+msgstr "Исполнитель перестал отвечать. Проверьте готовые документы и повторите оставшиеся строки."
+
+#: apps/generation/models.py:127
+msgid "Параметры запуска"
+msgstr "Параметры запуска"
+
+#: apps/generation/models.py:208
+msgid "Строка пакета"
+msgstr "Строка пакета"
+
+#: apps/generation/models.py:209
+msgid "Строки пакета"
+msgstr "Строки пакета"
+
+#: apps/generation/preflight_services.py:235
+msgid "Обработка прервана"
+msgstr "Обработка прервана"
+
+#: apps/generation/recovery_context.py:67
+msgid "Этот пакет создан без снимка запуска. Можно вернуть только строки с сохранившимися результатами."
+msgstr "Этот пакет создан без снимка запуска. Можно вернуть только строки с сохранившимися результатами."
+
+#: apps/generation/retry_services.py:222
+msgid "Все строки уже обработаны успешно."
+msgstr "Все строки уже обработаны успешно."
+
+#: apps/generation/snapshot_services.py:46
+msgid "Файл шаблона недоступен. Проверьте шаблон и повторите запуск."
+msgstr "Файл шаблона недоступен. Проверьте шаблон и повторите запуск."
+
+#: apps/generation/snapshot_services.py:49
+msgid "Превышен допустимый размер файла шаблона."
+msgstr "Превышен допустимый размер файла шаблона."
+
+#: apps/generation/snapshot_services.py:114
+msgid "Проверьте принадлежность и уникальность выбранных строк таблицы."
+msgstr "Проверьте принадлежность и уникальность выбранных строк таблицы."
+
+#: apps/generation/snapshot_services.py:174
+#: apps/generation/snapshot_services.py:244
+msgid "Схема удалена. Выберите другую схему."
+msgstr "Схема удалена. Выберите другую схему."
+
+#: apps/generation/snapshot_services.py:189
+msgid "Параметры запуска изменились. Проверьте правила и выбранные строки ещё раз."
+msgstr "Параметры запуска изменились. Проверьте правила и выбранные строки ещё раз."
+
+#: apps/generation/snapshot_services.py:224
+msgid "Состав таблицы изменился. Проверьте выбор ещё раз."
+msgstr "Состав таблицы изменился. Проверьте выбор ещё раз."
+
+#: apps/generation/snapshot_services.py:241
+msgid "Исходная таблица недоступна. Проверьте источник данных."
+msgstr "Исходная таблица недоступна. Проверьте источник данных."
+
+#: apps/generation/snapshot_services.py:253
+msgid "Учётная запись недоступна или права на генерацию отозваны. Обратитесь к администратору."
+msgstr "Учётная запись недоступна или права на генерацию отозваны. Обратитесь к администратору."
+
+#: apps/generation/snapshot_services.py:257
+msgid "Шаблон удалён. Проверьте схему и повторите запуск."
+msgstr "Шаблон удалён. Проверьте схему и повторите запуск."
+
+#: apps/generation/snapshot_services.py:261
+msgid "Файл шаблона изменился. Проверьте шаблон и повторите запуск."
+msgstr "Файл шаблона изменился. Проверьте шаблон и повторите запуск."
+
+#: apps/generation/snapshot_services.py:292
+#, python-format
+msgid "Строка %(row)d изменена или удалена. Проверьте данные и повторите оставшиеся строки."
+msgstr "Строка %(row)d изменена или удалена. Проверьте данные и повторите оставшиеся строки."
+
+#: apps/generation/snapshot_services.py:298
+msgid "Состав пакета неполон. Проверьте выбор ещё раз."
+msgstr "Состав пакета неполон. Проверьте выбор ещё раз."
+
+#: apps/generation/wizard_views.py:221
+#, python-format
+msgid "Пакет #%(batch_id)d завершился с ошибкой. Проверьте готовые документы и оставшиеся строки."
+msgstr "Пакет #%(batch_id)d завершился с ошибкой. Проверьте готовые документы и оставшиеся строки."
+
+#: templates/generation/detail.html:63
+msgid "Правила заполнения:"
+msgstr "Правила заполнения:"
+
+#: templates/generation/detail.html:69 templates/generation/list.html:123
+msgid "Неизвестен"
+msgstr "Неизвестен"
+
+#: templates/generation/detail.html:109 templates/generation/list.html:134
+msgid "Повторить оставшиеся"
+msgstr "Повторить оставшиеся"
+
+#: templates/generation/detail.html:137
+msgid "Для этого пакета исходный состав не сохранён. Повтор использует сохранившиеся связи с записями. Список необработанных строк недоступен."
+msgstr "Для этого пакета исходный состав не сохранён. Повтор использует сохранившиеся связи с записями. Список необработанных строк недоступен."
+
+#: templates/generation/detail.html:183
+#, python-format
+msgid "Доступно для повтора %(restored)s из %(total)s исходных строк."
+msgstr "Доступно для повтора %(restored)s из %(total)s исходных строк."
+
+#: templates/generation/detail.html:185
+#, python-format
+msgid "Из оставшихся доступно %(restored)s из %(total)s строк."
+msgstr "Из оставшихся доступно %(restored)s из %(total)s строк."
+
+#: templates/generation/detail.html:188
+#, python-format
+msgid "Из строк с ошибками доступно %(restored)s из %(total)s."
+msgstr "Из строк с ошибками доступно %(restored)s из %(total)s."
+
+#: templates/generation/detail.html:202
+#, python-format
+msgid "Исходная схема этого пакета была удалена или привязана к другой таблице. Выберите схему для таблицы «%(source)s»."
+msgstr "Исходная схема этого пакета была удалена или привязана к другой таблице. Выберите схему для таблицы «%(source)s»."
+
+#: templates/generation/detail.html:294
+msgid "Необработанные строки"
+msgstr "Необработанные строки"
+
+#: templates/generation/detail.html:305 templates/generation/detail.html:343
+msgid "Результаты обработки строк"
+msgstr "Результаты обработки строк"
+
+#: templates/generation/detail.html:308
+msgid "Фильтр результатов пакета"
+msgstr "Фильтр результатов пакета"
+
+#: templates/generation/detail.html:314
+#, python-format
+msgid "Все результаты (%(total)s)"
+msgstr "Все результаты (%(total)s)"
+
+#: templates/generation/detail.html:321
+#, python-format
+msgid "Готовые (%(ready)s)"
+msgstr "Готовые (%(ready)s)"
+
+#: templates/generation/detail.html:336 templates/generation/list.html:108
+#, python-format
+msgid "Необработанные (%(remaining)s)"
+msgstr "Необработанные (%(remaining)s)"
+
+#: templates/generation/detail.html:360
+msgid "Не обработана"
+msgstr "Не обработана"
+
+#: templates/generation/detail.html:363
+msgid "Строка удалена из источника данных"
+msgstr "Строка удалена из источника данных"
+
+#: templates/generation/detail.html:413
+msgid "Список необработанных строк недоступен."
+msgstr "Список необработанных строк недоступен."
+
+#: templates/generation/detail.html:415
+msgid "В данном пакете нет необработанных строк."
+msgstr "В данном пакете нет необработанных строк."
+
+#: templates/generation/detail.html:421
+msgid "Список сформированных документов недоступен."
+msgstr "Список сформированных документов недоступен."
+
+#: templates/generation/wizard.html:184
+#, python-format
+msgid "Восстановлены оставшиеся строки из пакета #%(batch_id)s: %(restored)s из %(req)s."
+msgstr "Восстановлены оставшиеся строки из пакета #%(batch_id)s: %(restored)s из %(req)s."
+
+#: templates/generation/wizard.html:190
+msgid "Перед созданием документов проверьте восстановленный выбор и текущие правила заполнения."
+msgstr "Перед созданием документов проверьте восстановленный выбор и текущие правила заполнения."

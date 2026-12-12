@@ -4420,3 +4420,186 @@ msgstr "Use variables in curly braces inside paragraphs or tables of your Word d
 #: templates/templates_manager/upload.html:129
 msgid "Формат .docx автоматически проверяется на безопасность и извлекает переменные для следующего шага сопоставления."
 msgstr "The .docx file is automatically security-checked and scanned for variables for the next mapping step."
+
+#: apps/audit/services.py:24
+msgid "Формирование пакета прервано"
+msgstr "Batch generation interrupted"
+
+#: apps/generation/async_services.py:249
+msgid "Не удалось поставить пакет в очередь. Повторите запуск из карточки пакета."
+msgstr "The batch could not be queued. Retry from the batch details."
+
+#: apps/generation/lease_services.py:153
+msgid "Исполнитель перестал отвечать. Проверьте готовые документы и повторите оставшиеся строки."
+msgstr "The worker stopped responding. Review the finished documents and retry the remaining rows."
+
+#: apps/generation/models.py:127
+msgid "Параметры запуска"
+msgstr "Generation settings"
+
+#: apps/generation/models.py:208
+msgid "Строка пакета"
+msgstr "Batch row"
+
+#: apps/generation/models.py:209
+msgid "Строки пакета"
+msgstr "Batch rows"
+
+#: apps/generation/preflight_services.py:235
+msgid "Обработка прервана"
+msgstr "Processing interrupted"
+
+#: apps/generation/recovery_context.py:67
+msgid "Этот пакет создан без снимка запуска. Можно вернуть только строки с сохранившимися результатами."
+msgstr "This batch was created without a snapshot. Only rows with surviving results can be restored."
+
+#: apps/generation/retry_services.py:222
+msgid "Все строки уже обработаны успешно."
+msgstr "All rows have already been processed successfully."
+
+#: apps/generation/snapshot_services.py:46
+msgid "Файл шаблона недоступен. Проверьте шаблон и повторите запуск."
+msgstr "The template file is unavailable. Check the template and retry the batch."
+
+#: apps/generation/snapshot_services.py:49
+msgid "Превышен допустимый размер файла шаблона."
+msgstr "The template file exceeds the size limit."
+
+#: apps/generation/snapshot_services.py:114
+msgid "Проверьте принадлежность и уникальность выбранных строк таблицы."
+msgstr "Check that each selected row belongs to the data source and appears only once."
+
+#: apps/generation/snapshot_services.py:174
+#: apps/generation/snapshot_services.py:244
+msgid "Схема удалена. Выберите другую схему."
+msgstr "The mapping was deleted. Choose another mapping."
+
+#: apps/generation/snapshot_services.py:189
+msgid "Параметры запуска изменились. Проверьте правила и выбранные строки ещё раз."
+msgstr "The generation settings changed. Review the rules and selected rows again."
+
+#: apps/generation/snapshot_services.py:224
+msgid "Состав таблицы изменился. Проверьте выбор ещё раз."
+msgstr "The rows in the data source have changed. Review the selection again."
+
+#: apps/generation/snapshot_services.py:241
+msgid "Исходная таблица недоступна. Проверьте источник данных."
+msgstr "The original table is unavailable. Check the data source."
+
+#: apps/generation/snapshot_services.py:253
+msgid "Учётная запись недоступна или права на генерацию отозваны. Обратитесь к администратору."
+msgstr "The account is unavailable or generation permission was revoked. Contact your administrator."
+
+#: apps/generation/snapshot_services.py:257
+msgid "Шаблон удалён. Проверьте схему и повторите запуск."
+msgstr "The template was deleted. Check the mapping and retry the batch."
+
+#: apps/generation/snapshot_services.py:261
+msgid "Файл шаблона изменился. Проверьте шаблон и повторите запуск."
+msgstr "The template file changed. Check the template and retry the batch."
+
+#: apps/generation/snapshot_services.py:292
+#, python-format
+msgid "Строка %(row)d изменена или удалена. Проверьте данные и повторите оставшиеся строки."
+msgstr "Row %(row)d changed or was deleted. Check the data and retry the remaining rows."
+
+#: apps/generation/snapshot_services.py:298
+msgid "Состав пакета неполон. Проверьте выбор ещё раз."
+msgstr "The batch is missing rows. Review the selection again."
+
+#: apps/generation/wizard_views.py:221
+#, python-format
+msgid "Пакет #%(batch_id)d завершился с ошибкой. Проверьте готовые документы и оставшиеся строки."
+msgstr "Batch #%(batch_id)d ended with an error. Check the finished documents and remaining rows."
+
+#: templates/generation/detail.html:63
+msgid "Правила заполнения:"
+msgstr "Mapping rules:"
+
+#: templates/generation/detail.html:69 templates/generation/list.html:123
+msgid "Неизвестен"
+msgstr "Unknown"
+
+#: templates/generation/detail.html:109 templates/generation/list.html:134
+msgid "Повторить оставшиеся"
+msgstr "Retry remaining rows"
+
+#: templates/generation/detail.html:137
+msgid "Для этого пакета исходный состав не сохранён. Повтор использует сохранившиеся связи с записями. Список необработанных строк недоступен."
+msgstr "The original row selection was not saved for this batch. A retry uses the rows still linked to their results. The list of unprocessed rows is unavailable."
+
+#: templates/generation/detail.html:183
+#, python-format
+msgid "Доступно для повтора %(restored)s из %(total)s исходных строк."
+msgstr "%(restored)s of the %(total)s original rows are available to retry."
+
+#: templates/generation/detail.html:185
+#, python-format
+msgid "Из оставшихся доступно %(restored)s из %(total)s строк."
+msgstr "%(restored)s of the %(total)s remaining rows are available."
+
+#: templates/generation/detail.html:188
+#, python-format
+msgid "Из строк с ошибками доступно %(restored)s из %(total)s."
+msgstr "%(restored)s of the %(total)s failed rows are available."
+
+#: templates/generation/detail.html:202
+#, python-format
+msgid "Исходная схема этого пакета была удалена или привязана к другой таблице. Выберите схему для таблицы «%(source)s»."
+msgstr "The original mapping for this batch was deleted or linked to another data source. Choose a mapping for “%(source)s”."
+
+#: templates/generation/detail.html:294
+msgid "Необработанные строки"
+msgstr "Unprocessed rows"
+
+#: templates/generation/detail.html:305 templates/generation/detail.html:343
+msgid "Результаты обработки строк"
+msgstr "Row results"
+
+#: templates/generation/detail.html:308
+msgid "Фильтр результатов пакета"
+msgstr "Batch results filter"
+
+#: templates/generation/detail.html:314
+#, python-format
+msgid "Все результаты (%(total)s)"
+msgstr "All results (%(total)s)"
+
+#: templates/generation/detail.html:321
+#, python-format
+msgid "Готовые (%(ready)s)"
+msgstr "Ready (%(ready)s)"
+
+#: templates/generation/detail.html:336 templates/generation/list.html:108
+#, python-format
+msgid "Необработанные (%(remaining)s)"
+msgstr "Unprocessed (%(remaining)s)"
+
+#: templates/generation/detail.html:360
+msgid "Не обработана"
+msgstr "Unprocessed"
+
+#: templates/generation/detail.html:363
+msgid "Строка удалена из источника данных"
+msgstr "Row deleted from the data source"
+
+#: templates/generation/detail.html:413
+msgid "Список необработанных строк недоступен."
+msgstr "The list of unprocessed rows is unavailable."
+
+#: templates/generation/detail.html:415
+msgid "В данном пакете нет необработанных строк."
+msgstr "This batch has no unprocessed rows."
+
+#: templates/generation/detail.html:421
+msgid "Список сформированных документов недоступен."
+msgstr "The list of generated documents is unavailable."
+
+#: templates/generation/wizard.html:184
+#, python-format
+msgid "Восстановлены оставшиеся строки из пакета #%(batch_id)s: %(restored)s из %(req)s."
+msgstr "Restored %(restored)s of %(req)s remaining rows from batch #%(batch_id)s."
+
+#: templates/generation/wizard.html:190
+msgid "Перед созданием документов проверьте восстановленный выбор и текущие правила заполнения."
+msgstr "Review the restored selection and the current mapping rules before creating documents."
