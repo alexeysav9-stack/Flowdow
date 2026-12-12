@@ -826,7 +826,7 @@ class MappingService:
 
         with transaction.atomic():
             if config_id:
-                mapping_config = MappingConfig.objects.get(pk=config_id)
+                mapping_config = MappingConfig.objects.select_for_update().get(pk=config_id)
                 if user is not None:
                     require_permission(
                         can_delete_mapping_config(user, mapping_config),

@@ -18,7 +18,7 @@ def batch_output_path(instance: "GenerationBatch", filename: str) -> str:
     """Generates path for the batch archive."""
     ext = os.path.splitext(filename)[1].lower() or ".zip"
     timestamp = timezone.now().strftime("%Y%m")
-    token = uuid.uuid4().hex[:8]
+    token = uuid.uuid4().hex
     return f"output/batches/{timestamp}/batch_{instance.pk or 'new'}_{token}{ext}"
 
 
@@ -26,7 +26,7 @@ def generated_document_path(instance: "GeneratedDocument", filename: str) -> str
     """Generates path for an individual DOCX document."""
     ext = os.path.splitext(filename)[1].lower() or ".docx"
     timestamp = timezone.now().strftime("%Y%m")
-    token = uuid.uuid4().hex[:8]
+    token = uuid.uuid4().hex
     return f"output/documents/{timestamp}/doc_{instance.batch_id or 'b'}_{token}{ext}"
 
 
@@ -47,7 +47,8 @@ class GenerationBatch(TimeStampedModel):
 
     template = models.ForeignKey(
         Template,
-        on_delete=models.CASCADE,
+        on_delete=models.SET_NULL,
+        null=True,
         related_name="batches",
         verbose_name=_("Шаблон документа"),
     )
@@ -122,13 +123,52 @@ class GenerationBatch(TimeStampedModel):
         verbose_name=_("Подпись состава запуска"),
     )
 
+    config_snapshot = models.JSONField(
+        default=dict, editable=False, verbose_name=_("Параметры запуска")
+    )
+    attempt_id = models.UUIDField(null=True, editable=False)
+    lease_owner = models.CharField(max_length=64, default="", editable=False)
+    lease_expires_at = models.DateTimeField(null=True, editable=False)
+    heartbeat_at = models.DateTimeField(null=True, editable=False)
+    started_at = models.DateTimeField(null=True, editable=False)
+    finished_at = models.DateTimeField(null=True, editable=False)
+
     class Meta:
+        indexes = [models.Index(fields=["status", "lease_expires_at"], name="gen_lease_idx")]
         verbose_name = _("Пакет генерации")
         verbose_name_plural = _("Пакеты генерации")
         ordering = ["-created_at"]
 
     def __str__(self) -> str:
-        return f"Batch #{self.id} — {self.template.name} [{self.status}]"
+        return f"Batch #{self.id} — {self.template_name} [{self.status}]"
+
+    @property
+    def template_name(self) -> str:
+        return self.config_snapshot.get("template_name") or (
+            self.template.name if self.template else "—"
+        )
+
+    @property
+    def template_version(self) -> int | None:
+        return self.config_snapshot.get("template_version") or (
+            self.template.version if self.template else None
+        )
+
+    @property
+    def source_name(self) -> str:
+        return self.config_snapshot.get("source_name") or (
+            self.data_source.name if self.data_source else "—"
+        )
+
+    @property
+    def mapping_name(self) -> str:
+        return self.config_snapshot.get("mapping_name") or (
+            self.mapping_config.name if self.mapping_config else "—"
+        )
+
+    @property
+    def unprocessed_records(self) -> int:
+        return max(0, self.total_records - self.successful_records - self.failed_records)
 
     @property
     def progress_percent(self) -> int:
@@ -143,6 +183,31 @@ class GenerationBatch(TimeStampedModel):
         return int((self.successful_records / self.total_records) * 100)
 
 
+class GenerationBatchRecord(TimeStampedModel):
+    """Immutable position and identity, even after deletion of the source row."""
+
+    batch = models.ForeignKey(GenerationBatch, on_delete=models.CASCADE, related_name="records")
+    position = models.PositiveIntegerField()
+    data_record = models.ForeignKey(
+        DataRecord, null=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    original_record_id = models.PositiveBigIntegerField()
+    row_number = models.PositiveIntegerField()
+    data_digest = models.CharField(max_length=64)
+
+    class Meta:
+        verbose_name = _("Строка пакета")
+        verbose_name_plural = _("Строки пакета")
+        ordering = ["position"]
+        constraints = [
+            models.UniqueConstraint(fields=["batch", "position"], name="gen_record_position"),
+            models.UniqueConstraint(
+                fields=["batch", "original_record_id"], name="gen_record_identity"
+            ),
+        ]
+        indexes = [models.Index(fields=["batch", "data_record"], name="gen_record_source_idx")]
+
+
 class GeneratedDocument(TimeStampedModel):
     """Individual document produced during a batch run."""
 
@@ -151,6 +216,14 @@ class GeneratedDocument(TimeStampedModel):
         on_delete=models.CASCADE,
         related_name="documents",
         verbose_name=_("Пакет генерации"),
+    )
+    batch_record = models.OneToOneField(
+        GenerationBatchRecord,
+        null=True,
+        blank=True,
+        editable=False,
+        related_name="result",
+        on_delete=models.CASCADE,
     )
     data_record = models.ForeignKey(
         DataRecord,

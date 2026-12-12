@@ -8,9 +8,7 @@ import shutil
 import tempfile
 import time
 import zipfile
-from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
-from itertools import batched
+from collections.abc import Iterable, Sequence
 from typing import Any
 
 from django.contrib.auth import get_user_model
@@ -43,11 +41,13 @@ from apps.core.template_security import (
     render_docx_safely,
     render_prepared_docx,
 )
-from apps.data_sources.models import DataRecord, DataSource
+from apps.data_sources.models import DataRecord
+from apps.generation.inputs import GenerationError, GenerationValidationError, SelectedDataRecords
 from apps.generation.models import (
     BatchStatus,
     GeneratedDocument,
     GenerationBatch,
+    GenerationBatchRecord,
     GenerationDocumentStatus,
 )
 from apps.generation.preflight_services import (
@@ -59,51 +59,15 @@ from apps.generation.preflight_services import (
 from apps.generation.preflight_services import (
     validate_selected_records as _validate_selected_records,
 )
+from apps.generation.snapshot_services import accept_launch
 from apps.mapping.models import MappingConfig
 from apps.mapping.services import MappingValidationService, get_system_variables
 from apps.organizations.services import OrganizationService
-from apps.templates_manager.models import Template, TemplateStatus
+from apps.templates_manager.models import Template
 
 logger = logging.getLogger(__name__)
 
 UserModel = get_user_model()
-
-
-class GenerationError(Exception):
-    """Raised when document generation fails."""
-
-    pass
-
-
-class GenerationValidationError(Exception):
-    """Raised when pre-generation validation fails."""
-
-    pass
-
-
-@dataclass(frozen=True)
-class SelectedDataRecords:
-    """An exact, source-scoped selection ordered by source row number."""
-
-    source: DataSource
-    ordered_ids: tuple[int, ...]
-
-    def count(self) -> int:
-        return len(self.ordered_ids)
-
-    def __iter__(self) -> Iterator[DataRecord]:
-        return self.iterator(chunk_size=500)
-
-    def iterator(self, *, chunk_size: int) -> Iterator[DataRecord]:
-        for ids in batched(self.ordered_ids, chunk_size):
-            records = list(self.source.records.filter(pk__in=ids).order_by("row_number"))
-            if len(records) != len(ids):
-                raise GenerationValidationError(
-                    _(
-                        "Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск."
-                    )
-                )
-            yield from records
 
 
 __all__ = [
@@ -446,80 +410,24 @@ class DocumentGenerationService:
         pending_docs.clear()
 
     @classmethod
-    def _prepare_batch_inputs(
-        cls,
-        mapping_config: MappingConfig,
-        data_records: Iterable[DataRecord],
-        user: Any | None = None,
-    ) -> tuple[Template, Any, dict[str, dict[str, Any]], int, Iterator[DataRecord]]:
-        """Validates permissions, mapping readiness, and records before creating a batch."""
-        if user is not None:
-            require_permission(
-                can_generate_documents(user),
-                _("У вашей роли недостаточно прав для запуска генерации документов."),
-            )
-            require_permission(
-                can_view_mapping_config(user, mapping_config),
-                _("Недостаточно прав для запуска генерации по выбранной схеме маппинга."),
-            )
-
-        template = mapping_config.template
-        data_source = mapping_config.data_source
-
-        if template.status != TemplateStatus.ACTIVE:
-            raise GenerationValidationError(
-                _("Шаблон «%(name)s» v%(ver)d не активен. Генерация невозможна.")
-                % {"name": template.name, "ver": template.version}
-            )
-
-        rules_dict = mapping_config.get_rules_dict()
-        is_valid, config_errors = MappingValidationService.validate_mapping_config(mapping_config)
-        if not is_valid:
-            raise GenerationValidationError("; ".join(config_errors))
-
-        if isinstance(data_records, (QuerySet, SelectedDataRecords)):
-            total_records = data_records.count()
-            record_iterator = data_records.iterator(chunk_size=cls.DATA_RECORD_STREAM_CHUNK_SIZE)
-        else:
-            record_list = data_records if isinstance(data_records, Sequence) else list(data_records)
-            total_records = len(record_list)
-            if any(
-                data_source is None or record.data_source_id != data_source.id
-                for record in record_list
-            ):
-                raise GenerationValidationError(
-                    _("Обнаружены записи, не принадлежащие выбранному источнику данных.")
-                )
-            record_iterator = iter(record_list)
-
-        if total_records == 0:
-            raise GenerationValidationError(
-                _("Не выбрано ни одной записи для формирования документов.")
-            )
-
-        return template, data_source, rules_dict, total_records, record_iterator
-
-    @classmethod
     def execute_batch_pipeline(
         cls,
         *,
         batch: GenerationBatch,
-        mapping_config: MappingConfig,
-        record_iterator: Iterator[DataRecord],
-        rules_dict: dict[str, dict[str, Any]],
-        user: Any | None = None,
+        members: Iterable[GenerationBatchRecord],
+        template_bytes: bytes,
         sync_progress_on_flush: bool = False,
     ) -> GenerationBatch:
-        """Streams rendering, chunked persistence, ZIP creation, and finalization for a batch."""
-        template = mapping_config.template
-        data_source = mapping_config.data_source
-        system_vars = get_system_variables(
-            date_format=OrganizationService.get_effective_date_format()
-        )
-        template_vars = list(template.detected_variables)
-        clean_template_name = sanitize_filename(template.name, fallback="document")[:40]
-        prepared_template: PreparedDocxTemplate | None = None
-        template_prep_error: str | None = None
+        """Render the accepted configuration, never the current editable mapping."""
+        template = batch.template
+        mapping_config, user = batch.mapping_config, batch.initiated_by
+        snapshot = batch.config_snapshot
+        rules_dict = snapshot["rules"]
+        system_vars = get_system_variables(date_format=snapshot["date_format"])
+        template_vars = snapshot["variables"]
+        clean_template_name = sanitize_filename(snapshot["template_name"], fallback="document")[:40]
+        prepared_template = None
+        template_prep_error = None
 
         pending_docs: list[GeneratedDocument] = []
         zip_entries: list[tuple[Any, str, str]] = []
@@ -533,24 +441,12 @@ class DocumentGenerationService:
         chunk_failed = 0
 
         try:
-            for record in record_iterator:
-                if data_source is None or record.data_source_id != data_source.id:
-                    raise GenerationValidationError(
-                        _("Обнаружены записи, не принадлежащие выбранному источнику данных.")
-                    )
-
-                if prepared_template is None and template_prep_error is None:
-                    if not storage_file_exists(template.file):
-                        template_prep_error = str(_("Файл шаблона отсутствует на сервере."))
-                    else:
-                        try:
-                            with open_for_processing(
-                                template.file, suffix=".docx"
-                            ) as template_source:
-                                prepared_template = cls.prepare_template(template_source)
-                        except GenerationError as err:
-                            template_prep_error = str(err)
-
+            try:
+                prepared_template = cls.prepare_template(io.BytesIO(template_bytes))
+            except GenerationError as err:
+                template_prep_error = str(err)
+            for member in members:
+                record = member.data_record
                 if template_prep_error is not None:
                     first_val = next(
                         (str(v).strip() for v in record.data.values() if str(v).strip()),
@@ -581,6 +477,7 @@ class DocumentGenerationService:
                         persist=False,
                     )
 
+                doc.batch_record_id = member.pk
                 chunk_processed += 1
                 batch.processed_records = committed_processed + chunk_processed
                 if doc.status == GenerationDocumentStatus.SUCCESS:
@@ -658,7 +555,7 @@ class DocumentGenerationService:
                             ):
                                 shutil.copyfileobj(src_fh, dst_fh, length=64 * 1024)
 
-                zip_filename = f"batch_{batch.id}_{slugify(template.name) or 'docs'}.zip"
+                zip_filename = f"batch_{batch.id}_{slugify(batch.template_name) or 'docs'}.zip"
                 with transaction.atomic():
                     with open(tmp_zip_path, "rb") as zip_fh:
                         batch.output_file.save(
@@ -743,8 +640,8 @@ class DocumentGenerationService:
             resource_id=str(batch.id),
             user=user,
             details={
-                "template": template.name,
-                "data_source": data_source.name if data_source else "",
+                "template": batch.template_name,
+                "data_source": batch.source_name,
                 "total": batch.total_records,
                 "success": batch.successful_records,
                 "failed": batch.failed_records,
@@ -761,28 +658,10 @@ class DocumentGenerationService:
         user: Any | None = None,
     ) -> GenerationBatch:
         """Executes batch document generation synchronously across selected records."""
-        template, data_source, rules_dict, total_records, record_iterator = (
-            cls._prepare_batch_inputs(mapping_config, data_records, user=user)
+        batch, members, content = accept_launch(
+            mapping_config, data_records, user, direct=True, status=BatchStatus.PROCESSING
         )
-        with transaction.atomic():
-            batch = GenerationBatch.objects.create(
-                template=template,
-                data_source=data_source,
-                mapping_config=mapping_config,
-                initiated_by=user if (user and getattr(user, "is_authenticated", False)) else None,
-                status=BatchStatus.PROCESSING,
-                total_records=total_records,
-                processed_records=0,
-                successful_records=0,
-                failed_records=0,
-            )
-        return cls.execute_batch_pipeline(
-            batch=batch,
-            mapping_config=mapping_config,
-            record_iterator=record_iterator,
-            rules_dict=rules_dict,
-            user=user,
-        )
+        return cls.execute_batch_pipeline(batch=batch, members=members, template_bytes=content)
 
     @classmethod
     def list_batches_for_user(

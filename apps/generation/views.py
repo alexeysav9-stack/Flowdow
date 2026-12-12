@@ -52,6 +52,7 @@ from apps.generation.services import (
     SelectedDataRecords,
     sanitize_filename,
 )
+from apps.generation.snapshot_services import preview_digest
 from apps.mapping.models import MappingConfig
 from apps.mapping.services import MappingService, MappingValidationService
 
@@ -135,19 +136,27 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         try:
             if "draft" in request.POST:
                 return self._update_selection(request, mapping)
-            records = get_legacy_launch_records(
-                mapping,
-                request.POST.getlist("record_ids"),
-                select_all=request.POST.get("select_all") == "1",
-            )
             raw_intent = request.POST.get("intent_token", "")
-            intent_id = BatchLaunchService.parse_intent_token(
+            intent_id, expected_digest = BatchLaunchService.read_intent(
                 raw_intent, user_id=request.user.pk, mapping_id=mapping.pk
             )
             req_fp = BatchLaunchService.build_request_fingerprint(
                 user_id=request.user.pk,
                 mapping_id=mapping.pk,
                 checked_ids=request.POST.getlist("record_ids"),
+                select_all=request.POST.get("select_all") == "1",
+            )
+            existing = BatchLaunchService.find_existing_by_intent(
+                intent_id=intent_id,
+                user_id=request.user.pk,
+                mapping_id=mapping.pk,
+                request_fingerprint=req_fp,
+            )
+            if existing is not None:
+                return redirect("generation:detail", pk=existing.pk)
+            records = get_legacy_launch_records(
+                mapping,
+                request.POST.getlist("record_ids"),
                 select_all=request.POST.get("select_all") == "1",
             )
         except GenerationValidationError as err:
@@ -159,6 +168,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             records,
             intent_id=intent_id,
             request_fingerprint=req_fp,
+            expected_digest=expected_digest,
         )
 
     @staticmethod
@@ -190,7 +200,20 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         readiness = MappingValidationService.get_readiness_status(mapping)
         is_valid = readiness.is_valid
         validation_errors = readiness.errors
-        page_ctx = selection.page_context()
+        try:
+            config_digest = preview_digest(mapping)
+        except GenerationValidationError as err:
+            config_digest = ""
+            is_valid = False
+            validation_errors = [*validation_errors, str(err)]
+        intent_token = BatchLaunchService.issue_intent_token(
+            user_id=request.user.pk,
+            mapping_id=mapping.pk,
+            draft_id=selection.draft_id,
+            config_digest=config_digest,
+            revision=selection.state["revision"],
+        )
+        page_ctx = selection.page_context(intent_token)
         preflight = None
         if is_valid and page_ctx["selected_count"] > 0:
             try:
@@ -199,13 +222,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 )
             except GenerationValidationError as err:
                 messages.error(request, str(err))
-                page_ctx = selection.page_context()
-        intent_token = BatchLaunchService.issue_intent_token(
-            user_id=request.user.pk,
-            mapping_id=mapping.pk,
-            draft_id=selection.draft_id,
-            revision=selection.state["revision"],
-        )
+                page_ctx = selection.page_context(intent_token)
         return {
             **page_ctx,
             "selected_mapping": mapping,
@@ -236,8 +253,13 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
 
         if action == "launch":
             try:
-                intent_id = BatchLaunchService.parse_intent_token(
-                    form.cleaned_data.get("intent_token"),
+                page_intent, revision = WizardSelection.page_intent(
+                    form.cleaned_data["page_token"], form.cleaned_data.get("intent_token", "")
+                )
+                intent_id, expected_digest = BatchLaunchService.read_intent(
+                    page_intent,
+                    draft_id=draft_id,
+                    revision=revision,
                     user_id=request.user.pk,
                     mapping_id=mapping.pk,
                 )
@@ -260,7 +282,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                     return redirect("generation:detail", pk=existing.pk)
             except GenerationValidationError as err:
                 messages.error(request, str(err))
-                return redirect(self._wizard_url(mapping))
+                return redirect(self._wizard_url(mapping, draft_id))
 
         try:
             selection = WizardSelection(request.session, mapping, draft_id)
@@ -307,6 +329,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             selection,
             intent_id=intent_id,
             request_fingerprint=req_fp,
+            expected_digest=expected_digest,
             confirm_partial=confirm_partial,
         )
 
@@ -353,6 +376,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         *,
         intent_id: str | None = None,
         request_fingerprint: str = "",
+        expected_digest: str = "",
         confirm_partial: bool = False,
     ) -> HttpResponse:
         try:
@@ -362,6 +386,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 user=request.user,
                 intent_id=intent_id,
                 request_fingerprint=request_fingerprint,
+                expected_digest=expected_digest,
             )
             batch = claim.batch
         except GenerationValidationError as err:
@@ -628,7 +653,7 @@ class GenerationBatchDownloadView(LoginRequiredMixin, GenerationPermissionMixin,
             _("Недостаточно прав для скачивания архива этого пакета генерации."),
         )
         filename = (
-            f"batch_{batch.id}_{sanitize_filename(batch.template.name, fallback='docs')[:40]}.zip"
+            f"batch_{batch.id}_{sanitize_filename(batch.template_name, fallback='docs')[:40]}.zip"
             if batch.output_file
             else ""
         )

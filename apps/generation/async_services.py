@@ -14,7 +14,6 @@ from typing import Any
 from uuid import uuid4
 
 from django.conf import settings
-from django.contrib.auth import get_user_model
 from django.core import signing
 from django.db import IntegrityError, connections, transaction
 from django.utils import timezone
@@ -26,8 +25,8 @@ from apps.generation.services import (
     DocumentGenerationService,
     GenerationError,
     GenerationValidationError,
-    SelectedDataRecords,
 )
+from apps.generation.snapshot_services import accept_launch, verified_members, verified_template
 from apps.mapping.models import MappingConfig
 
 logger = logging.getLogger(__name__)
@@ -62,6 +61,7 @@ class BatchLaunchService:
         mapping_id: int,
         draft_id: str = "",
         revision: int = 0,
+        config_digest: str = "",
     ) -> str:
         """Generates a signed launch intent token bound to user, mapping, and draft revision."""
         return signing.dumps(
@@ -71,22 +71,29 @@ class BatchLaunchService:
                 "mid": int(mapping_id),
                 "did": str(draft_id or ""),
                 "rev": int(revision),
+                "cfg": config_digest,
             },
             salt=INTENT_TOKEN_SALT,
             compress=True,
         )
 
     @staticmethod
-    def parse_intent_token(
+    def parse_intent_token(raw_token: str | None, *, user_id: int, mapping_id: int) -> str | None:
+        return BatchLaunchService.read_intent(raw_token, user_id=user_id, mapping_id=mapping_id)[0]
+
+    @staticmethod
+    def read_intent(
         raw_token: str | None,
         *,
         user_id: int,
         mapping_id: int,
-    ) -> str | None:
+        draft_id: str = "",
+        revision: int = 0,
+    ) -> tuple[str | None, str]:
         """Verifies signed launch intent token and returns its opaque intent_id."""
         cleaned = (raw_token or "").strip()
-        if not cleaned:
-            return None
+        if not cleaned and not draft_id:
+            return None, ""
         try:
             payload = signing.loads(cleaned, salt=INTENT_TOKEN_SALT)
         except signing.BadSignature as exc:
@@ -99,12 +106,15 @@ class BatchLaunchService:
             not isinstance(payload, dict)
             or payload.get("uid") != user_id
             or payload.get("mid") != mapping_id
+            or payload.get("did") != draft_id
+            or payload.get("rev") != revision
+            or (draft_id and not payload.get("cfg"))
             or not payload.get("iid")
         ):
             raise GenerationValidationError(
                 _("Параметры запуска не совпадают с текущей формой. Обновите страницу.")
             )
-        return str(payload["iid"])[:64]
+        return str(payload["iid"])[:64], payload.get("cfg", "")
 
     @staticmethod
     def build_request_fingerprint(
@@ -176,32 +186,19 @@ class BatchLaunchService:
         cls,
         *,
         batch_id: int,
-        mapping_id: int,
-        record_ids: tuple[int, ...],
-        user_id: int | None,
     ) -> None:
         """Executes batch generation inside a background worker thread with clean DB handles."""
         try:
             cls._before_worker_execute(batch_id)
             batch = GenerationBatch.objects.select_related(
-                "template", "data_source", "mapping_config", "initiated_by"
+                "template", "data_source", "mapping_config__data_source", "initiated_by"
             ).get(pk=batch_id)
             if batch.status not in (BatchStatus.PENDING, BatchStatus.PROCESSING):
                 return
-            mapping = MappingConfig.objects.select_related(
-                "template", "data_source", "template__document_type"
-            ).get(pk=mapping_id)
-            user = get_user_model().objects.filter(pk=user_id).first() if user_id else None
-            records = SelectedDataRecords(mapping.data_source, record_ids)
-            _tpl, _ds, rules_dict, _total, record_iterator = (
-                DocumentGenerationService._prepare_batch_inputs(mapping, records, user=user)
-            )
             DocumentGenerationService.execute_batch_pipeline(
                 batch=batch,
-                mapping_config=mapping,
-                record_iterator=record_iterator,
-                rules_dict=rules_dict,
-                user=user,
+                members=verified_members(batch),
+                template_bytes=verified_template(batch),
                 sync_progress_on_flush=True,
             )
         except (GenerationError, GenerationValidationError) as err:
@@ -238,17 +235,11 @@ class BatchLaunchService:
         cls,
         *,
         batch_id: int,
-        mapping_id: int,
-        record_ids: tuple[int, ...],
-        user_id: int | None,
     ) -> None:
         with _ACTIVE_LOCK:
             future = _EXECUTOR.submit(
                 cls._worker_run_batch,
                 batch_id=batch_id,
-                mapping_id=mapping_id,
-                record_ids=record_ids,
-                user_id=user_id,
             )
             _ACTIVE_FUTURES[batch_id] = future
 
@@ -270,6 +261,7 @@ class BatchLaunchService:
         intent_id: str | None = None,
         request_fingerprint: str = "",
         force_eager: bool | None = None,
+        expected_digest: str = "",
     ) -> LaunchClaimResult:
         """Atomically claims launch_intent -> GenerationBatch before rendering, then runs or queues."""
         cleaned_intent = (intent_id or "").strip() or None
@@ -285,33 +277,16 @@ class BatchLaunchService:
             if existing is not None:
                 return LaunchClaimResult(batch=existing, created=False)
 
-        template, data_source, rules_dict, total_records, record_iterator = (
-            DocumentGenerationService._prepare_batch_inputs(mapping_config, data_records, user=user)
-        )
-        if isinstance(data_records, SelectedDataRecords):
-            record_ids: tuple[int, ...] = tuple(data_records.ordered_ids)
-        else:
-            record_list = list(record_iterator)
-            record_ids = tuple(r.pk for r in record_list)
-            record_iterator = iter(record_list)
-
         try:
-            with transaction.atomic():
-                batch = GenerationBatch.objects.create(
-                    template=template,
-                    data_source=data_source,
-                    mapping_config=mapping_config,
-                    initiated_by=(
-                        user if (user and getattr(user, "is_authenticated", False)) else None
-                    ),
-                    status=BatchStatus.PROCESSING,
-                    total_records=total_records,
-                    processed_records=0,
-                    successful_records=0,
-                    failed_records=0,
-                    launch_intent=cleaned_intent,
-                    launch_fingerprint=request_fingerprint if cleaned_intent else "",
-                )
+            batch, _members, _content = accept_launch(
+                mapping_config,
+                data_records,
+                user,
+                expected_digest=expected_digest,
+                status=BatchStatus.PROCESSING,
+                launch_intent=cleaned_intent,
+                launch_fingerprint=request_fingerprint if cleaned_intent else "",
+            )
         except IntegrityError as exc:
             if cleaned_intent is None or user_id is None:
                 raise
@@ -333,21 +308,12 @@ class BatchLaunchService:
         if eager:
             DocumentGenerationService.execute_batch_pipeline(
                 batch=batch,
-                mapping_config=mapping_config,
-                record_iterator=record_iterator,
-                rules_dict=rules_dict,
-                user=user,
+                members=verified_members(batch),
+                template_bytes=verified_template(batch),
                 sync_progress_on_flush=True,
             )
-            return LaunchClaimResult(batch=batch, created=True)
-
-        dispatch_args = {
-            "batch_id": batch.pk,
-            "mapping_id": mapping_config.pk,
-            "record_ids": record_ids,
-            "user_id": user_id,
-        }
-        transaction.on_commit(lambda: cls._dispatch_worker(**dispatch_args))
+        else:
+            transaction.on_commit(lambda: cls._dispatch_worker(batch_id=batch.pk))
         return LaunchClaimResult(batch=batch, created=True)
 
     @classmethod

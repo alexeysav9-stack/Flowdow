@@ -74,7 +74,7 @@ class WizardSelection:
         self.drafts.pop(self.draft_id, None)
         self.session[SESSION_KEY] = self.drafts
 
-    def page_context(self) -> dict:
+    def page_context(self, intent_token: str = "") -> dict:
         search = self.state["search"]
         selected = set(self.state["selected"])
         source_records = self.source.records.order_by("row_number")
@@ -100,20 +100,35 @@ class WizardSelection:
             "selected_off_page": len(selected) - selected_on_page,
             "hidden_by_filter_count": hidden_count,
             "page_token": signing.dumps(
-                [self.draft_id, self.state["revision"], page_ids],
+                [self.draft_id, self.state["revision"], page_ids, intent_token],
                 salt=PAGE_TOKEN_SALT,
                 compress=True,
             ),
             "draft_id": self.draft_id,
         }
 
+    @staticmethod
+    def page_intent(page_token: str, supplied: str) -> tuple[str, int]:
+        """Bind even clients omitting the separate intent field to this signed preview."""
+        try:
+            _draft, revision, _ids, embedded = signing.loads(page_token, salt=PAGE_TOKEN_SALT)
+        except (signing.BadSignature, ValueError) as exc:
+            raise GenerationValidationError(
+                _("Страница выбора устарела. Проверьте текущий выбор и повторите действие.")
+            ) from exc
+        if supplied and supplied != embedded:
+            raise GenerationValidationError(
+                _("Параметры запуска не совпадают с текущей формой. Обновите страницу.")
+            )
+        return embedded, revision
+
     def _resolve_page_selection(
         self, *, page_token: str, checked_ids: Iterable[str]
     ) -> tuple[int, set[int]]:
         """Verifies signed page token and merges current-page checkboxes with off-page state."""
         try:
-            draft_id, revision, page_ids = signing.loads(page_token, salt=PAGE_TOKEN_SALT)
-        except signing.BadSignature:
+            draft_id, revision, page_ids, _intent = signing.loads(page_token, salt=PAGE_TOKEN_SALT)
+        except (signing.BadSignature, ValueError):
             draft_id, revision, page_ids = None, None, []
         if draft_id != self.draft_id or revision != self.state["revision"]:
             raise GenerationValidationError(
