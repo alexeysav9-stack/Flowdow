@@ -363,10 +363,16 @@ class DocumentGenerationService:
 
         cleaned_search = (search or "").strip()
         if cleaned_search:
-            query = (
+            current = (
                 Q(template__name__icontains=cleaned_search)
                 | Q(data_source__name__icontains=cleaned_search)
                 | Q(mapping_config__name__icontains=cleaned_search)
+            )
+            query = (
+                Q(config_snapshot__template_name__icontains=cleaned_search)
+                | Q(config_snapshot__source_name__icontains=cleaned_search)
+                | Q(config_snapshot__mapping_name__icontains=cleaned_search)
+                | (Q(config_snapshot={}) & current)
             )
             if cleaned_search.isdigit():
                 query |= Q(id=int(cleaned_search))

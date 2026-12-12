@@ -231,7 +231,9 @@ def describe_batch_outcome(
         err_text = (
             _format_error_count(batch.failed_records)
             if batch.failed_records > 0
-            else str(_("Пакет не сформирован"))
+            else str(
+                _("Обработка прервана") if batch.successful_records else _("Пакет не сформирован")
+            )
         )
         return BatchOutcomeSummary(
             status_key="failed",

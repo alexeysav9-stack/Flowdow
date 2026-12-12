@@ -6,6 +6,7 @@ import uuid
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
@@ -164,6 +165,15 @@ class GenerationBatch(TimeStampedModel):
         return self.config_snapshot.get("mapping_name") or (
             self.mapping_config.name if self.mapping_config else "—"
         )
+
+    @property
+    def display_error_message(self) -> str:
+        if self.status == BatchStatus.COMPLETED and self.failed_records:
+            return gettext("Часть документов сформирована с ошибками: %(failed)d из %(total)d.") % {
+                "failed": self.failed_records,
+                "total": self.total_records,
+            }
+        return gettext(self.error_message) if self.error_message else ""
 
     @property
     def unprocessed_records(self) -> int:

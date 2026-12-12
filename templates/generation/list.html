@@ -82,20 +82,31 @@
               </a>
             </td>
             <td>
-              <div class="fw-semibold text-dark">{{ batch.template.name }}</div>
-              <span class="badge bg-light text-dark border small">v{{ batch.template.version }}</span>
+              <div class="fw-semibold text-dark">{{ batch.template_name }}</div>
+              {% if batch.template_version %}
+                <span class="badge bg-light text-dark border small">v{{ batch.template_version }}</span>
+              {% endif %}
             </td>
             <td>
-              <div class="fw-medium text-dark">{{ batch.data_source.name|default:"—" }}</div>
-              {% if batch.mapping_config %}
-                <div class="text-muted small">{{ batch.mapping_config.name }}</div>
-              {% endif %}
+              <div class="fw-medium text-dark">{{ batch.source_name }}</div>
+              <div class="text-muted small">{{ batch.mapping_name }}</div>
             </td>
             <td>
               <div class="fw-medium text-dark fd-num">{{ batch.outcome.ready_summary }}</div>
               {% if batch.outcome.error_summary %}
                 <div class="fd-text-xs">
-                  <a href="{% url 'generation:detail' batch.pk %}?doc_status=failed#batch-documents" class="text-danger-emphasis text-decoration-none">{{ batch.outcome.error_summary }}</a>
+                  {% if batch.failed_records %}
+                    <a href="{% url 'generation:detail' batch.pk %}?doc_status=failed#batch-documents" class="text-danger-emphasis text-decoration-none">{{ batch.outcome.error_summary }}</a>
+                  {% else %}
+                    <span class="text-danger-emphasis">{{ batch.outcome.error_summary }}</span>
+                  {% endif %}
+                </div>
+              {% endif %}
+              {% if batch.config_snapshot and batch.unprocessed_records %}
+                <div class="fd-text-xs">
+                  <a href="{% url 'generation:detail' batch.pk %}?doc_status=unprocessed#batch-documents" class="text-decoration-none">
+                    {% blocktrans with remaining=batch.unprocessed_records %}Необработанные ({{ remaining }}){% endblocktrans %}
+                  </a>
                 </div>
               {% endif %}
             </td>
@@ -108,10 +119,28 @@
               <div class="text-nowrap">{{ batch.created_at|date:"d.m.Y H:i" }}</div>
               {% if batch.initiated_by %}
                 <div class="text-secondary">{{ batch.initiated_by.get_full_name|default:batch.initiated_by.username }}</div>
+              {% else %}
+                <div class="text-secondary">{% trans "Неизвестен" %}</div>
               {% endif %}
             </td>
             <td class="text-end">
-              <div class="fd-actions-row">
+              <div class="fd-actions-row flex-wrap">
+                {% if user_permissions.can_generate_documents and batch.data_source_id and batch.total_records %}
+                  {% if batch.status == "COMPLETED" or batch.status == "FAILED" %}
+                    {% if batch.config_snapshot or batch.successful_records or batch.failed_records %}
+                      <form method="post" action="{% url 'generation:restore' batch.pk %}">
+                        {% csrf_token %}
+                        {% if batch.config_snapshot and batch.unprocessed_records %}
+                          <button type="submit" name="mode" value="remaining" class="btn btn-sm btn-outline-primary">{% trans "Повторить оставшиеся" %}</button>
+                        {% elif batch.failed_records %}
+                          <button type="submit" name="mode" value="failed" class="btn btn-sm btn-outline-primary">{% trans "Выбрать строки с ошибками" %}</button>
+                        {% else %}
+                          <button type="submit" name="mode" value="all" class="btn btn-sm btn-outline-primary">{% trans "Выбрать те же строки" %}</button>
+                        {% endif %}
+                      </form>
+                    {% endif %}
+                  {% endif %}
+                {% endif %}
                 <a href="{% url 'generation:detail' batch.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Детали пакета' %}" aria-label="{% trans 'Детали пакета' %} #{{ batch.id }}">
                   <i class="bi bi-eye" aria-hidden="true"></i>
                 </a>

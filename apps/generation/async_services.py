@@ -348,7 +348,7 @@ class BatchLaunchService:
             "unprocessed_records": batch.unprocessed_records,
             "progress_percent": batch.progress_percent,
             "success_rate_percent": batch.success_rate_percent,
-            "error_message": batch.error_message,
+            "error_message": batch.display_error_message,
             "outcome": {
                 "status_key": outcome.status_key,
                 "status_label": outcome.status_label,

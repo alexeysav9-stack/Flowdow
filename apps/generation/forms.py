@@ -45,7 +45,9 @@ class WizardSelectionForm(forms.Form):
 class BatchRestoreForm(forms.Form):
     """Validates request parameters when restoring rows from an existing batch into wizard."""
 
-    mode = forms.ChoiceField(choices=[("all", "all"), ("failed", "failed")])
+    mode = forms.ChoiceField(
+        choices=[("all", "all"), ("failed", "failed"), ("remaining", "remaining")]
+    )
     target_mapping_id = forms.IntegerField(required=False, min_value=1, max_value=2**63 - 1)
 
 

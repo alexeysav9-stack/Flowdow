@@ -9,9 +9,8 @@ from apps.generation.views import (
     GenerationHistoryView,
     GenerationRestoreView,
     GenerationStatusView,
-    GenerationWizardPreflightView,
-    GenerationWizardView,
 )
+from apps.generation.wizard_views import GenerationWizardPreflightView, GenerationWizardView
 
 app_name = "generation"
 

@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import Any
 
-from django.db.models import QuerySet
+from django.db.models import F
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import ngettext
 
 from apps.core.permissions import (
     can_generate_documents,
@@ -17,91 +15,28 @@ from apps.core.permissions import (
     require_permission,
     scope_mapping_configs,
 )
-from apps.data_sources.models import DataRecord, DataSourceStatus
+from apps.data_sources.models import DataSourceStatus
 from apps.generation.models import (
     BatchStatus,
-    GeneratedDocument,
     GenerationBatch,
     GenerationDocumentStatus,
 )
+from apps.generation.recovery_context import (
+    BatchRecoveryAnalysis,
+    BatchRestoreOutcome,
+    build_drift_warnings,
+)
 from apps.mapping.models import MappingConfig
-from apps.templates_manager.models import TemplateStatus
 
-RESTORE_MODES = ("all", "failed")
+RESTORE_MODES = ("all", "failed", "remaining")
 
 
 class BatchRestoreError(Exception):
     """Raised when batch rows cannot be restored safely for repeat generation."""
 
 
-@dataclass(frozen=True)
-class BatchRecoveryAnalysis:
-    """Read-only summary of which records from a batch can still be restored."""
-
-    has_data_source: bool
-    data_source_ready: bool
-    all_requested_count: int
-    all_restorable_ids: tuple[int, ...]
-    failed_requested_count: int
-    failed_restorable_ids: tuple[int, ...]
-    requires_mapping_choice: bool
-    compatible_mappings: tuple[MappingConfig, ...]
-    blocking_reason: str
-    drift_warnings: tuple[str, ...]
-
-    @property
-    def can_restore_all(self) -> bool:
-        return self.has_data_source and len(self.all_restorable_ids) > 0
-
-    @property
-    def can_restore_failed(self) -> bool:
-        return self.has_data_source and len(self.failed_restorable_ids) > 0
-
-
-@dataclass(frozen=True)
-class BatchRestoreOutcome:
-    """Result of preparing a wizard restoration draft from an existing GenerationBatch."""
-
-    restored: bool
-    requires_mapping_choice: bool
-    mapping_config: MappingConfig | None
-    draft_id: str
-    mode: str
-    requested_count: int
-    restored_count: int
-    missing_count: int
-    warnings: tuple[str, ...]
-    compatible_mappings: tuple[MappingConfig, ...]
-
-
 class BatchRetryService:
     """Handles error filtering and verified record restoration from generation history."""
-
-    @staticmethod
-    def get_batch_documents_queryset(
-        batch: GenerationBatch,
-        *,
-        errors_only: bool = False,
-    ) -> QuerySet[GeneratedDocument]:
-        """Returns batch documents queryset optionally filtered to FAILED rows before pagination."""
-        qs = (
-            batch.documents.select_related("data_record")
-            .only(
-                "id",
-                "batch_id",
-                "data_record_id",
-                "file",
-                "original_filename",
-                "status",
-                "error_message",
-                "record_identifier",
-                "data_record__row_number",
-            )
-            .order_by("id")
-        )
-        if errors_only:
-            qs = qs.filter(status=GenerationDocumentStatus.FAILED)
-        return qs
 
     @staticmethod
     def _collect_surviving_record_ids(
@@ -109,29 +44,40 @@ class BatchRetryService:
         *,
         mode: str,
     ) -> tuple[int, tuple[int, ...]]:
-        """Resolves surviving DataRecord PKs strictly from batch.data_source and data_record FK."""
-        docs_qs = batch.documents.all()
+        """Resolve original PKs, never names or row numbers from a replacement table."""
+        if batch.config_snapshot:
+            rows = batch.records.all()
+            if mode == "failed":
+                rows = rows.filter(result__status=GenerationDocumentStatus.FAILED)
+            elif mode == "remaining":
+                rows = rows.exclude(result__status=GenerationDocumentStatus.SUCCESS)
+            requested = rows.count()
+            ids = rows.filter(
+                data_record_id=F("original_record_id"),
+                data_record__data_source_id=batch.data_source_id,
+            ).values_list("data_record_id", flat=True)
+            return requested, tuple(ids)
+
+        # A legacy batch can identify only rows with a surviving document link.
+        docs = batch.documents.all()
         if mode == "failed":
-            docs_qs = docs_qs.filter(status=GenerationDocumentStatus.FAILED)
-
-        raw_record_ids = list(
-            docs_qs.filter(data_record_id__isnull=False)
-            .values_list("data_record_id", flat=True)
-            .distinct()
-        )
-        requested_count = docs_qs.count()
-        if not raw_record_ids or not batch.data_source_id:
-            return requested_count, ()
-
-        ordered_ids = tuple(
-            DataRecord.objects.filter(
-                data_source_id=batch.data_source_id,
-                pk__in=raw_record_ids,
+            docs = docs.filter(status=GenerationDocumentStatus.FAILED)
+            requested = docs.count()
+        elif mode == "remaining":
+            successes = docs.filter(status=GenerationDocumentStatus.SUCCESS)
+            requested = max(0, batch.total_records - successes.count())
+            docs = docs.filter(status=GenerationDocumentStatus.FAILED).exclude(
+                data_record_id__in=successes.exclude(data_record_id=None).values("data_record_id")
             )
-            .order_by("row_number")
-            .values_list("pk", flat=True)
+        else:
+            requested = max(batch.total_records, docs.count())
+        ids = (
+            docs.filter(data_record__data_source_id=batch.data_source_id)
+            .exclude(data_record_id=None)
+            .order_by("data_record__row_number")
+            .values_list("data_record_id", flat=True)
         )
-        return requested_count, ordered_ids
+        return requested, tuple(dict.fromkeys(ids))
 
     @staticmethod
     def _compatible_mappings_for_batch(
@@ -148,78 +94,6 @@ class BatchRetryService:
         )
         return tuple(qs)
 
-    @staticmethod
-    def _build_drift_warnings(
-        *,
-        batch: GenerationBatch,
-        target_mapping: MappingConfig,
-        requested_count: int,
-        restored_count: int,
-    ) -> list[str]:
-        warnings: list[str] = []
-        missing_count = max(0, requested_count - restored_count)
-        if missing_count > 0:
-            warnings.append(
-                ngettext(
-                    "Из исходного пакета #%(batch_id)d недоступна %(missing)d строка (удалена или отсутствует связь); восстановлено %(restored)d из %(requested)d.",
-                    "Из исходного пакета #%(batch_id)d недоступны %(missing)d строки (удалены или отсутствует связь); восстановлено %(restored)d из %(requested)d.",
-                    missing_count,
-                )
-                % {
-                    "batch_id": batch.pk,
-                    "missing": missing_count,
-                    "restored": restored_count,
-                    "requested": requested_count,
-                }
-            )
-
-        if batch.mapping_config_id != target_mapping.pk:
-            warnings.append(
-                str(
-                    _(
-                        "Для восстановления используется выбранная схема «%(name)s» вместо схемы исходного пакета #%(batch_id)d."
-                    )
-                    % {"name": target_mapping.name, "batch_id": batch.pk}
-                )
-            )
-        elif batch.mapping_config is not None:
-            if target_mapping.template_id != batch.template_id:
-                warnings.append(
-                    str(
-                        _(
-                            "Шаблон текущей схемы (%(cur_name)s v%(cur_ver)d) отличается от шаблона исходного пакета (%(old_name)s v%(old_ver)d)."
-                        )
-                        % {
-                            "cur_name": target_mapping.template.name,
-                            "cur_ver": target_mapping.template.version,
-                            "old_name": batch.template.name,
-                            "old_ver": batch.template.version,
-                        }
-                    )
-                )
-            elif target_mapping.template.status != TemplateStatus.ACTIVE:
-                warnings.append(
-                    str(
-                        _(
-                            "Шаблон исходного пакета (v%(ver)d) переведён в статус «%(status)s» — перед запуском проверьте актуальную схему."
-                        )
-                        % {
-                            "ver": target_mapping.template.version,
-                            "status": target_mapping.template.get_status_display(),
-                        }
-                    )
-                )
-            if batch.created_at and target_mapping.updated_at > batch.created_at:
-                warnings.append(
-                    str(
-                        _(
-                            "Правила схемы «%(name)s» изменились после запуска исходного пакета #%(batch_id)d — предпроверка ниже пересчитана по новым правилам."
-                        )
-                        % {"name": target_mapping.name, "batch_id": batch.pk}
-                    )
-                )
-        return warnings
-
     @classmethod
     def inspect_recovery_context(
         cls,
@@ -231,7 +105,9 @@ class BatchRetryService:
             return BatchRecoveryAnalysis(
                 has_data_source=False,
                 data_source_ready=False,
-                all_requested_count=batch.documents.count(),
+                all_requested_count=batch.total_records,
+                remaining_requested_count=batch.unprocessed_records + batch.failed_records,
+                remaining_restorable_ids=(),
                 all_restorable_ids=(),
                 failed_requested_count=batch.documents.filter(
                     status=GenerationDocumentStatus.FAILED
@@ -247,6 +123,13 @@ class BatchRetryService:
                 drift_warnings=(),
             )
 
+        require_permission(
+            can_view_data_source(user, batch.data_source),
+            _("Недостаточно прав для доступа к исходной таблице данных этого пакета."),
+        )
+        remaining_requested, remaining_ids = cls._collect_surviving_record_ids(
+            batch, mode="remaining"
+        )
         data_source_ready = batch.data_source.status == DataSourceStatus.READY
         all_requested, all_ids = cls._collect_surviving_record_ids(batch, mode="all")
         failed_requested, failed_ids = cls._collect_surviving_record_ids(batch, mode="failed")
@@ -260,7 +143,7 @@ class BatchRetryService:
         )
         drift_warnings: list[str] = []
         if mapping_matches_source and mapping is not None:
-            drift_warnings = cls._build_drift_warnings(
+            drift_warnings = build_drift_warnings(
                 batch=batch,
                 target_mapping=mapping,
                 requested_count=all_requested,
@@ -288,6 +171,8 @@ class BatchRetryService:
             all_restorable_ids=all_ids,
             failed_requested_count=failed_requested,
             failed_restorable_ids=failed_ids,
+            remaining_requested_count=remaining_requested,
+            remaining_restorable_ids=remaining_ids,
             requires_mapping_choice=not mapping_matches_source,
             compatible_mappings=compatible_mappings,
             blocking_reason=blocking_reason,
@@ -333,6 +218,8 @@ class BatchRetryService:
             )
 
         requested_count, restored_ids = cls._collect_surviving_record_ids(batch, mode=mode)
+        if mode == "remaining" and requested_count == 0:
+            raise BatchRestoreError(_("Все строки уже обработаны успешно."))
         if mode == "failed" and requested_count == 0:
             raise BatchRestoreError(_("В этом пакете нет строк с ошибками для повтора."))
         if not restored_ids:
@@ -389,7 +276,7 @@ class BatchRetryService:
             )
 
         warnings = tuple(
-            cls._build_drift_warnings(
+            build_drift_warnings(
                 batch=batch,
                 target_mapping=target_mapping,
                 requested_count=requested_count,

@@ -180,10 +180,15 @@
       <div class="fw-semibold mb-1">
         {% if restore_context.mode == "failed" %}
           {% blocktrans with batch_id=restore_context.batch_id restored=restore_context.restored_count req=restore_context.requested_count %}Восстановлены строки с ошибками из пакета #{{ batch_id }}: {{ restored }} из {{ req }}.{% endblocktrans %}
+        {% elif restore_context.mode == "remaining" %}
+          {% blocktrans with batch_id=restore_context.batch_id restored=restore_context.restored_count req=restore_context.requested_count %}Восстановлены оставшиеся строки из пакета #{{ batch_id }}: {{ restored }} из {{ req }}.{% endblocktrans %}
         {% else %}
           {% blocktrans with batch_id=restore_context.batch_id restored=restore_context.restored_count req=restore_context.requested_count %}Восстановлены строки из пакета #{{ batch_id }}: {{ restored }} из {{ req }}.{% endblocktrans %}
         {% endif %}
       </div>
+      <p class="small {% if restore_context.warnings %}mb-1{% else %}mb-0{% endif %}">
+        {% trans "Перед созданием документов проверьте восстановленный выбор и текущие правила заполнения." %}
+      </p>
       {% if restore_context.warnings %}
         <ul class="mb-0 small ps-3">
           {% for warn in restore_context.warnings %}
