@@ -10,9 +10,10 @@ from django.contrib.auth.forms import (
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
+from apps.core.form_a11y import AccessibleFormMixin
 
 
-class LoginForm(AuthenticationForm):
+class LoginForm(AccessibleFormMixin, AuthenticationForm):
     """Standard B2B styled login form."""
 
     username = forms.CharField(
@@ -42,12 +43,19 @@ class LoginForm(AuthenticationForm):
     )
 
 
-class UserProfileForm(forms.ModelForm):
+class UserProfileForm(AccessibleFormMixin, forms.ModelForm):
     """Form allowing users to update their personal profile info."""
 
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email", "job_title", "phone"]
+        labels = {
+            "first_name": _("Имя"),
+            "last_name": _("Фамилия"),
+            "email": _("Email"),
+            "job_title": _("Должность"),
+            "phone": _("Телефон"),
+        }
         widgets = {
             "first_name": forms.TextInput(
                 attrs={"class": "form-control", "autocomplete": "given-name"}
@@ -65,7 +73,7 @@ class UserProfileForm(forms.ModelForm):
         }
 
 
-class AdminUserCreateForm(UserCreationForm):
+class AdminUserCreateForm(AccessibleFormMixin, UserCreationForm):
     """Styled form for creating users from the Flowdow administration UI."""
 
     class Meta(UserCreationForm.Meta):
@@ -80,6 +88,16 @@ class AdminUserCreateForm(UserCreationForm):
             "phone",
             "is_active",
         )
+        labels = {
+            "username": _("Логин (username)"),
+            "email": _("Email"),
+            "first_name": _("Имя"),
+            "last_name": _("Фамилия"),
+            "role": _("Роль в системе"),
+            "job_title": _("Должность"),
+            "phone": _("Телефон"),
+            "is_active": _("Учётная запись активна (вход разрешён)"),
+        }
         widgets = {
             "username": forms.TextInput(
                 attrs={
@@ -96,7 +114,9 @@ class AdminUserCreateForm(UserCreationForm):
             "last_name": forms.TextInput(
                 attrs={"class": "form-control", "autocomplete": "family-name"}
             ),
-            "role": forms.Select(attrs={"class": "form-select"}),
+            "role": forms.Select(
+                attrs={"class": "form-select", "aria-describedby": "roleCapabilitiesSummary"}
+            ),
             "job_title": forms.TextInput(
                 attrs={"class": "form-control", "autocomplete": "organization-title"}
             ),
@@ -118,12 +138,21 @@ class AdminUserCreateForm(UserCreationForm):
         self.fields["email"].required = True
 
 
-class AdminUserEditForm(forms.ModelForm):
+class AdminUserEditForm(AccessibleFormMixin, forms.ModelForm):
     """Styled form for updating user role, profile details, and active status."""
 
     class Meta:
         model = User
         fields = ["first_name", "last_name", "email", "job_title", "phone", "role", "is_active"]
+        labels = {
+            "first_name": _("Имя"),
+            "last_name": _("Фамилия"),
+            "email": _("Email"),
+            "job_title": _("Должность"),
+            "phone": _("Телефон"),
+            "role": _("Роль в системе"),
+            "is_active": _("Учётная запись активна (вход разрешён)"),
+        }
         widgets = {
             "first_name": forms.TextInput(
                 attrs={"class": "form-control", "autocomplete": "given-name"}
@@ -138,12 +167,14 @@ class AdminUserEditForm(forms.ModelForm):
             "phone": forms.TextInput(
                 attrs={"class": "form-control", "autocomplete": "tel", "inputmode": "tel"}
             ),
-            "role": forms.Select(attrs={"class": "form-select"}),
+            "role": forms.Select(
+                attrs={"class": "form-select", "aria-describedby": "roleCapabilitiesSummary"}
+            ),
             "is_active": forms.CheckboxInput(attrs={"class": "form-check-input"}),
         }
 
 
-class AdminPasswordResetForm(SetPasswordForm):
+class AdminPasswordResetForm(AccessibleFormMixin, SetPasswordForm):
     """Styled form allowing an administrator to set a new password for a user."""
 
     def __init__(self, user, *args, **kwargs):

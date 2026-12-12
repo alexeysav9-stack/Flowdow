@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n static data_sources_tags %}
+{% load i18n static data_sources_tags flowdow_forms %}
 
 {% block title %}{% if is_edit %}{% trans "Редактирование правил заполнения" %}{% else %}{% trans "Связать поля" %}{% endif %}{% endblock %}
 
@@ -63,6 +63,7 @@
   data-label-reset-undone="{% trans 'Прежние привязки столбцов восстановлены.' %}"
 >
   {% csrf_token %}
+  {% error_summary form %}
 
   {% if migration %}
     <div class="alert alert-info mb-4" role="status">
@@ -97,14 +98,6 @@
           </h2>
         </div>
         <div class="px-3 py-2">
-          {% if form.non_field_errors %}
-            <div class="alert alert-danger mb-2" role="alert">
-              {% for error in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>{{ error }}</div>
-              {% endfor %}
-            </div>
-          {% endif %}
-
           <div class="row g-2 mb-2">
             <div class="col-md-6">
               <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-1 mb-1">
@@ -114,9 +107,7 @@
                 <a href="{% url 'templates_manager:list' %}" class="fd-text-xs text-decoration-none">{% trans "Открыть шаблоны" %}</a>
               </div>
               {{ form.template }}
-              {% if form.template.errors %}
-                <div class="text-danger small mt-1">{{ form.template.errors|first }}</div>
-              {% endif %}
+              {% field_errors form.template %}
             </div>
 
             <div class="col-md-6">
@@ -127,9 +118,7 @@
                 <a href="{% url 'data_sources:upload' %}" class="fd-text-xs text-decoration-none">{% trans "Загрузить CSV/XLSX" %}</a>
               </div>
               {{ form.data_source }}
-              {% if form.data_source.errors %}
-                <div class="text-danger small mt-1">{{ form.data_source.errors|first }}</div>
-              {% endif %}
+              {% field_errors form.data_source %}
             </div>
           </div>
 
@@ -138,9 +127,7 @@
               {{ form.name.label }}
             </label>
             {{ form.name }}
-            {% if form.name.errors %}
-              <div class="text-danger small mt-1">{{ form.name.errors|first }}</div>
-            {% endif %}
+            {% field_errors form.name %}
           </div>
 
           <details id="mappingDescriptionDetails"{% if form.description.value or form.description.errors or not selected_template or not selected_data_source %} open{% endif %}>
@@ -150,6 +137,7 @@
                 {{ form.description.label }}
               </label>
               {{ form.description }}
+              {% field_errors form.description %}
             </div>
           </details>
         </div>

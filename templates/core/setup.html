@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n flowdow_forms %}
 
 {% block title %}{% trans "Первичная настройка" %}{% endblock %}
 
@@ -40,13 +40,7 @@
         {% trans "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)." %}
       </div>
 
-      {% if token_form.non_field_errors %}
-        <div class="alert alert-danger py-2 small" role="alert">
-          {% for error in token_form.non_field_errors %}
-            <div>{{ error }}</div>
-          {% endfor %}
-        </div>
-      {% endif %}
+      {% error_summary token_form %}
 
       <form method="post" action="{% url 'core:setup' %}" novalidate>
         {% csrf_token %}
@@ -55,9 +49,7 @@
             {{ token_form.setup_token.label }}
           </label>
           {{ token_form.setup_token }}
-          {% for error in token_form.setup_token.errors %}
-            <div class="text-danger small mt-1">{{ error }}</div>
-          {% endfor %}
+          {% field_errors token_form.setup_token %}
         </div>
 
         <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">
@@ -67,13 +59,7 @@
       </form>
     {% endif %}
   {% else %}
-    {% if form.non_field_errors %}
-      <div class="alert alert-danger py-2 small" role="alert">
-        {% for error in form.non_field_errors %}
-          <div>{{ error }}</div>
-        {% endfor %}
-      </div>
-    {% endif %}
+    {% error_summary form %}
 
     <form method="post" action="{% url 'core:setup' %}" novalidate>
       {% csrf_token %}
@@ -82,9 +68,7 @@
           {{ form.organization_name.label }} *
         </label>
         {{ form.organization_name }}
-        {% for error in form.organization_name.errors %}
-          <div class="text-danger small mt-1">{{ error }}</div>
-        {% endfor %}
+        {% field_errors form.organization_name %}
       </div>
 
       <div class="mb-3">
@@ -92,9 +76,7 @@
           {{ form.username.label }} *
         </label>
         {{ form.username }}
-        {% for error in form.username.errors %}
-          <div class="text-danger small mt-1">{{ error }}</div>
-        {% endfor %}
+        {% field_errors form.username %}
       </div>
 
       <div class="mb-3">
@@ -102,9 +84,7 @@
           {{ form.email.label }}
         </label>
         {{ form.email }}
-        {% for error in form.email.errors %}
-          <div class="text-danger small mt-1">{{ error }}</div>
-        {% endfor %}
+        {% field_errors form.email %}
       </div>
 
       <div class="mb-3">
@@ -112,9 +92,7 @@
           {{ form.password1.label }} *
         </label>
         {{ form.password1 }}
-        {% for error in form.password1.errors %}
-          <div class="text-danger small mt-1">{{ error }}</div>
-        {% endfor %}
+        {% field_errors form.password1 %}
         {% if password_help_texts %}
           <ul class="form-text small text-muted mt-1 mb-0 ps-3">
             {% for tip in password_help_texts %}
@@ -129,9 +107,7 @@
           {{ form.password2.label }} *
         </label>
         {{ form.password2 }}
-        {% for error in form.password2.errors %}
-          <div class="text-danger small mt-1">{{ error }}</div>
-        {% endfor %}
+        {% field_errors form.password2 %}
       </div>
 
       <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">

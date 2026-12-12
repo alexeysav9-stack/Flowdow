@@ -18,7 +18,7 @@
 </div>
 
 <div class="row g-3 mb-4">
-  <div class="col-6 col-xl-3">
+  <div class="col-12 col-sm-6 col-xl-3">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-primary-subtle text-primary-emphasis">
         <i class="bi bi-people" aria-hidden="true"></i>
@@ -29,7 +29,7 @@
       </div>
     </div>
   </div>
-  <div class="col-6 col-xl-3">
+  <div class="col-12 col-sm-6 col-xl-3">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-success-subtle text-success-emphasis">
         <i class="bi bi-person-check" aria-hidden="true"></i>
@@ -40,7 +40,7 @@
       </div>
     </div>
   </div>
-  <div class="col-6 col-xl-3">
+  <div class="col-12 col-sm-6 col-xl-3">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
         <i class="bi bi-shield-lock" aria-hidden="true"></i>
@@ -51,7 +51,7 @@
       </div>
     </div>
   </div>
-  <div class="col-6 col-xl-3">
+  <div class="col-12 col-sm-6 col-xl-3">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-secondary-subtle text-secondary-emphasis">
         <i class="bi bi-person-slash" aria-hidden="true"></i>
@@ -133,7 +133,7 @@
                 <div class="rounded-circle bg-light border text-secondary d-flex align-items-center justify-content-center fd-avatar-md">
                   <i class="bi bi-person" aria-hidden="true"></i>
                 </div>
-                <div>
+                <div class="fd-wrap-anywhere">
                   <div class="fw-semibold text-dark d-flex align-items-center gap-2 flex-wrap">
                     <span>{{ managed_user.get_full_name|default:managed_user.username }}</span>
                     {% if managed_user.pk == request.user.pk %}
@@ -147,7 +147,7 @@
                 </div>
               </div>
             </td>
-            <td class="small">
+            <td class="small fd-wrap-anywhere">
               <div>{{ managed_user.job_title|default:"—" }}</div>
               <div class="text-muted">
                 {{ managed_user.email|default:"—" }}{% if managed_user.phone %} &bull; {{ managed_user.phone }}{% endif %}

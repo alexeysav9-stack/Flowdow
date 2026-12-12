@@ -13,9 +13,10 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import UserRole
+from apps.core.form_a11y import AccessibleFormMixin
 
 
-class SetupTokenForm(forms.Form):
+class SetupTokenForm(AccessibleFormMixin, forms.Form):
     """Form verifying the one-time setup token for remote LAN initialization."""
 
     setup_token = forms.CharField(
@@ -32,7 +33,7 @@ class SetupTokenForm(forms.Form):
     )
 
 
-class InitialSetupForm(forms.Form):
+class InitialSetupForm(AccessibleFormMixin, forms.Form):
     """Minimal first-run setup form creating the Organization and first ADMIN superuser."""
 
     organization_name = forms.CharField(

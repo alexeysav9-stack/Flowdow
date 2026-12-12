@@ -51,13 +51,179 @@ document.addEventListener("DOMContentLoaded", function () {
     desktopMq.addEventListener("change", handleViewportChange);
   }
 
-  // 3. Prevent Chrome Blocked aria-hidden focus warning when closing Bootstrap modals
+  // 3. Unified accessible modal focus management & trigger restoration (UX-10)
+  const modalReturnMap = new WeakMap();
+  const POST_CONFIRM_FOCUS_KEY = "flowdow_confirm_return_v1";
+  let lastModalityWasKeyboard = false;
+
+  document.addEventListener(
+    "keydown",
+    function () {
+      lastModalityWasKeyboard = true;
+    },
+    true
+  );
+  document.addEventListener(
+    "pointerdown",
+    function () {
+      lastModalityWasKeyboard = false;
+    },
+    true
+  );
+
+  function focusElementSafely(el, preferFocusVisible) {
+    if (!el || typeof el.focus !== "function") return;
+    if (preferFocusVisible) {
+      try {
+        el.focus({ preventScroll: true, focusVisible: true });
+        return;
+      } catch (_err) {
+        // Fallback when focusVisible option is unsupported
+      }
+    }
+    el.focus({ preventScroll: true });
+  }
+
+  function findNearestSurvivingTarget(meta) {
+    if (!meta) return null;
+    if (meta.confirmUrl) {
+      const exact = document.querySelector(`[data-confirm-url="${CSS.escape(meta.confirmUrl)}"]`);
+      if (exact && exact.offsetParent !== null && !exact.disabled) return exact;
+    }
+    if (meta.tableSelector) {
+      const container = document.querySelector(meta.tableSelector);
+      if (container) {
+        const rows = Array.from(container.querySelectorAll("tbody tr"));
+        if (rows.length > 0) {
+          const clampedIdx = Math.min(Math.max(meta.rowIndex || 0, 0), rows.length - 1);
+          for (let offset = 0; offset < rows.length; offset += 1) {
+            const candidateIndices = offset === 0 ? [clampedIdx] : [clampedIdx + offset, clampedIdx - offset];
+            for (const idx of candidateIndices) {
+              if (idx >= 0 && idx < rows.length) {
+                const actionEl = rows[idx].querySelector("button:not(:disabled), a[href]");
+                if (actionEl && actionEl.offsetParent !== null) return actionEl;
+              }
+            }
+          }
+        }
+        if (container.tabIndex >= 0) return container;
+      }
+    }
+    return document.getElementById("main-content");
+  }
+
+  document.addEventListener("show.bs.modal", function (event) {
+    const modalEl = event.target;
+    if (!modalEl) return;
+    const trigger =
+      event.relatedTarget ||
+      (document.activeElement && !modalEl.contains(document.activeElement)
+        ? document.activeElement
+        : null);
+    if (trigger && trigger !== document.body && trigger !== document.documentElement) {
+      const row = trigger.closest ? trigger.closest("tr") : null;
+      const tbody = row ? row.closest("tbody") : null;
+      const scrollRegion = trigger.closest ? trigger.closest(".fd-table-scroll") : null;
+      const ariaLabel = scrollRegion ? scrollRegion.getAttribute("aria-label") : "";
+      modalReturnMap.set(modalEl, {
+        element: trigger,
+        confirmUrl: trigger.dataset ? trigger.dataset.confirmUrl || "" : "",
+        rowIndex: tbody ? Array.from(tbody.children).indexOf(row) : -1,
+        tableSelector: ariaLabel
+          ? `.fd-table-scroll[aria-label="${CSS.escape(ariaLabel)}"]`
+          : scrollRegion
+            ? ".fd-table-scroll"
+            : "",
+        dismissWasKeyboard: lastModalityWasKeyboard,
+      });
+    }
+  });
+
+  document.addEventListener("shown.bs.modal", function (event) {
+    const modalEl = event.target;
+    if (!modalEl) return;
+    const preferred = modalEl.querySelector("[data-modal-initial-focus]");
+    if (preferred && !preferred.disabled) {
+      focusElementSafely(preferred, lastModalityWasKeyboard);
+      return;
+    }
+    if (!modalEl.contains(document.activeElement) || document.activeElement === modalEl) {
+      const firstFocusable = modalEl.querySelector(
+        "input:not([type='hidden']):not(:disabled), select:not(:disabled), textarea:not(:disabled), button:not([data-bs-dismiss='modal']):not(:disabled), [data-bs-dismiss='modal']"
+      );
+      if (firstFocusable) focusElementSafely(firstFocusable, lastModalityWasKeyboard);
+    }
+  });
+
   document.addEventListener("hide.bs.modal", function (event) {
     const modalEl = event.target;
+    const meta = modalEl ? modalReturnMap.get(modalEl) : null;
+    if (meta) {
+      meta.dismissWasKeyboard = lastModalityWasKeyboard;
+    }
     if (modalEl && document.activeElement && modalEl.contains(document.activeElement)) {
       document.activeElement.blur();
     }
   });
+
+  document.addEventListener("hidden.bs.modal", function (event) {
+    const modalEl = event.target;
+    if (!modalEl) return;
+    const meta = modalReturnMap.get(modalEl);
+    modalReturnMap.delete(modalEl);
+    if (!meta) return;
+    let target = meta.element;
+    if (!target || !target.isConnected || target.disabled || target.offsetParent === null) {
+      target = findNearestSurvivingTarget(meta);
+    }
+    focusElementSafely(target, Boolean(meta.dismissWasKeyboard));
+  });
+
+  // Keep Tab / Shift+Tab cleanly trapped inside open modals even when at end of <body>
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Tab") return;
+    const openModal = document.querySelector(".modal.show");
+    if (!openModal) return;
+    const candidates = Array.from(
+      openModal.querySelectorAll(
+        "a[href], button:not(:disabled), input:not([type='hidden']):not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex='-1'])"
+      )
+    ).filter(function (el) {
+      return el.offsetParent !== null && getComputedStyle(el).visibility !== "hidden";
+    });
+    if (!candidates.length) return;
+    const first = candidates[0];
+    const last = candidates[candidates.length - 1];
+    const active = document.activeElement;
+    if (event.shiftKey) {
+      if (active === first || active === openModal || !openModal.contains(active)) {
+        event.preventDefault();
+        focusElementSafely(last, true);
+      }
+    } else if (active === last || !openModal.contains(active)) {
+      event.preventDefault();
+      focusElementSafely(first, true);
+    }
+  });
+
+  // Restore focus after reload if a modal confirmation action caused page reload
+  try {
+    const rawConfirmReturn = sessionStorage.getItem(POST_CONFIRM_FOCUS_KEY);
+    if (rawConfirmReturn) {
+      sessionStorage.removeItem(POST_CONFIRM_FOCUS_KEY);
+      const savedReturn = JSON.parse(rawConfirmReturn);
+      if (
+        savedReturn &&
+        savedReturn.path === window.location.pathname &&
+        Date.now() - Number(savedReturn.ts || 0) < 15000
+      ) {
+        const surviving = findNearestSurvivingTarget(savedReturn);
+        focusElementSafely(surviving, Boolean(savedReturn.wasKeyboard));
+      }
+    }
+  } catch (_err) {
+    // Ignore storage unavailability
+  }
 
   // 4. Shared dynamic confirmation modal outside tables (replaces per-row duplicated modals)
   const confirmModalEl = document.getElementById("sharedConfirmModal");
@@ -114,6 +280,28 @@ document.addEventListener("DOMContentLoaded", function () {
       const bsModal = bootstrap.Modal.getOrCreateInstance(confirmModalEl);
       bsModal.show(trigger);
     });
+
+    if (confirmForm) {
+      confirmForm.addEventListener("submit", function () {
+        const meta = modalReturnMap.get(confirmModalEl);
+        if (!meta) return;
+        try {
+          sessionStorage.setItem(
+            POST_CONFIRM_FOCUS_KEY,
+            JSON.stringify({
+              path: window.location.pathname,
+              confirmUrl: meta.confirmUrl || confirmForm.getAttribute("action") || "",
+              rowIndex: meta.rowIndex,
+              tableSelector: meta.tableSelector,
+              wasKeyboard: lastModalityWasKeyboard,
+              ts: Date.now(),
+            })
+          );
+        } catch (_err) {
+          // Ignore storage unavailability
+        }
+      });
+    }
   }
 
   // 5. Shared audit JSON details modal outside tables
@@ -254,4 +442,22 @@ document.addEventListener("DOMContentLoaded", function () {
     roleSelect.addEventListener("change", syncRoleHint);
     syncRoleHint();
   }
+
+  // 11. Accessible form error summary autofocus and smooth jump to field (UX-17)
+  const autoFocusSummary = document.querySelector('.fd-error-summary[data-autofocus-error="true"]');
+  if (autoFocusSummary && !document.querySelector('.modal[data-auto-open="true"]')) {
+    focusElementSafely(autoFocusSummary, true);
+  }
+  document.addEventListener("click", function (event) {
+    const errLink = event.target.closest(".fd-error-summary [data-focus-target]");
+    if (!errLink) return;
+    const targetId = errLink.getAttribute("data-focus-target");
+    const targetEl = targetId ? document.getElementById(targetId) : null;
+    if (!targetEl) return;
+    event.preventDefault();
+    if (typeof targetEl.scrollIntoView === "function") {
+      targetEl.scrollIntoView({ block: "center", behavior: "auto" });
+    }
+    focusElementSafely(targetEl, true);
+  });
 });

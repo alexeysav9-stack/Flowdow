@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Flowdow 0.1.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-11 22:25+0300\n"
+"POT-Creation-Date: 2026-12-12 14:57+0300\n"
 "PO-Revision-Date: 2026-11-22 19:24+0300\n"
 "Last-Translator: Flowdow Team\n"
 "Language-Team: English\n"
@@ -68,37 +68,82 @@ msgstr "Reset Password"
 msgid "Пароль пользователя «%(username)s» успешно изменён."
 msgstr "Password for user '%(username)s' successfully updated."
 
-#: apps/accounts/forms.py:19 apps/accounts/forms.py:23
-#: templates/accounts/login.html:35
+#: apps/accounts/forms.py:20 apps/accounts/forms.py:24
+#: templates/accounts/login.html:29
 msgid "Имя пользователя"
 msgstr "Username"
 
-#: apps/accounts/forms.py:33 apps/accounts/forms.py:38 apps/core/forms.py:73
-#: templates/accounts/login.html:43 templates/accounts/user_form.html:126
+#: apps/accounts/forms.py:34 apps/accounts/forms.py:39 apps/core/forms.py:74
+#: templates/accounts/login.html:35 templates/accounts/user_form.html:106
 msgid "Пароль"
 msgstr "Password"
 
-#: apps/accounts/forms.py:157 templates/accounts/user_password_reset.html:46
+#: apps/accounts/forms.py:53 apps/accounts/forms.py:94
+#: apps/accounts/forms.py:148 templates/accounts/profile.html:31
+#: templates/accounts/user_form.html:81
+msgid "Имя"
+msgstr "First Name"
+
+#: apps/accounts/forms.py:54 apps/accounts/forms.py:95
+#: apps/accounts/forms.py:149 templates/accounts/profile.html:36
+#: templates/accounts/user_form.html:87
+msgid "Фамилия"
+msgstr "Last Name"
+
+#: apps/accounts/forms.py:55 apps/accounts/forms.py:93
+#: apps/accounts/forms.py:150 templates/accounts/profile.html:41
+#: templates/accounts/user_form.html:61
+msgid "Email"
+msgstr "Email"
+
+#: apps/accounts/forms.py:56 apps/accounts/forms.py:97
+#: apps/accounts/forms.py:151 templates/accounts/profile.html:46
+#: templates/accounts/user_form.html:93
+msgid "Должность"
+msgstr "Job Title"
+
+#: apps/accounts/forms.py:57 apps/accounts/forms.py:98
+#: apps/accounts/forms.py:152 apps/organizations/forms.py:32
+#: templates/accounts/profile.html:51 templates/accounts/user_form.html:99
+#: templates/organizations/settings.html:49
+msgid "Телефон"
+msgstr "Phone"
+
+#: apps/accounts/forms.py:92 templates/accounts/user_form.html:54
+msgid "Логин (username)"
+msgstr "Username"
+
+#: apps/accounts/forms.py:96 apps/accounts/forms.py:153
+#: templates/accounts/user_form.html:67
+msgid "Роль в системе"
+msgstr "System Role"
+
+#: apps/accounts/forms.py:99 apps/accounts/forms.py:154
+#: templates/accounts/user_form.html:121
+msgid "Учётная запись активна (вход разрешён)"
+msgstr "Account is active (sign-in enabled)"
+
+#: apps/accounts/forms.py:188 templates/accounts/user_password_reset.html:40
 msgid "Новый пароль"
 msgstr "New Password"
 
-#: apps/accounts/forms.py:158 templates/accounts/user_password_reset.html:53
+#: apps/accounts/forms.py:189 templates/accounts/user_password_reset.html:45
 msgid "Подтверждение нового пароля"
 msgstr "Confirm New Password"
 
-#: apps/accounts/models.py:9 templates/accounts/user_form.html:176
+#: apps/accounts/models.py:9 templates/accounts/user_form.html:150
 msgid "Администратор"
 msgstr "Administrator"
 
-#: apps/accounts/models.py:10 templates/accounts/user_form.html:180
+#: apps/accounts/models.py:10 templates/accounts/user_form.html:154
 msgid "Менеджер"
 msgstr "Manager"
 
-#: apps/accounts/models.py:11 templates/accounts/user_form.html:184
+#: apps/accounts/models.py:11 templates/accounts/user_form.html:158
 msgid "Оператор"
 msgstr "Operator"
 
-#: apps/accounts/models.py:12 templates/accounts/user_form.html:188
+#: apps/accounts/models.py:12 templates/accounts/user_form.html:162
 msgid "Наблюдатель"
 msgstr "Viewer"
 
@@ -274,7 +319,7 @@ msgstr "Organization"
 msgid "Журнал аудита"
 msgstr "Audit Trail"
 
-#: apps/audit/services.py:57 apps/audit/services.py:257
+#: apps/audit/services.py:57 apps/audit/services.py:255
 #: templates/audit/list.html:50 templates/audit/list.html:115
 #: templates/core/dashboard.html:376 templates/generation/detail.html:57
 msgid "Система"
@@ -284,7 +329,7 @@ msgstr "System"
 msgid "Доступ к журналу аудита разрешён только администраторам и менеджерам."
 msgstr "Access to the audit log is restricted to administrators and managers."
 
-#: apps/audit/services.py:291
+#: apps/audit/services.py:289
 msgid "Экспорт журнала аудита разрешён только администраторам и менеджерам."
 msgstr "Exporting the audit log is restricted to administrators and managers."
 
@@ -384,35 +429,39 @@ msgstr "File is corrupted or not a valid ZIP container."
 msgid "Файл не найден на сервере."
 msgstr "File not found on the server."
 
-#: apps/core/forms.py:22
+#: apps/core/form_a11y.py:78
+msgid "Общая ошибка"
+msgstr "Form error"
+
+#: apps/core/forms.py:23
 msgid "Одноразовый токен настройки"
 msgstr "One-time setup token"
 
-#: apps/core/forms.py:27
+#: apps/core/forms.py:28
 msgid "Вставьте токен из файла .setup_token или консоли сервера"
 msgstr "Paste the token from .setup_token file or server console"
 
-#: apps/core/forms.py:39
+#: apps/core/forms.py:40
 msgid "Название организации"
 msgstr "Organization Name"
 
-#: apps/core/forms.py:44
+#: apps/core/forms.py:45
 msgid "Например: ООО «Вектор» или Мой рабочий стол"
 msgstr "Example: Acme Corp or My Workspace"
 
-#: apps/core/forms.py:50
+#: apps/core/forms.py:51
 msgid "Логин администратора"
 msgstr "Administrator Username"
 
-#: apps/core/forms.py:62
+#: apps/core/forms.py:63
 msgid "Email (необязательно)"
 msgstr "Email (optional)"
 
-#: apps/core/forms.py:89 templates/accounts/user_form.html:133
+#: apps/core/forms.py:90 templates/accounts/user_form.html:111
 msgid "Подтверждение пароля"
 msgstr "Confirm Password"
 
-#: apps/core/forms.py:104
+#: apps/core/forms.py:105
 msgid "Введённые пароли не совпадают."
 msgstr "The two password fields didn't match."
 
@@ -441,13 +490,13 @@ msgstr "Your role does not have permission to access mapping configurations."
 msgid "У вашей роли недостаточно прав для работы с генерацией документов."
 msgstr "Your role does not have permission to access document generation."
 
-#: apps/core/services.py:230 apps/core/services.py:238
+#: apps/core/services.py:228 apps/core/services.py:238
 #: templates/core/dashboard.html:209 templates/core/dashboard.html:261
 #: templates/generation/wizard.html:75 templates/mapping/detail.html:29
 msgid "Перейти к выбору строк"
 msgstr "Select Rows"
 
-#: apps/core/services.py:234
+#: apps/core/services.py:233
 msgid "Предыдущий пакет завершился с ошибками — проверьте строки перед новым запуском"
 msgstr "The previous batch finished with errors — review the rows before launching again"
 
@@ -480,19 +529,19 @@ msgstr "Link Fields"
 msgid "Загрузить таблицу"
 msgstr "Upload Spreadsheet"
 
-#: apps/core/services.py:262
+#: apps/core/services.py:263
 msgid "Шаблон готов — загрузите таблицу CSV или Excel со строками данных"
 msgstr "Template is ready — upload a CSV or Excel table with data rows"
 
-#: apps/core/services.py:267
+#: apps/core/services.py:269
 msgid "Таблица уже загружена — добавьте активный DOCX-шаблон с переменными"
 msgstr "A table is already loaded — upload an active DOCX template with placeholders"
 
-#: apps/core/services.py:269
+#: apps/core/services.py:271
 msgid "Начните с загрузки Word-шаблона с переменными вида {{ full_name }}"
 msgstr "Start by uploading a Word template with placeholders like {{ full_name }}"
 
-#: apps/core/services.py:272 templates/core/dashboard.html:144
+#: apps/core/services.py:274 templates/core/dashboard.html:144
 #: templates/templates_manager/list.html:20
 #: templates/templates_manager/upload.html:10
 msgid "Загрузить шаблон"
@@ -784,7 +833,7 @@ msgid "В ожидании"
 msgstr "Pending"
 
 #: apps/data_sources/models.py:35 apps/generation/models.py:35
-#: apps/generation/preflight_services.py:219
+#: apps/generation/preflight_services.py:217
 #: templates/data_sources/detail.html:94 templates/data_sources/list.html:102
 msgid "Обработка"
 msgstr "Processing"
@@ -795,9 +844,9 @@ msgid "Готов"
 msgstr "Ready"
 
 #: apps/data_sources/models.py:37 apps/generation/models.py:37
-#: apps/generation/models.py:42 apps/generation/preflight_services.py:240
+#: apps/generation/models.py:42 apps/generation/preflight_services.py:238
 #: templates/data_sources/list.html:106 templates/generation/detail.html:310
-#: templates/generation/list.html:36 templates/organizations/settings.html:150
+#: templates/generation/list.html:36 templates/organizations/settings.html:125
 msgid "Ошибка"
 msgstr "Failed"
 
@@ -864,7 +913,7 @@ msgid "Кем загружен"
 msgstr "Uploaded By"
 
 #: apps/data_sources/models.py:107 apps/data_sources/models.py:140
-#: apps/generation/models.py:60 apps/mapping/forms.py:40
+#: apps/generation/models.py:60 apps/mapping/forms.py:41
 #: apps/mapping/models.py:32 templates/mapping/list.html:68
 msgid "Источник данных"
 msgstr "Data Source"
@@ -894,7 +943,7 @@ msgid "Динамический словарь {имя_колонки: знач�
 msgstr "Dynamic dictionary {column_name: value}."
 
 #: apps/data_sources/models.py:153 apps/generation/models.py:161
-#: apps/generation/preflight_services.py:164
+#: apps/generation/preflight_services.py:162
 #: templates/generation/detail.html:298
 msgid "Запись данных"
 msgstr "Data Record"
@@ -1149,11 +1198,11 @@ msgstr "Mapping Schema"
 msgid "Выберите конфигурацию сопоставления шаблона и источника данных."
 msgstr "Select a template and data source mapping configuration."
 
-#: apps/generation/models.py:34 apps/generation/preflight_services.py:203
+#: apps/generation/models.py:34 apps/generation/preflight_services.py:201
 msgid "В очереди"
 msgstr "Pending"
 
-#: apps/generation/models.py:36 apps/generation/preflight_services.py:265
+#: apps/generation/models.py:36 apps/generation/preflight_services.py:263
 msgid "Завершено"
 msgstr "Completed"
 
@@ -1302,7 +1351,7 @@ msgid "Скачать документ Word"
 msgstr "Download Word Document"
 
 #: apps/generation/preflight_services.py:140
-#: apps/generation/preflight_services.py:150
+#: apps/generation/preflight_services.py:148
 #, python-format
 msgid "Скачать все готовые документы (ZIP, %(count)d файлов)"
 msgstr "Download All Ready Documents (ZIP, %(count)d files)"
@@ -1312,41 +1361,41 @@ msgstr "Download All Ready Documents (ZIP, %(count)d files)"
 msgid "Скачать все готовые документы (ZIP, %(count)d файл)"
 msgstr "Download All Ready Documents (ZIP, %(count)d files)"
 
-#: apps/generation/preflight_services.py:148
+#: apps/generation/preflight_services.py:147
 #, python-format
 msgid "Скачать все готовые документы (ZIP, %(count)d файла)"
 msgstr "Download All Ready Documents (ZIP, %(count)d files)"
 
-#: apps/generation/preflight_services.py:163
+#: apps/generation/preflight_services.py:161
 #, python-format
 msgid "Строка №%(row)d"
 msgstr "Row #%(row)d"
 
-#: apps/generation/preflight_services.py:206
-#: apps/generation/preflight_services.py:222
+#: apps/generation/preflight_services.py:204
+#: apps/generation/preflight_services.py:220
 #, python-format
 msgid "Обработано %(done)d из %(total)d"
 msgstr "Processed %(done)d of %(total)d"
 
-#: apps/generation/preflight_services.py:236
+#: apps/generation/preflight_services.py:234
 msgid "Пакет не сформирован"
 msgstr "Batch not created"
 
-#: apps/generation/preflight_services.py:253 templates/generation/list.html:35
+#: apps/generation/preflight_services.py:251 templates/generation/list.html:35
 msgid "Завершено с ошибками"
 msgstr "Completed with errors"
 
-#: apps/generation/preflight_services.py:320
+#: apps/generation/preflight_services.py:318
 #, python-format
 msgid "Строка %(row)d (%(val)s)"
 msgstr "Row %(row)d (%(val)s)"
 
-#: apps/generation/preflight_services.py:322
+#: apps/generation/preflight_services.py:320
 #, python-format
 msgid "Строка %(row)d"
 msgstr "Row %(row)d"
 
-#: apps/generation/preflight_services.py:332 apps/mapping/services.py:431
+#: apps/generation/preflight_services.py:330 apps/mapping/services.py:431
 #: templates/generation/wizard.html:164
 msgid "по умолчанию"
 msgstr "default"
@@ -1612,40 +1661,40 @@ msgstr "You do not have permission to download this document."
 msgid "Файл документа не найден на сервере."
 msgstr "Document file was not found on the server."
 
-#: apps/mapping/forms.py:20 apps/mapping/models.py:19
+#: apps/mapping/forms.py:21 apps/mapping/models.py:19
 msgid "Название схемы маппинга"
 msgstr "Mapping Schema Name"
 
-#: apps/mapping/forms.py:24
+#: apps/mapping/forms.py:25
 msgid "Например: Маппинг договора подряда 2026"
 msgstr "e.g. Service Contract 2026 Mapping"
 
-#: apps/mapping/forms.py:27
+#: apps/mapping/forms.py:28
 msgid "Если не заполнено, будет сформировано автоматически."
 msgstr "If left blank, it will be generated automatically."
 
-#: apps/mapping/forms.py:34 templates/documents/list.html:56
+#: apps/mapping/forms.py:35 templates/documents/list.html:56
 msgid "Активный шаблон"
 msgstr "Active Template"
 
-#: apps/mapping/forms.py:36
+#: apps/mapping/forms.py:37
 msgid "Отображаются только активные версии шаблонов."
 msgstr "Only active template versions are displayed."
 
-#: apps/mapping/forms.py:42
+#: apps/mapping/forms.py:43
 msgid "Отображаются только готовые наборы данных (CSV / XLSX)."
 msgstr "Only ready datasets (CSV / XLSX) are displayed."
 
-#: apps/mapping/forms.py:53
+#: apps/mapping/forms.py:54
 msgid "Необязательное описание схемы сопоставления..."
 msgstr "Optional mapping schema description..."
 
-#: apps/mapping/forms.py:76 apps/mapping/services.py:586
+#: apps/mapping/forms.py:77 apps/mapping/services.py:586
 #, python-format
 msgid "Маппинг: %(doc_type)s — %(data_source)s"
 msgstr "Mapping: %(doc_type)s — %(data_source)s"
 
-#: apps/mapping/forms.py:83
+#: apps/mapping/forms.py:84
 msgid "Укажите наименование схемы сопоставления."
 msgstr "Please enter a mapping schema name."
 
@@ -1665,7 +1714,7 @@ msgstr "Mapping Configuration"
 msgid "Конфигурации маппинга"
 msgstr "Mapping Configurations"
 
-#: apps/mapping/models.py:94 templates/mapping/create.html:234
+#: apps/mapping/models.py:94 templates/mapping/create.html:222
 #: templates/mapping/detail.html:163
 msgid "Переменная шаблона"
 msgstr "Template Variable"
@@ -1682,7 +1731,7 @@ msgstr "Source Column"
 msgid "Название колонки в таблице данных."
 msgstr "Column name in data table."
 
-#: apps/mapping/models.py:108 templates/mapping/create.html:236
+#: apps/mapping/models.py:108 templates/mapping/create.html:224
 #: templates/mapping/detail.html:165
 msgid "Значение по умолчанию"
 msgstr "Default Value"
@@ -1836,6 +1885,34 @@ msgstr "You do not have permission to delete this mapping schema."
 #, python-format
 msgid "Схема маппинга «%(name)s» успешно удалена."
 msgstr "Mapping schema '%(name)s' successfully deleted."
+
+#: apps/organizations/forms.py:12 templates/organizations/settings.html:54
+msgid "Веб-сайт"
+msgstr "Website"
+
+#: apps/organizations/forms.py:28 templates/organizations/settings.html:29
+msgid "Название воркспейса"
+msgstr "Workspace Name"
+
+#: apps/organizations/forms.py:29 templates/organizations/settings.html:34
+msgid "Юридическое наименование"
+msgstr "Legal Entity Name"
+
+#: apps/organizations/forms.py:30 templates/organizations/settings.html:39
+msgid "ИНН / ОГРН / Рег. номер"
+msgstr "Tax ID / Registration Number"
+
+#: apps/organizations/forms.py:31 templates/organizations/settings.html:44
+msgid "Контактный Email"
+msgstr "Contact Email"
+
+#: apps/organizations/forms.py:33 templates/organizations/settings.html:59
+msgid "Юридический адрес"
+msgstr "Office Address"
+
+#: apps/organizations/forms.py:58 templates/organizations/settings.html:77
+msgid "Формат даты"
+msgstr "Date Format"
 
 #: apps/organizations/services.py:78 apps/organizations/services.py:112
 msgid "Изменять настройки организации может только администратор."
@@ -2072,15 +2149,15 @@ msgstr "Sign in to Flowdow"
 msgid "Автоматизация подготовки документов"
 msgstr "Document Automation Platform"
 
-#: templates/accounts/login.html:51
+#: templates/accounts/login.html:41
 msgid "Войти"
 msgstr "Sign In"
 
-#: templates/accounts/login.html:57
+#: templates/accounts/login.html:47
 msgid "Нет учётной записи или забыли пароль? Обратитесь к администратору Flowdow вашей организации."
 msgstr "Need an account or forgot your password? Contact your organization's Flowdow administrator."
 
-#: templates/accounts/login.html:61 templates/core/setup.html:157
+#: templates/accounts/login.html:51 templates/core/setup.html:133
 msgid "Self-hosted платформа"
 msgstr "Self-hosted platform"
 
@@ -2096,29 +2173,8 @@ msgstr "Personal account details and contact information."
 msgid "Данные профиля"
 msgstr "Profile Details"
 
-#: templates/accounts/profile.html:37 templates/accounts/user_form.html:93
-msgid "Имя"
-msgstr "First Name"
-
-#: templates/accounts/profile.html:44 templates/accounts/user_form.html:101
-msgid "Фамилия"
-msgstr "Last Name"
-
-#: templates/accounts/profile.html:51 templates/accounts/user_form.html:69
-msgid "Email"
-msgstr "Email"
-
-#: templates/accounts/profile.html:58 templates/accounts/user_form.html:109
-msgid "Должность"
-msgstr "Job Title"
-
-#: templates/accounts/profile.html:65 templates/accounts/user_form.html:117
-#: templates/organizations/settings.html:66
-msgid "Телефон"
-msgstr "Phone"
-
-#: templates/accounts/profile.html:75 templates/accounts/user_form.html:158
-#: templates/mapping/create.html:293
+#: templates/accounts/profile.html:59 templates/accounts/user_form.html:132
+#: templates/mapping/create.html:281
 msgid "Сохранить изменения"
 msgstr "Save Changes"
 
@@ -2153,67 +2209,55 @@ msgstr "Reset Password"
 msgid "Параметры учётной записи"
 msgstr "Account Details"
 
-#: templates/accounts/user_form.html:60
-msgid "Логин (username)"
-msgstr "Username"
-
-#: templates/accounts/user_form.html:77
-msgid "Роль в системе"
-msgstr "System Role"
-
-#: templates/accounts/user_form.html:82
+#: templates/accounts/user_form.html:72
 msgid "Полный доступ: шаблоны, таблицы, правила, генерация, пользователи, аудит и настройки."
 msgstr "Full access: templates, tables, field rules, document generation, users, audit log, and settings."
 
-#: templates/accounts/user_form.html:83
+#: templates/accounts/user_form.html:73
 msgid "Видит все таблицы, правила и пакеты организации, просматривает аудит; без управления пользователями и настройками."
 msgstr "Sees all organization tables, field rules, and batches, and views audit logs; no user or settings management."
 
-#: templates/accounts/user_form.html:84
+#: templates/accounts/user_form.html:74
 msgid "Управляет шаблонами и работает только со своими таблицами, правилами и пакетами; без доступа к аудиту и пользователям."
 msgstr "Manages templates and accesses only own tables, field rules, and batches; no audit log or user management access."
 
-#: templates/accounts/user_form.html:85
+#: templates/accounts/user_form.html:75
 msgid "Только просмотр типов документов и версий шаблонов; без доступа к таблицам, загрузке и генерации."
 msgstr "Read-only access to document types and templates; no access to tables, uploads, or document creation."
 
-#: templates/accounts/user_form.html:145
-msgid "Учётная запись активна (вход разрешён)"
-msgstr "Account is active (sign-in enabled)"
-
-#: templates/accounts/user_form.html:155
-#: templates/accounts/user_password_reset.html:61
+#: templates/accounts/user_form.html:129
+#: templates/accounts/user_password_reset.html:51
 #: templates/components/confirm_modal.html:25
 #: templates/data_sources/upload.html:133 templates/documents/create.html:66
 #: templates/documents/detail.html:320
 #: templates/generation/record_selection.html:212
-#: templates/mapping/create.html:299
+#: templates/mapping/create.html:287
 #: templates/templates_manager/activate_confirm.html:179
 #: templates/templates_manager/upload.html:110
 msgid "Отмена"
 msgstr "Cancel"
 
-#: templates/accounts/user_form.html:158
+#: templates/accounts/user_form.html:132
 msgid "Создать пользователя"
 msgstr "Create User"
 
-#: templates/accounts/user_form.html:171
+#: templates/accounts/user_form.html:145
 msgid "Справка по ролям"
 msgstr "Role Reference"
 
-#: templates/accounts/user_form.html:177
+#: templates/accounts/user_form.html:151
 msgid "Полный доступ ко всем операциям: шаблоны, таблицы, правила заполнения, генерация документов, пользователи, журнал аудита и настройки организации."
 msgstr "Full access to all operations: templates, tables, field rules, document generation, users, audit log, and organization settings."
 
-#: templates/accounts/user_form.html:181
+#: templates/accounts/user_form.html:155
 msgid "Управляет шаблонами, видит все таблицы, правила заполнения и пакеты в организации, а также журнал аудита. Не управляет пользователями и настройками."
 msgstr "Manages templates, sees all organization tables, field rules, and batches, plus the audit log. Does not manage users or settings."
 
-#: templates/accounts/user_form.html:185
+#: templates/accounts/user_form.html:159
 msgid "Управляет шаблонами и работает только со своими таблицами, правилами заполнения и пакетами. Без доступа к чужим таблицам, аудиту и настройкам."
 msgstr "Manages templates and works only with own tables, field rules, and batches. No access to other users' tables, audit log, or settings."
 
-#: templates/accounts/user_form.html:189
+#: templates/accounts/user_form.html:163
 msgid "Только просмотр типов документов и перечня шаблонов без доступа к таблицам, загрузке файлов и созданию документов."
 msgstr "Read-only view of document types and template listings without access to tables, uploads, or document creation."
 
@@ -2380,7 +2424,7 @@ msgstr "Set a new password for account %(fullname)s."
 msgid "Новый пароль доступа"
 msgstr "New Access Password"
 
-#: templates/accounts/user_password_reset.html:63
+#: templates/accounts/user_password_reset.html:53
 msgid "Обновить пароль"
 msgstr "Update Password"
 
@@ -2436,7 +2480,7 @@ msgstr "Audit Log Entries"
 msgid "событий"
 msgstr "events"
 
-#: templates/audit/list.html:98 templates/mapping/create.html:178
+#: templates/audit/list.html:98 templates/mapping/create.html:166
 msgid "Дата и время"
 msgstr "Timestamp"
 
@@ -2498,6 +2542,13 @@ msgstr "Confirm Action"
 #: templates/components/confirm_modal.html:30
 msgid "Подтвердить"
 msgstr "Confirm"
+
+#: templates/components/form_error_summary.html:12
+#, python-format
+msgid "Проверьте заполнение формы: найдена %(counter)s ошибка."
+msgid_plural "Проверьте заполнение формы: найдено ошибок: %(counter)s."
+msgstr[0] "Please review the form: %(counter)s error found."
+msgstr[1] "Please review the form: %(counter)s errors found."
 
 #: templates/components/lang_switcher.html:9
 msgid "Сменить язык"
@@ -2763,27 +2814,27 @@ msgstr "Initial setup is only allowed locally from the server computer (http://1
 msgid "Для защиты от перехвата в локальной сети введите одноразовый токен из файла .setup_token или консоли сервера (либо откройте страницу локально на сервере)."
 msgstr "To prevent unauthorized takeover on the local network, enter the one-time token from the .setup_token file or server console (or open this page locally on the server)."
 
-#: templates/core/setup.html:65
+#: templates/core/setup.html:57
 msgid "Подтвердить токен"
 msgstr "Verify Token"
 
-#: templates/core/setup.html:139
+#: templates/core/setup.html:115
 msgid "Завершить настройку и войти"
 msgstr "Complete Setup & Sign In"
 
-#: templates/core/setup.html:146
+#: templates/core/setup.html:122
 msgid "Как дальше подключаются сотрудники"
 msgstr "How Team Members Connect Next"
 
-#: templates/core/setup.html:149
+#: templates/core/setup.html:125
 msgid "Первого администратора создаёт владелец или ответственный за установку на этом экране."
 msgstr "The owner or installer creates the first administrator account on this screen."
 
-#: templates/core/setup.html:150
+#: templates/core/setup.html:126
 msgid "После входа добавьте сотрудников и назначьте им роли в разделе «Пользователи и роли»."
 msgstr "After signing in, add team members and assign roles in the Users & Roles section."
 
-#: templates/core/setup.html:151
+#: templates/core/setup.html:127
 #, python-format
 msgid "Для работы по локальной сети передайте коллегам адрес входа вида http://%(host)s/accounts/login/ (если настройка идёт через 127.0.0.1, укажите IP или сетевое имя этого компьютера)."
 msgstr "For local network access, share the sign-in URL http://%(host)s/accounts/login/ with teammates (if running setup on 127.0.0.1, share this machine's LAN IP or hostname)."
@@ -3115,7 +3166,7 @@ msgid "Переменные активной версии (v%(ver)s)"
 msgstr "Active version variables (v%(ver)s)"
 
 #: templates/documents/detail.html:93 templates/mapping/create.html:41
-#: templates/mapping/create.html:200
+#: templates/mapping/create.html:188
 msgid "переменных"
 msgstr "variables"
 
@@ -3738,19 +3789,19 @@ msgstr "Link Template Fields to Table"
 msgid "Выберите столбцы таблицы и значения по умолчанию для каждой переменной шаблона."
 msgstr "Select table columns and default fallback values for each template variable."
 
-#: templates/mapping/create.html:42 templates/mapping/create.html:250
+#: templates/mapping/create.html:42 templates/mapping/create.html:238
 msgid "Системная"
 msgstr "System"
 
-#: templates/mapping/create.html:43 templates/mapping/create.html:249
+#: templates/mapping/create.html:43 templates/mapping/create.html:237
 msgid "Системная переменная — вычисляется автоматически"
 msgstr "System variable — computed automatically"
 
-#: templates/mapping/create.html:44 templates/mapping/create.html:257
+#: templates/mapping/create.html:44 templates/mapping/create.html:245
 msgid "— Не привязано (по умолчанию / системное) —"
 msgstr "— Not mapped (default / system) —"
 
-#: templates/mapping/create.html:45 templates/mapping/create.html:268
+#: templates/mapping/create.html:45 templates/mapping/create.html:256
 msgid "По умолчанию..."
 msgstr "Default..."
 
@@ -3832,145 +3883,145 @@ msgstr "Column bindings cleared ({count}). Default values and required flags pre
 msgid "Прежние привязки столбцов восстановлены."
 msgstr "Previous column bindings restored."
 
-#: templates/mapping/create.html:71
+#: templates/mapping/create.html:72
 #, python-format
 msgid "Перенос правил из «%(src_name)s» (v%(old_ver)s &rarr; v%(new_ver)s)"
 msgstr "Migrating rules from '%(src_name)s' (v%(old_ver)s &rarr; v%(new_ver)s)"
 
-#: templates/mapping/create.html:74
+#: templates/mapping/create.html:75
 #, python-format
 msgid "Скопированы совместимые правила (%(count)s), включая обязательность и значения по умолчанию."
 msgstr "Compatible rules copied (%(count)s), including required flags and default values."
 
-#: templates/mapping/create.html:77
+#: templates/mapping/create.html:78
 msgid "Новые поля (требуют настройки):"
 msgstr "New fields (require setup):"
 
-#: templates/mapping/create.html:82
+#: templates/mapping/create.html:83
 msgid "Удалены в новой версии:"
 msgstr "Removed in new version:"
 
-#: templates/mapping/create.html:96
+#: templates/mapping/create.html:97
 msgid "Основные параметры конфигурации"
 msgstr "Core Configuration Parameters"
 
-#: templates/mapping/create.html:114
+#: templates/mapping/create.html:107
 msgid "Открыть шаблоны"
 msgstr "Open templates"
 
-#: templates/mapping/create.html:127
+#: templates/mapping/create.html:118
 msgid "Загрузить CSV/XLSX"
 msgstr "Upload CSV/XLSX"
 
-#: templates/mapping/create.html:147
+#: templates/mapping/create.html:134
 msgid "Описание схемы (необязательно)"
 msgstr "Schema Description (optional)"
 
-#: templates/mapping/create.html:165
+#: templates/mapping/create.html:153
 msgid "Правила валидации и системные переменные (8)"
 msgstr "Validation Rules and System Variables (8)"
 
-#: templates/mapping/create.html:168
+#: templates/mapping/create.html:156
 msgid "Правила валидации"
 msgstr "Validation Rules"
 
-#: templates/mapping/create.html:170
+#: templates/mapping/create.html:158
 msgid "Обязательные поля должны иметь либо привязанную колонку с непустыми значениями, либо значение по умолчанию."
 msgstr "Required fields must have either a mapped column with non-empty values or a default value."
 
-#: templates/mapping/create.html:171
+#: templates/mapping/create.html:159
 msgid "Если колонка пуста в строке данных, автоматически подставляется значение по умолчанию."
 msgstr "If a column is empty in a data row, the default value is automatically substituted."
 
-#: templates/mapping/create.html:172
+#: templates/mapping/create.html:160
 msgid "Системные переменные даты и времени заполняются автоматически, их необязательно привязывать к таблице."
 msgstr "System date/time variables are filled automatically and do not require column mapping."
 
-#: templates/mapping/create.html:174
+#: templates/mapping/create.html:162
 msgid "Системные переменные (8)"
 msgstr "System Variables (8)"
 
-#: templates/mapping/create.html:176
+#: templates/mapping/create.html:164
 msgid "Дата (ДД.ММ.ГГГГ)"
 msgstr "Date (DD.MM.YYYY)"
 
-#: templates/mapping/create.html:180
+#: templates/mapping/create.html:168
 msgid "Год"
 msgstr "Year"
 
-#: templates/mapping/create.html:196
+#: templates/mapping/create.html:184
 msgid "Правила сопоставления переменных"
 msgstr "Variable Mapping Rules"
 
-#: templates/mapping/create.html:202
+#: templates/mapping/create.html:190
 msgid "Автоматически подобрать колонки по совпадению имён"
 msgstr "Automatically match columns by header name"
 
-#: templates/mapping/create.html:203
+#: templates/mapping/create.html:191
 msgid "Автоподбор"
 msgstr "Auto-match"
 
-#: templates/mapping/create.html:205
+#: templates/mapping/create.html:193
 msgid "Сбросить выбранные привязки столбцов (значения по умолчанию и обязательность сохраняются)"
 msgstr "Reset selected column bindings (default values and required flags are kept)"
 
-#: templates/mapping/create.html:206
+#: templates/mapping/create.html:194
 msgid "Сбросить привязки столбцов"
 msgstr "Reset column bindings"
 
-#: templates/mapping/create.html:209
+#: templates/mapping/create.html:197
 msgid "Отменить сброс"
 msgstr "Undo reset"
 
-#: templates/mapping/create.html:222
+#: templates/mapping/create.html:210
 msgid "Выберите колонку таблицы или задайте фиксированное значение. Ниже колонки сразу отображается пример реального значения."
 msgstr "Select a table column or specify a default value. A live sample value appears below each selected column."
 
-#: templates/mapping/create.html:228
+#: templates/mapping/create.html:216
 msgid "Прогресс настройки сопоставления"
 msgstr "Mapping setup progress"
 
-#: templates/mapping/create.html:230
+#: templates/mapping/create.html:218
 msgid "Матрица правил сопоставления"
 msgstr "Mapping rules matrix"
 
-#: templates/mapping/create.html:235
+#: templates/mapping/create.html:223
 msgid "Колонка источника данных"
 msgstr "Data Source Column"
 
-#: templates/mapping/create.html:237 templates/mapping/detail.html:198
+#: templates/mapping/create.html:225 templates/mapping/detail.html:198
 msgid "Обязательное"
 msgstr "Required"
 
-#: templates/mapping/create.html:246
+#: templates/mapping/create.html:234
 #, python-format
 msgid "Новое в v%(ver)s"
 msgstr "New in v%(ver)s"
 
-#: templates/mapping/create.html:255
+#: templates/mapping/create.html:243
 #, python-format
 msgid "Столбец таблицы для %(var)s"
 msgstr "Table column for %(var)s"
 
-#: templates/mapping/create.html:267
+#: templates/mapping/create.html:255
 #, python-format
 msgid "Если ячейка пуста, подставить для %(var)s"
 msgstr "Fallback default value if cell empty for %(var)s"
 
-#: templates/mapping/create.html:272
+#: templates/mapping/create.html:260
 #, python-format
 msgid "Поле %(var)s обязательно"
 msgstr "Field %(var)s is required"
 
-#: templates/mapping/create.html:285
+#: templates/mapping/create.html:273
 msgid "Выберите шаблон и источник данных выше — таблица правил загрузится автоматически."
 msgstr "Select a template and data source above — the rules matrix loads automatically."
 
-#: templates/mapping/create.html:293
+#: templates/mapping/create.html:281
 msgid "Сохранить правила заполнения"
 msgstr "Save Field Rules"
 
-#: templates/mapping/create.html:296
+#: templates/mapping/create.html:284
 msgid "Обновить переменные"
 msgstr "Reload Variables"
 
@@ -4124,107 +4175,79 @@ msgstr "No field rules created yet."
 msgid "Реквизиты компании, параметры форматирования и статус системы."
 msgstr "Company details, document formatting settings, and system status."
 
-#: templates/organizations/settings.html:32
+#: templates/organizations/settings.html:23
 msgid "Реквизиты организации"
 msgstr "Organization Details"
 
-#: templates/organizations/settings.html:38
-msgid "Название воркспейса"
-msgstr "Workspace Name"
-
-#: templates/organizations/settings.html:45
-msgid "Юридическое наименование"
-msgstr "Legal Entity Name"
-
-#: templates/organizations/settings.html:52
-msgid "ИНН / ОГРН / Рег. номер"
-msgstr "Tax ID / Registration Number"
-
-#: templates/organizations/settings.html:59
-msgid "Контактный Email"
-msgstr "Contact Email"
-
-#: templates/organizations/settings.html:73
-msgid "Веб-сайт"
-msgstr "Website"
-
-#: templates/organizations/settings.html:80
-msgid "Юридический адрес"
-msgstr "Office Address"
-
-#: templates/organizations/settings.html:94
+#: templates/organizations/settings.html:71
 msgid "Форматирование документов"
 msgstr "Document Defaults"
 
-#: templates/organizations/settings.html:100
-msgid "Формат даты"
-msgstr "Date Format"
-
-#: templates/organizations/settings.html:113
+#: templates/organizations/settings.html:88
 msgid "Пример в DOCX"
 msgstr "DOCX preview"
 
-#: templates/organizations/settings.html:115
+#: templates/organizations/settings.html:90
 msgid "Поддерживаются: DD.MM.YYYY, YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY."
 msgstr "Supported: DD.MM.YYYY, YYYY-MM-DD, DD/MM/YYYY, MM/DD/YYYY."
 
-#: templates/organizations/settings.html:121
+#: templates/organizations/settings.html:96
 msgid "Хранение сформированных файлов"
 msgstr "Generated File Retention"
 
-#: templates/organizations/settings.html:124
+#: templates/organizations/settings.html:99
 msgid "Автоматическая очистка не настроена: сформированные документы и ZIP-архивы сохраняются на сервере бессрочно. Ранее записанные служебные параметры хранения и валюты не изменяются при сохранении формы."
 msgstr "Automatic cleanup is not configured: generated documents and ZIP archives are retained indefinitely. Previously saved retention and currency settings are preserved when saving this form."
 
-#: templates/organizations/settings.html:132
+#: templates/organizations/settings.html:107
 msgid "Сохранить настройки"
 msgstr "Save Settings"
 
-#: templates/organizations/settings.html:145
+#: templates/organizations/settings.html:120
 msgid "Состояние системы"
 msgstr "System Health"
 
-#: templates/organizations/settings.html:148
+#: templates/organizations/settings.html:123
 msgid "Исправна"
 msgstr "Healthy"
 
-#: templates/organizations/settings.html:155
+#: templates/organizations/settings.html:130
 msgid "База данных"
 msgstr "Database"
 
-#: templates/organizations/settings.html:157
+#: templates/organizations/settings.html:132
 msgid "Подключена"
 msgstr "Connected"
 
-#: templates/organizations/settings.html:159
+#: templates/organizations/settings.html:134
 msgid "Недоступна"
 msgstr "Unavailable"
 
-#: templates/organizations/settings.html:163
+#: templates/organizations/settings.html:138
 msgid "Активных пользователей"
 msgstr "Active Users"
 
-#: templates/organizations/settings.html:167
+#: templates/organizations/settings.html:142
 msgid "Роли (Адм / Мен / Опер / Набл)"
 msgstr "Roles (Adm / Mgr / Opr / Vwr)"
 
-#: templates/organizations/settings.html:173
+#: templates/organizations/settings.html:148
 msgid "Управление пользователями"
 msgstr "Manage Users"
 
-#: templates/organizations/settings.html:176
+#: templates/organizations/settings.html:151
 msgid "Открыть журнал аудита"
 msgstr "Open Audit Log"
 
-#: templates/organizations/settings.html:191
+#: templates/organizations/settings.html:166
 msgid "Single-Tenant режим"
 msgstr "Single-Tenant Mode"
 
-#: templates/organizations/settings.html:195
+#: templates/organizations/settings.html:170
 msgid "Данная установка Flowdow работает в режиме изолированной организации."
 msgstr "This Flowdow deployment operates in dedicated single-organization mode."
 
-#: templates/organizations/settings.html:196
+#: templates/organizations/settings.html:171
 msgid "Все шаблоны документов, наборы данных и сгенерированные файлы принадлежат исключительно вашей компании."
 msgstr "All templates, datasets, and generated documents belong exclusively to your company."
 
@@ -4397,222 +4420,3 @@ msgstr "Use variables in curly braces inside paragraphs or tables of your Word d
 #: templates/templates_manager/upload.html:129
 msgid "Формат .docx автоматически проверяется на безопасность и извлекает переменные для следующего шага сопоставления."
 msgstr "The .docx file is automatically security-checked and scanned for variables for the next mapping step."
-
-#, fuzzy, python-format
-#~| msgid "Столбец таблицы для %(var)s"
-#~ msgid ""
-#~ "Столбец\n"
-#~ "                    таблицы для %(var)s"
-#~ msgstr "Table column for %(var)s"
-
-#, fuzzy, python-format
-#~| msgid "Если ячейка пуста, подставить для %(var)s"
-#~ msgid ""
-#~ "Если\n"
-#~ "                    ячейка пуста, подставить для %(var)s"
-#~ msgstr "Fallback default value if cell empty for %(var)s"
-
-#, fuzzy
-#~| msgid "Поле {var} обязательно"
-#~ msgid ""
-#~ "Поле {{\n"
-#~ "                      var }} обязательно"
-#~ msgstr "Field {var} is required"
-
-#~ msgid "Сохранить схему сопоставления"
-#~ msgstr "Save Mapping Schema"
-
-#~ msgid "Новая схема маппинга"
-#~ msgstr "New Mapping Schema"
-
-#~ msgid "Редактирование схемы маппинга"
-#~ msgstr "Edit Mapping Schema"
-
-#~ msgid "Ресурс"
-#~ msgstr "Resource"
-
-#~ msgid "Все ресурсы"
-#~ msgstr "All Resources"
-
-#~ msgid "Показать детали JSON для события"
-#~ msgstr "Show JSON details for event"
-
-#~ msgid "JSON"
-#~ msgstr "JSON"
-
-#~ msgid "События аудита по выбранным фильтрам не найдены."
-#~ msgstr "No audit events match the selected filters."
-
-#~ msgid "Сопоставление полей"
-#~ msgstr "Field Mapping"
-
-#~ msgid "Пошаговая подготовка"
-#~ msgstr "Step-by-step setup"
-
-#~ msgid "DOCX-шаблон"
-#~ msgstr "DOCX Template"
-
-#~ msgid "Настроить ещё"
-#~ msgstr "Configure More"
-
-#~ msgid "Настроить сопоставление"
-#~ msgstr "Configure Mapping"
-
-#~ msgid "Создать сопоставление"
-#~ msgstr "Create Mapping"
-
-#~ msgid "Настроить сопоставление для"
-#~ msgstr "Configure mapping for"
-
-#~ msgid "Новый источник данных"
-#~ msgstr "New Data Source"
-
-#~ msgid "Маппинг"
-#~ msgstr "Mapping"
-
-#~ msgid "Выбор схемы"
-#~ msgstr "Select Schema"
-
-#~ msgid "Готовый пакет и ZIP"
-#~ msgstr "Ready Bundle & ZIP"
-
-#~ msgid "Источник данных и схема"
-#~ msgstr "Data Source & Schema"
-
-#~ msgid "Запустить пакетную генерацию"
-#~ msgstr "Start Batch Generation"
-
-#~ msgid "Создать схему маппинга"
-#~ msgstr "Create Mapping Schema"
-
-#~ msgid "— Выберите схему сопоставления для генерации —"
-#~ msgstr "— Select a mapping schema to generate —"
-
-#~ msgid "Загрузить данные"
-#~ msgstr "Load Records"
-
-#~ msgid "Создать первую схему сопоставления"
-#~ msgstr "Create First Mapping Schema"
-
-#~ msgid "Создание схемы маппинга"
-#~ msgstr "Create Mapping Schema"
-
-#~ msgid "Новая схема сопоставления"
-#~ msgstr "New Mapping Schema"
-
-#~ msgid "Редактирование схемы сопоставления"
-#~ msgstr "Edit Mapping Schema"
-
-#~ msgid "Свяжите переменные выбранного DOCX-шаблона с колонками таблицы данных."
-#~ msgstr "Map variables in the selected DOCX template to spreadsheet columns."
-
-#~ msgid "Нет нужного шаблона?"
-#~ msgstr "Missing a template?"
-
-#~ msgid "Нет нужной таблицы?"
-#~ msgstr "Missing a table?"
-
-#~ msgid "Схема сопоставления"
-#~ msgstr "Mapping Schema"
-
-#~ msgid "Создать схему"
-#~ msgstr "Create Schema"
-
-#~ msgid "Поиск схем"
-#~ msgstr "Search schemas"
-
-#~ msgid "Схемы сопоставления полей пока не созданы."
-#~ msgstr "No field mapping schemas created yet."
-
-#~ msgid "Создать первую схему"
-#~ msgstr "Create First Schema"
-
-#~ msgid "Не удалось автоматически определить листы файла."
-#~ msgstr "Could not automatically detect workbook sheets."
-
-#~ msgid "Если эти переменные присутствуют в шаблоне, система вычисляет их автоматически:"
-#~ msgstr "If present in the template, these variables are computed automatically:"
-
-#~ msgid "Очистить"
-#~ msgstr "Clear"
-
-#~ msgid "Колонка для"
-#~ msgstr "Column for"
-
-#~ msgid "Значение по умолчанию для"
-#~ msgstr "Default value for"
-
-#~ msgid "Повторить с этой схемой"
-#~ msgstr "Repeat with this schema"
-
-#~ msgid "Скачать ZIP архив"
-#~ msgstr "Download ZIP Archive"
-
-#~ msgid "Скачать ZIP архив пакета"
-#~ msgstr "Download batch ZIP archive"
-
-#~ msgid "Ошибок"
-#~ msgstr "Errors"
-
-#~ msgid "Конфигурация проверена и готова к генерации."
-#~ msgstr "Configuration verified and ready for generation."
-
-#, python-format
-#~ msgid "Строка #%(row)s"
-#~ msgstr "Row #%(row)s"
-
-#~ msgid "Выбрано документов:"
-#~ msgstr "Documents selected:"
-
-#~ msgid "всего записей"
-#~ msgstr "total records"
-
-#~ msgid "Фильтр записей таблицы"
-#~ msgstr "Filter table records"
-
-#~ msgid "Быстрый фильтр по показанным строкам (ФИО, номер, значение)..."
-#~ msgstr "Quick filter visible rows (name, number, value)..."
-
-#~ msgid "Показаны первые 100 строк таблицы; для всего файла включите общий флаг ниже."
-#~ msgstr "Showing the first 100 rows; toggle the full dataset switch below to process all rows."
-
-#~ msgid "Снимите галочки со строк, которые не нужно включать в пакет."
-#~ msgstr "Uncheck any rows you want to exclude from this batch."
-
-#~ msgid "Выбрать или снять все показанные строки"
-#~ msgstr "Select or deselect all visible rows"
-
-#~ msgid "Среди показанных строк нет совпадений по фильтру."
-#~ msgstr "No visible rows match your filter."
-
-#, python-format
-#~ msgid "Показаны первые 100 строк. Чтобы сформировать документы для всех %(total)s строк без ручного выбора, отметьте переключатель справа:"
-#~ msgstr "Showing the first 100 rows. To generate documents for all %(total)s rows without selecting individually, enable the switch on the right:"
-
-#, python-format
-#~ msgid "Обработать весь набор данных (%(total)s строк)"
-#~ msgstr "Process entire dataset (%(total)s rows)"
-
-#~ msgid "Валюта по умолчанию"
-#~ msgstr "Default Currency"
-
-#~ msgid "Срок хранения файлов (дней)"
-#~ msgstr "File Retention Period (Days)"
-
-#~ msgid "записей"
-#~ msgstr "records"
-
-#~ msgid "источников"
-#~ msgstr "sources"
-
-#~ msgid "Строк"
-#~ msgstr "Rows"
-
-#~ msgid "пакетов"
-#~ msgstr "batches"
-
-#~ msgid "схем"
-#~ msgstr "schemas"
-
-#~ msgid "Все типы"
-#~ msgstr "All types"

@@ -1,0 +1,7 @@
+{% if errors %}
+  <div{% if error_id %} id="{{ error_id }}"{% endif %} class="invalid-feedback d-block mt-1">
+    {% for error in errors %}
+      <div>{{ error }}</div>
+    {% endfor %}
+  </div>
+{% endif %}

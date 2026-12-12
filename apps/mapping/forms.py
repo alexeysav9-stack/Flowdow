@@ -5,13 +5,14 @@ from typing import Any
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
+from apps.core.form_a11y import AccessibleFormMixin
 from apps.core.permissions import scope_data_sources
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig
 from apps.templates_manager.models import Template, TemplateStatus
 
 
-class MappingConfigForm(forms.ModelForm):
+class MappingConfigForm(AccessibleFormMixin, forms.ModelForm):
     """Form for creating or editing the top-level MappingConfig entity."""
 
     name = forms.CharField(

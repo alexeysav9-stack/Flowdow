@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n flowdow_forms %}
 
 {% block title %}{% if is_edit %}{% trans "Редактирование пользователя" %}{% else %}{% trans "Новый пользователь" %}{% endif %}{% endblock %}
 
@@ -44,13 +44,7 @@
       </div>
 
       <div class="p-4">
-        {% if form.non_field_errors %}
-          <div class="alert alert-danger py-2 small" role="alert">
-            {% for error in form.non_field_errors %}
-              <div>{{ error }}</div>
-            {% endfor %}
-          </div>
-        {% endif %}
+        {% error_summary form %}
 
         <form method="post" novalidate>
           {% csrf_token %}
@@ -59,18 +53,14 @@
               <div class="col-md-6">
                 <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold">{% trans "Логин (username)" %} <span class="text-danger">*</span></label>
                 {{ form.username }}
-                {% for error in form.username.errors %}
-                  <div class="text-danger small mt-1">{{ error }}</div>
-                {% endfor %}
+                {% field_errors form.username %}
               </div>
             {% endif %}
 
             <div class="col-md-6">
               <label for="{{ form.email.id_for_label }}" class="form-label small fw-semibold">{% trans "Email" %} <span class="text-danger">*</span></label>
               {{ form.email }}
-              {% for error in form.email.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.email %}
             </div>
 
             <div class="col-md-6">
@@ -84,57 +74,43 @@
                 data-cap-operator="{% trans 'Управляет шаблонами и работает только со своими таблицами, правилами и пакетами; без доступа к аудиту и пользователям.' %}"
                 data-cap-viewer="{% trans 'Только просмотр типов документов и версий шаблонов; без доступа к таблицам, загрузке и генерации.' %}"
               ></div>
-              {% for error in form.role.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.role %}
             </div>
 
             <div class="col-md-6">
               <label for="{{ form.first_name.id_for_label }}" class="form-label small fw-semibold">{% trans "Имя" %}</label>
               {{ form.first_name }}
-              {% for error in form.first_name.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.first_name %}
             </div>
 
             <div class="col-md-6">
               <label for="{{ form.last_name.id_for_label }}" class="form-label small fw-semibold">{% trans "Фамилия" %}</label>
               {{ form.last_name }}
-              {% for error in form.last_name.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.last_name %}
             </div>
 
             <div class="col-md-6">
               <label for="{{ form.job_title.id_for_label }}" class="form-label small fw-semibold">{% trans "Должность" %}</label>
               {{ form.job_title }}
-              {% for error in form.job_title.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.job_title %}
             </div>
 
             <div class="col-md-6">
               <label for="{{ form.phone.id_for_label }}" class="form-label small fw-semibold">{% trans "Телефон" %}</label>
               {{ form.phone }}
-              {% for error in form.phone.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.phone %}
             </div>
 
             {% if not is_edit %}
               <div class="col-md-6">
                 <label for="{{ form.password1.id_for_label }}" class="form-label small fw-semibold">{% trans "Пароль" %} <span class="text-danger">*</span></label>
                 {{ form.password1 }}
-                {% for error in form.password1.errors %}
-                  <div class="text-danger small mt-1">{{ error }}</div>
-                {% endfor %}
+                {% field_errors form.password1 %}
               </div>
               <div class="col-md-6">
                 <label for="{{ form.password2.id_for_label }}" class="form-label small fw-semibold">{% trans "Подтверждение пароля" %} <span class="text-danger">*</span></label>
                 {{ form.password2 }}
-                {% for error in form.password2.errors %}
-                  <div class="text-danger small mt-1">{{ error }}</div>
-                {% endfor %}
+                {% field_errors form.password2 %}
               </div>
             {% endif %}
 
@@ -145,9 +121,7 @@
                   {% trans "Учётная запись активна (вход разрешён)" %}
                 </label>
               </div>
-              {% for error in form.is_active.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors form.is_active %}
             </div>
           </div>
 

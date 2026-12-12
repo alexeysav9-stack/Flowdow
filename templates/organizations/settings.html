@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% load i18n %}
+{% load i18n flowdow_forms %}
 
 {% block title %}{% trans "Настройки организации" %}{% endblock %}
 
@@ -15,16 +15,7 @@
   <div class="col-lg-8">
     <form method="post" novalidate>
       {% csrf_token %}
-      {% if org_form.non_field_errors or settings_form.non_field_errors %}
-        <div class="alert alert-danger py-2 small mb-3" role="alert">
-          {% for error in org_form.non_field_errors %}
-            <div>{{ error }}</div>
-          {% endfor %}
-          {% for error in settings_form.non_field_errors %}
-            <div>{{ error }}</div>
-          {% endfor %}
-        </div>
-      {% endif %}
+      {% error_summary org_form settings_form %}
       <div class="fd-card">
         <div class="fd-card-header">
           <h2 class="fd-card-title">
@@ -37,51 +28,37 @@
             <div class="col-md-6">
               <label for="{{ org_form.name.id_for_label }}" class="form-label small fw-semibold">{% trans "Название воркспейса" %}</label>
               {{ org_form.name }}
-              {% for error in org_form.name.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.name %}
             </div>
             <div class="col-md-6">
               <label for="{{ org_form.legal_name.id_for_label }}" class="form-label small fw-semibold">{% trans "Юридическое наименование" %}</label>
               {{ org_form.legal_name }}
-              {% for error in org_form.legal_name.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.legal_name %}
             </div>
             <div class="col-md-6">
               <label for="{{ org_form.tax_id.id_for_label }}" class="form-label small fw-semibold">{% trans "ИНН / ОГРН / Рег. номер" %}</label>
               {{ org_form.tax_id }}
-              {% for error in org_form.tax_id.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.tax_id %}
             </div>
             <div class="col-md-6">
               <label for="{{ org_form.email.id_for_label }}" class="form-label small fw-semibold">{% trans "Контактный Email" %}</label>
               {{ org_form.email }}
-              {% for error in org_form.email.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.email %}
             </div>
             <div class="col-md-6">
               <label for="{{ org_form.phone.id_for_label }}" class="form-label small fw-semibold">{% trans "Телефон" %}</label>
               {{ org_form.phone }}
-              {% for error in org_form.phone.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.phone %}
             </div>
             <div class="col-md-6">
               <label for="{{ org_form.website.id_for_label }}" class="form-label small fw-semibold">{% trans "Веб-сайт" %}</label>
               {{ org_form.website }}
-              {% for error in org_form.website.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.website %}
             </div>
             <div class="col-12">
               <label for="{{ org_form.address.id_for_label }}" class="form-label small fw-semibold">{% trans "Юридический адрес" %}</label>
               {{ org_form.address }}
-              {% for error in org_form.address.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors org_form.address %}
             </div>
           </div>
         </div>
@@ -99,9 +76,7 @@
             <div class="col-md-5">
               <label for="{{ settings_form.default_date_format.id_for_label }}" class="form-label small fw-semibold">{% trans "Формат даты" %}</label>
               {{ settings_form.default_date_format }}
-              {% for error in settings_form.default_date_format.errors %}
-                <div class="text-danger small mt-1">{{ error }}</div>
-              {% endfor %}
+              {% field_errors settings_form.default_date_format %}
               <div
                 id="dateFormatPreviewHelp"
                 class="form-text small"

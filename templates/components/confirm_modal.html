@@ -22,7 +22,7 @@
         <p class="text-muted small mb-0 d-none" id="sharedConfirmModalDetail"></p>
       </div>
       <div class="modal-footer bg-light">
-        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">{% trans "Отмена" %}</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" id="sharedConfirmModalCancelBtn" data-bs-dismiss="modal" data-modal-initial-focus="true">{% trans "Отмена" %}</button>
         <form method="post" action="" id="sharedConfirmModalForm" class="d-inline">
           {% csrf_token %}
           <input type="hidden" name="next" id="sharedConfirmModalNext" value="">
