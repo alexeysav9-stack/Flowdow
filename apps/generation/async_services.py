@@ -237,6 +237,12 @@ class BatchLaunchService:
     @classmethod
     def _dispatch_worker(cls, queued: Lease) -> None:
         try:
+            if not queued.refresh_pending():
+                logger.info(
+                    "Queued generation batch #%s is no longer pending; skipping dispatch",
+                    queued.batch_id,
+                )
+                return
             with _ACTIVE_LOCK:
                 heartbeat.watch(queued)
                 _ACTIVE_FUTURES[queued.batch_id] = _EXECUTOR.submit(

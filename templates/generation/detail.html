@@ -247,8 +247,8 @@
 {% endif %}
 
 <!-- Metric KPI Cards -->
-<div class="row g-3 mb-4">
-  <div class="col-sm-6 col-md-3">
+<div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+  <div class="col">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-primary-subtle text-primary-emphasis">
         <i class="bi bi-layers" aria-hidden="true"></i>
@@ -260,7 +260,7 @@
     </div>
   </div>
 
-  <div class="col-sm-6 col-md-3">
+  <div class="col">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-success-subtle text-success-emphasis">
         <i class="bi bi-check2-circle" aria-hidden="true"></i>
@@ -272,7 +272,7 @@
     </div>
   </div>
 
-  <div class="col-sm-6 col-md-3">
+  <div class="col">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon {% if batch.failed_records > 0 %}bg-danger-subtle text-danger-emphasis{% else %}bg-secondary-subtle text-secondary-emphasis{% endif %}">
         <i class="bi bi-exclamation-circle" aria-hidden="true"></i>
@@ -284,7 +284,7 @@
     </div>
   </div>
 
-  <div class="col-sm-6 col-md-3">
+  <div class="col">
     <div class="fd-stat-card d-flex align-items-center gap-3">
       <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
         <i class="bi bi-hourglass-split" aria-hidden="true"></i>
@@ -292,6 +292,18 @@
       <div>
         <div class="fd-stat-number">{{ batch.unprocessed_records }}</div>
         <div class="fd-stat-label">{% trans "Необработанные строки" %}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col">
+    <div class="fd-stat-card d-flex align-items-center gap-3">
+      <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
+        <i class="bi bi-percent" aria-hidden="true"></i>
+      </div>
+      <div>
+        <div class="fd-stat-number">{{ batch.success_rate_percent }}%</div>
+        <div class="fd-stat-label">{% trans "Успешность пакета" %}</div>
       </div>
     </div>
   </div>

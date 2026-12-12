@@ -677,6 +677,104 @@ def test_ux06_parallel_intent_race_postgresql(standard_user, settings, tmp_path)
     assert GenerationBatch.objects.get(pk=batch_id).successful_records == 4
 
 
+@pytest.mark.django_db(transaction=True)
+def test_ux06_parallel_http_post_race_and_replay_postgresql(
+    client, standard_user, settings, tmp_path
+):
+    """UX-06 (PostgreSQL HTTP): Concurrent wizard POSTs, replay, tamper, and new launch."""
+    if connection.vendor != "postgresql":
+        pytest.skip("PostgreSQL HTTP concurrency test requires PostgreSQL backend")
+
+    from concurrent.futures import ThreadPoolExecutor
+
+    from django.db import connections
+    from django.test import Client
+
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    settings.FLOWDOW_GENERATION_EAGER = False
+    _tpl, source, mapping = _create_four_of_five_fixture(standard_user)
+    valid_records = list(source.records.exclude(row_number=4).order_by("row_number"))
+    record_ids = [str(r.pk) for r in valid_records]
+
+    client.force_login(standard_user)
+    wiz = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    session_key = client.session.session_key
+    payload = {
+        "mapping_id": mapping.pk,
+        "draft": wiz.context["draft_id"],
+        "page_token": wiz.context["page_token"],
+        "intent_token": wiz.context["intent_token"],
+        "record_ids": record_ids,
+        "action": "launch",
+    }
+    barrier = threading.Barrier(2)
+
+    def _http_post():
+        worker_client = Client(HTTP_HOST="127.0.0.1")
+        worker_client.cookies["sessionid"] = session_key
+        try:
+            barrier.wait(timeout=10)
+            resp = worker_client.post(reverse("generation:wizard"), payload, follow=False)
+            return resp.status_code, resp.get("Location", "")
+        finally:
+            connections.close_all()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        results = [f.result(timeout=15) for f in [pool.submit(_http_post) for _ in range(2)]]
+
+    assert all(code == 302 for code, _loc in results), results
+    assert len({loc for _code, loc in results}) == 1, results
+    assert GenerationBatch.objects.count() == 1
+    first_batch = GenerationBatch.objects.get()
+    assert results[0][1] == reverse("generation:detail", args=[first_batch.pk])
+
+    BatchLaunchService.wait_for_batch(first_batch.pk, timeout=15)
+    first_batch.refresh_from_db()
+    assert first_batch.status == BatchStatus.COMPLETED
+    assert first_batch.successful_records == 4
+    with zipfile.ZipFile(first_batch.output_file.path, "r") as zf1:
+        assert len(zf1.namelist()) == 4
+
+    # Lost response replay even after winning request cleaned up the draft
+    replay = client.post(reverse("generation:wizard"), payload, follow=False)
+    assert replay.status_code == 302
+    assert replay.get("Location", "") == reverse("generation:detail", args=[first_batch.pk])
+    assert GenerationBatch.objects.count() == 1
+
+    # Altered composition with the same intent_token is rejected cleanly
+    tampered = client.post(
+        reverse("generation:wizard"),
+        {**payload, "record_ids": [record_ids[0]]},
+        follow=True,
+    )
+    assert GenerationBatch.objects.count() == 1
+    assert "Состав или условия запуска изменились" in tampered.content.decode("utf-8")
+
+    # Intentional new launch creates a second batch and second ZIP
+    wiz2 = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    second_resp = client.post(
+        reverse("generation:wizard"),
+        {
+            "mapping_id": mapping.pk,
+            "draft": wiz2.context["draft_id"],
+            "page_token": wiz2.context["page_token"],
+            "intent_token": wiz2.context["intent_token"],
+            "record_ids": record_ids,
+            "action": "launch",
+        },
+        follow=False,
+    )
+    assert second_resp.status_code == 302
+    assert GenerationBatch.objects.count() == 2
+    second_batch = GenerationBatch.objects.exclude(pk=first_batch.pk).get()
+    BatchLaunchService.wait_for_batch(second_batch.pk, timeout=15)
+    second_batch.refresh_from_db()
+    assert second_batch.status == BatchStatus.COMPLETED
+    assert second_batch.successful_records == 4
+    with zipfile.ZipFile(second_batch.output_file.path, "r") as zf2:
+        assert len(zf2.namelist()) == 4
+
+
 @pytest.mark.django_db
 def test_ux06_stale_processing_recovery_marks_only_pre_boot_batches(admin_user):
     """Stranded PROCESSING batches from prior boot become FAILED; fresh batches stay PROCESSING."""

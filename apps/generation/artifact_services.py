@@ -41,7 +41,7 @@ def discard_unpublished(batch_id: int, files: list[FieldFile]) -> None:
         )
         return
     for field in files:
-        if field.name not in published:
+        if field.name and field.name not in published:
             delete_storage_file(field.storage, field.name)
 
 
@@ -69,6 +69,12 @@ def clean_interrupted_attempt(batch_id: int, attempt: UUID) -> None:
                     delete_storage_file(storage, name)
         except FileNotFoundError:
             pass
+        except NotImplementedError:
+            logger.info(
+                "Storage backend %s does not implement listdir(); skipping sweep for batch #%s",
+                type(storage).__name__,
+                batch_id,
+            )
         except Exception:
             logger.warning(
                 "Cannot collect interrupted batch #%s artifacts", batch_id, exc_info=True

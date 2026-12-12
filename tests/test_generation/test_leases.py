@@ -1,5 +1,6 @@
 """Fence late writes, including Storage writes outside the database transaction."""
 
+import logging
 from datetime import timedelta
 from pathlib import Path
 from threading import Barrier, Event
@@ -7,7 +8,8 @@ from time import monotonic
 from uuid import uuid4
 
 import pytest
-from django.db import transaction
+from django.core.files.storage import FileSystemStorage
+from django.db import OperationalError, transaction
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
@@ -271,3 +273,139 @@ def test_recovery_only_removes_unpublished_files_from_interrupted_attempt(
         assert list(directory.iterdir()) == [directory / "linked.docx"]
     finally:
         release.set()
+
+
+def test_long_outer_atomic_past_lease_duration_runs_on_commit(launch, settings):
+    settings.FLOWDOW_GENERATION_LEASE_SECONDS = 0.2
+    settings.FLOWDOW_GENERATION_HEARTBEAT_SECONDS = 0.05
+
+    with transaction.atomic():
+        batch = launch()
+        assert batch.status == BatchStatus.PENDING
+        Event().wait(0.35)
+
+    BatchLaunchService.wait_for_batch(batch.pk, timeout=15)
+    batch.refresh_from_db()
+    assert batch.status == BatchStatus.COMPLETED
+    assert batch.successful_records == 2
+    assert batch.documents.count() == 2
+
+
+def test_dispatch_skips_when_recovery_already_failed_queued_batch(launch):
+    with transaction.atomic():
+        batch = launch()
+        queued = Lease.from_batch(batch)
+        transaction.set_rollback(True)
+
+    # Re-create an expired PENDING batch without running _dispatch_worker via on_commit.
+    with transaction.atomic():
+        fresh = launch()
+        queued = Lease.from_batch(fresh)
+        GenerationBatch.objects.filter(pk=fresh.pk).update(
+            lease_expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        assert BatchLaunchService.recover_stale_batches() == 1
+        # Simulate delayed on_commit dispatch after recovery already intervened.
+        BatchLaunchService._dispatch_worker(queued)
+        fresh.refresh_from_db()
+        assert fresh.status == BatchStatus.FAILED
+
+
+def test_lost_commit_acknowledgement_on_chunk_flush_keeps_committed_docs(launch, monkeypatch):
+    from apps.generation import pipeline_services
+
+    monkeypatch.setattr(DocumentGenerationService, "GENERATED_DOCS_BULK_CHUNK_SIZE", 1)
+    real_flush = pipeline_services._flush
+
+    def lost_flush_ack(batch, lease, docs):
+        snapshot = list(docs)
+        real_flush(batch, lease, docs)
+        docs.extend(snapshot)
+        raise OperationalError("lost chunk flush commit acknowledgement")
+
+    monkeypatch.setattr(pipeline_services, "_flush", lost_flush_ack)
+    batch = launch()
+    BatchLaunchService.wait_for_batch(batch.pk, timeout=15)
+    batch.refresh_from_db()
+    assert batch.status == BatchStatus.FAILED
+    assert batch.documents.count() == 1
+    assert batch.successful_records == 1
+    committed_doc = batch.documents.get()
+    assert Path(committed_doc.file.path).is_file()
+
+
+def test_discard_unpublished_retains_files_when_db_check_fails(launch, monkeypatch):
+    from apps.generation import artifact_services
+
+    real_publish = Lease.publish
+
+    def lost_publish_ack(self, batch):
+        real_publish(self, batch)
+        raise OperationalError("lost publish commit acknowledgement")
+
+    def db_down(*args, **kwargs):
+        raise OperationalError("DB unreachable during cleanup check")
+
+    monkeypatch.setattr(Lease, "publish", lost_publish_ack)
+    monkeypatch.setattr(GeneratedDocument.objects, "filter", db_down)
+    batch = launch()
+    BatchLaunchService.wait_for_batch(batch.pk, timeout=15)
+    monkeypatch.undo()
+    batch.refresh_from_db()
+    assert batch.status == BatchStatus.COMPLETED
+    assert batch.documents.count() == 2
+    docs = list(batch.documents.all())
+    assert Path(batch.output_file.path).is_file()
+    assert all(Path(doc.file.path).is_file() for doc in docs)
+
+    monkeypatch.setattr(GeneratedDocument.objects, "filter", db_down)
+    artifact_services.discard_unpublished(
+        batch.pk, [batch.output_file, *(doc.file for doc in docs)]
+    )
+    assert Path(batch.output_file.path).is_file()
+    assert all(Path(doc.file.path).is_file() for doc in docs)
+
+
+def test_recovery_handles_storage_without_listdir(
+    admin_user, settings, tmp_path, monkeypatch, caplog
+):
+    class NoListdirStorage(FileSystemStorage):
+        def listdir(self, path):
+            raise NotImplementedError("Object storage without listdir")
+
+    settings.FLOWDOW_GENERATION_EAGER = False
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    storage = NoListdirStorage(location=str(tmp_path / "media"))
+    doc_field = GeneratedDocument._meta.get_field("file")
+    batch_field = GenerationBatch._meta.get_field("output_file")
+    monkeypatch.setattr(doc_field, "storage", storage)
+    monkeypatch.setattr(batch_field, "storage", storage)
+
+    mapping = create_mapping(admin_user, row_count=2)
+    entered, release = Event(), Event()
+
+    def pause(batch_id):
+        entered.set()
+        assert release.wait(10)
+
+    monkeypatch.setattr(BatchLaunchService, "_before_worker_execute", staticmethod(pause))
+    try:
+        batch = BatchLaunchService.launch_with_intent(
+            mapping_config=mapping,
+            data_records=mapping.data_source.records.all(),
+            user=admin_user,
+        ).batch
+        assert entered.wait(10)
+        GenerationBatch.objects.filter(pk=batch.pk).update(
+            lease_expires_at=timezone.now() - timedelta(seconds=1)
+        )
+        with caplog.at_level(logging.INFO):
+            assert BatchLaunchService.recover_stale_batches() == 1
+        assert "Cannot collect interrupted batch" not in caplog.text
+        assert "does not implement listdir()" in caplog.text
+        assert AuditLog.objects.filter(
+            action="GENERATION_BATCH_INTERRUPTED", resource_id=str(batch.pk)
+        ).exists()
+    finally:
+        release.set()
+        BatchLaunchService.wait_for_batch(batch.pk, timeout=15)

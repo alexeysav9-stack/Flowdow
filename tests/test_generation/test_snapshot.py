@@ -4,15 +4,21 @@ from concurrent.futures import ThreadPoolExecutor
 from threading import Event
 
 import pytest
+from django.contrib.auth import get_user_model
+from django.core.exceptions import PermissionDenied
 from django.db import connection, connections, transaction
 from django.test import Client
 from django.urls import reverse
 
+from apps.accounts.models import UserRole
+from apps.data_sources.services import DataSourceService
+from apps.generation.async_services import BatchLaunchService
 from apps.generation.models import BatchStatus, GenerationBatch
+from apps.generation.services import DocumentGenerationService
 from apps.mapping.services import MappingService
 from apps.templates_manager.models import TemplateStatus
 from apps.templates_manager.services import TemplateService
-from tests.conftest import make_docx_bytes, make_uploaded_docx
+from tests.conftest import make_docx_bytes, make_uploaded_csv, make_uploaded_docx
 from tests.test_generation.test_stabilization import (
     EXPECTED_TEXTS,
     _downloaded_texts,
@@ -364,3 +370,102 @@ def test_concurrent_mapping_edit_and_confirmation_do_not_mix_rule_versions(
         "Участники / Испытуемый 001",
         "Участники / Испытуемый 002",
     ]
+
+
+@pytest.mark.parametrize("change", ["disable", "demote"])
+def test_direct_calls_reject_stale_disabled_user_object(standard_user, settings, change):
+    settings.FLOWDOW_GENERATION_EAGER = True
+    mapping = create_mapping(standard_user, row_count=2)
+    records = list(mapping.data_source.records.order_by("row_number"))
+    stale_user = get_user_model().objects.get(pk=standard_user.pk)
+    assert stale_user.is_active is True
+
+    if change == "disable":
+        get_user_model().objects.filter(pk=standard_user.pk).update(is_active=False)
+    else:
+        get_user_model().objects.filter(pk=standard_user.pk).update(role=UserRole.VIEWER)
+
+    with pytest.raises(PermissionDenied):
+        DocumentGenerationService.generate_batch(mapping, records, user=stale_user)
+
+    with pytest.raises(PermissionDenied):
+        BatchLaunchService.launch_with_intent(
+            mapping_config=mapping,
+            data_records=records,
+            user=stale_user,
+        )
+
+    assert not GenerationBatch.objects.exists()
+
+
+def test_legacy_post_rejects_incomplete_record_ids_without_truncating(client, admin_user, settings):
+    settings.FLOWDOW_GENERATION_EAGER = True
+    mapping = create_mapping(admin_user, row_count=3)
+    foreign_source = DataSourceService.create_data_source(
+        name="Сторонняя таблица",
+        uploaded_file=make_uploaded_csv("foreign.csv", [["Имя"], ["Чужой 1"]]),
+        user=admin_user,
+    )
+    foreign_id = foreign_source.records.values_list("pk", flat=True).get()
+    ids = list(mapping.data_source.records.order_by("row_number").values_list("pk", flat=True))
+    deleted_id = ids[2]
+    mapping.data_source.records.filter(pk=deleted_id).delete()
+
+    client.force_login(admin_user)
+    wizard_url = reverse("generation:wizard")
+    for bad_ids in (
+        [ids[0], deleted_id],
+        [ids[0], foreign_id],
+        [ids[0], ids[0]],
+        [ids[0], "invalid"],
+    ):
+        response = client.post(
+            wizard_url,
+            {"mapping_id": mapping.pk, "record_ids": [str(item) for item in bad_ids]},
+            follow=True,
+        )
+        assert response.status_code == 200
+        assert not GenerationBatch.objects.exists()
+
+    ok_response = client.post(
+        wizard_url,
+        {"mapping_id": mapping.pk, "record_ids": [str(ids[0]), str(ids[1])]},
+        follow=False,
+    )
+    assert ok_response.status_code == 302
+    batch = GenerationBatch.objects.get()
+    assert batch.total_records == batch.successful_records == 2
+
+
+def test_worker_reads_501_plus_rows_during_active_heartbeat(
+    client, admin_user, settings, monkeypatch
+):
+    settings.FLOWDOW_GENERATION_EAGER = False
+    settings.FLOWDOW_GENERATION_LEASE_SECONDS = 0.6
+    settings.FLOWDOW_GENERATION_HEARTBEAT_SECONDS = 0.02
+    mapping = create_mapping(admin_user, row_count=505)
+    render_one = DocumentGenerationService.generate_single_document
+
+    def slow_boundary_render(*args, **kwargs):
+        row = kwargs.get("data_record")
+        if row is not None and row.row_number in (1, 501):
+            Event().wait(0.08)
+        return render_one(*args, **kwargs)
+
+    monkeypatch.setattr(DocumentGenerationService, "generate_single_document", slow_boundary_render)
+
+    client.force_login(admin_user)
+    page = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    selected = post_selection(client, page, action="select_all")
+    assert selected.context["selected_count"] == 505
+
+    batch = _launch_selected(client, mapping, selected)
+    BatchLaunchService.wait_for_batch(batch.pk, timeout=60)
+    batch.refresh_from_db()
+    assert batch.status == BatchStatus.COMPLETED
+    assert batch.total_records == 505
+    assert batch.successful_records == 505
+    assert batch.failed_records == 0
+    assert batch.documents.count() == 505
+    assert batch.heartbeat_at is not None and batch.started_at is not None
+    assert batch.heartbeat_at > batch.started_at

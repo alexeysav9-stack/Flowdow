@@ -67,6 +67,17 @@ class Lease:
             lease_expires_at__gt=DatabaseTime(),
         )
 
+    def refresh_pending(self) -> bool:
+        """Re-arms a queued PENDING lease after commit if recovery has not intervened."""
+        return bool(
+            GenerationBatch.objects.filter(
+                pk=self.batch_id,
+                status=BatchStatus.PENDING,
+                lease_owner=self.owner,
+                attempt_id=None,
+            ).update(updated_at=DatabaseTime(), **renewal())
+        )
+
     def acquire(self) -> "Lease":
         attempt = uuid4()
         if self.attempt_id or not self.owned().update(
@@ -94,6 +105,7 @@ class Lease:
             successful_records=batch.successful_records,
             failed_records=batch.failed_records,
             updated_at=DatabaseTime(),
+            **renewal(),
         ):
             raise LostLease
 

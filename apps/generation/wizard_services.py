@@ -92,15 +92,21 @@ def confirm_launch(
         records = selection.records_for_launch()
     else:
         records = get_legacy_launch_records(mapping, checked_ids, select_all=select_all)
-    claim = BatchLaunchService.launch_with_intent(
-        mapping_config=mapping,
-        data_records=records,
-        user=user,
-        intent_id=intent_id,
-        request_fingerprint=fingerprint,
-        expected_digest=expected,
-        allow_partial=selection is None or confirm_partial,
-    )
+    try:
+        claim = BatchLaunchService.launch_with_intent(
+            mapping_config=mapping,
+            data_records=records,
+            user=user,
+            intent_id=intent_id,
+            request_fingerprint=fingerprint,
+            expected_digest=expected,
+            allow_partial=selection is None or confirm_partial,
+        )
+    except GenerationValidationError:
+        if intent_id and GenerationBatch.objects.filter(launch_intent=intent_id).exists():
+            # Another concurrent request already claimed this intent and owns the session draft.
+            session.modified = False
+        raise
     batch = claim.batch
     if not claim.created:
         # A concurrent request already saved the authoritative session.

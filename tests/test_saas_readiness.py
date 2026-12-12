@@ -184,7 +184,7 @@ def test_end_to_end_workflow_with_non_filesystem_storage(
         res = client.get(url)
         assert res.status_code == 200
         assert res["X-Content-Type-Options"] == "nosniff"
-        res.close()
+        assert b"".join(res.streaming_content)
 
     # 6. Delete removes object via Storage.delete()
     ds_name = ds_csv.file.name
