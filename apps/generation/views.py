@@ -33,7 +33,16 @@ from apps.generation.forms import (
     WizardMappingForm,
     WizardSelectionForm,
 )
-from apps.generation.models import BatchStatus, GeneratedDocument, GenerationBatch
+from apps.generation.models import (
+    BatchStatus,
+    GeneratedDocument,
+    GenerationBatch,
+    GenerationDocumentStatus,
+)
+from apps.generation.preflight_services import (
+    format_launch_button_label,
+    format_record_identifier_display,
+)
 from apps.generation.retry_services import BatchRestoreError, BatchRetryService
 from apps.generation.selection_services import WizardSelection, get_legacy_launch_records
 from apps.generation.services import (
@@ -44,7 +53,7 @@ from apps.generation.services import (
     sanitize_filename,
 )
 from apps.mapping.models import MappingConfig
-from apps.mapping.services import MappingValidationService
+from apps.mapping.services import MappingService, MappingValidationService
 
 logger = logging.getLogger(__name__)
 
@@ -89,10 +98,16 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
         mappings = MappingValidationService.attach_readiness_statuses(
             scope_mapping_configs(self._mapping_queryset(), request.user).order_by("-created_at")
         )
+        prefill_mapping_url = (
+            reverse("mapping:create")
+            if mappings
+            else MappingService.build_prefill_mapping_url(request.user)
+        )
         context = {
             "title": _("Мастер генерации документов"),
             "active_nav": "generation_wizard",
             "mappings": mappings,
+            "prefill_mapping_url": prefill_mapping_url,
         }
         form = WizardMappingForm(request.GET)
         if form.is_valid():
@@ -202,6 +217,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             "intent_token": intent_token,
             "restore_context": selection.restore_context,
             "max_search_length": MAX_SEARCH_LENGTH,
+            "launch_button_label": format_launch_button_label(page_ctx["selected_count"]),
         }
 
     def _update_selection(self, request: HttpRequest, mapping: MappingConfig) -> HttpResponse:
@@ -449,6 +465,21 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
         batch_outcome = DocumentGenerationService.describe_batch_outcome(
             batch, verify_zip_contents=is_terminal
         )
+        single_success_doc = None
+        if batch_outcome.zip_document_count == 1:
+            single_success_doc = (
+                batch.documents.filter(status=GenerationDocumentStatus.SUCCESS)
+                .exclude(file="")
+                .only("id", "file")
+                .first()
+            )
+        for doc in page_obj.object_list:
+            row_num = doc.data_record.row_number if doc.data_record_id else None
+            display_id, show_badge = format_record_identifier_display(
+                doc.record_identifier, row_num
+            )
+            doc.display_identifier = display_id
+            doc.show_row_badge = show_badge
         restore_mode = request.GET.get("restore_mode", "").strip()
         if restore_mode not in ("all", "failed"):
             restore_mode = ""
@@ -470,6 +501,7 @@ class GenerationDetailView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 "active_nav": "generation",
                 "batch": batch,
                 "batch_outcome": batch_outcome,
+                "single_success_doc": single_success_doc,
                 "documents": page_obj,
                 "page_obj": page_obj,
                 "errors_only": errors_only,

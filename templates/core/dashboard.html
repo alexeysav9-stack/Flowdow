@@ -71,7 +71,7 @@
         </div>
         <div>
           <div class="fd-stat-number">{{ total_data_sources }}</div>
-          <div class="fd-stat-label">{% trans "Источники данных" %}</div>
+          <div class="fd-stat-label">{% trans "Таблицы" %}</div>
         </div>
       </a>
     </div>
@@ -92,24 +92,45 @@
   {% endif %}
 </div>
 
-<!-- Guided Workflow Onboarding (for operational users until workflow is ready) -->
-{% if user_permissions.is_operational and not onboarding.is_ready %}
-  <div class="fd-card mb-4">
+<!-- Guided Workflow Onboarding (visible until the first clean completed batch) -->
+{% if onboarding.show %}
+  <div id="firstRunOnboardingCard" class="fd-card mb-4">
     <div class="fd-card-header">
       <h2 class="fd-card-title">
         <i class="bi bi-signpost-split text-primary" aria-hidden="true"></i>
         <span>{% trans "Быстрый старт: от шаблона до готовых документов" %}</span>
       </h2>
       <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">
-        {% trans "Пошаговая подготовка" %}
+        {% trans "Первый маршрут" %}
       </span>
     </div>
     <div class="p-3">
+      {% if onboarding.primary_action %}
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 p-3 mb-3 rounded border bg-light-subtle">
+          <div class="min-w-0">
+            <div class="fw-semibold text-dark small mb-1">{% trans "Следующий шаг" %}</div>
+            <div class="text-muted small">{{ onboarding.primary_action.title }}</div>
+            {% if onboarding.latest_failed_batch %}
+              <div class="mt-2 small">
+                <a href="{% url 'generation:detail' onboarding.latest_failed_batch.pk %}" class="text-danger-emphasis text-decoration-none fw-medium">
+                  <i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>
+                  {% blocktrans with batch_id=onboarding.latest_failed_batch.pk %}Последний пакет #{{ batch_id }} завершился с ошибками — открыть детали и повтор{% endblocktrans %}
+                </a>
+              </div>
+            {% endif %}
+          </div>
+          <a id="onboardingPrimaryCta" href="{{ onboarding.primary_action.url }}" class="btn btn-primary flex-shrink-0 d-inline-flex align-items-center gap-2">
+            <i class="bi {{ onboarding.primary_action.icon }}" aria-hidden="true"></i>
+            <span>{{ onboarding.primary_action.label }}</span>
+          </a>
+        </div>
+      {% endif %}
+
       <div class="fd-checklist">
         <div class="fd-check-step {% if onboarding.has_templates %}is-complete{% endif %}">
           <div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-              <span class="fw-semibold small">1. {% trans "DOCX-шаблон" %}</span>
+              <span class="fw-semibold small">1. {% trans "Шаблон DOCX" %}</span>
               {% if onboarding.has_templates %}
                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "Готово" %}</span>
               {% else %}
@@ -118,15 +139,19 @@
             </div>
             <p class="text-muted fd-text-xs mb-0">{% trans "Загрузите Word-файл с переменными вида {{ full_name }}." %}</p>
           </div>
-          <a href="{% url 'templates_manager:list' %}" class="btn btn-sm {% if onboarding.has_templates %}btn-outline-success{% else %}btn-primary{% endif %}">
-            {% if onboarding.has_templates %}{% trans "Управление шаблонами" %}{% else %}{% trans "Загрузить шаблон" %}{% endif %}
-          </a>
+          {% if user_permissions.can_manage_documents %}
+            <a href="{{ onboarding.step_template_url }}" class="btn btn-sm {% if onboarding.has_templates %}btn-outline-success{% else %}btn-outline-secondary{% endif %}">
+              {% if onboarding.has_templates %}{% trans "Управление шаблонами" %}{% else %}{% trans "Загрузить шаблон" %}{% endif %}
+            </a>
+          {% else %}
+            <a href="{% url 'templates_manager:list' %}" class="btn btn-sm btn-outline-secondary">{% trans "Шаблоны" %}</a>
+          {% endif %}
         </div>
 
         <div class="fd-check-step {% if onboarding.has_data_sources %}is-complete{% endif %}">
           <div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-              <span class="fw-semibold small">2. {% trans "Таблица данных" %}</span>
+              <span class="fw-semibold small">2. {% trans "Таблица" %}</span>
               {% if onboarding.has_data_sources %}
                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "Готово" %}</span>
               {% else %}
@@ -135,43 +160,57 @@
             </div>
             <p class="text-muted fd-text-xs mb-0">{% trans "Импортируйте файл CSV или Excel (.xlsx) со строками." %}</p>
           </div>
-          <a href="{% url 'data_sources:upload' %}" class="btn btn-sm {% if onboarding.has_data_sources %}btn-outline-success{% else %}btn-primary{% endif %}">
-            {% if onboarding.has_data_sources %}{% trans "Открыть таблицы" %}{% else %}{% trans "Загрузить таблицу" %}{% endif %}
-          </a>
+          {% if user_permissions.can_manage_data_sources %}
+            <a href="{{ onboarding.step_source_url }}" class="btn btn-sm {% if onboarding.has_data_sources %}btn-outline-success{% else %}btn-outline-secondary{% endif %}">
+              {% if onboarding.has_data_sources %}{% trans "Открыть таблицы" %}{% else %}{% trans "Загрузить таблицу" %}{% endif %}
+            </a>
+          {% else %}
+            <span class="text-muted fd-text-xs">{% trans "Недоступно для вашей роли" %}</span>
+          {% endif %}
         </div>
 
-        <div class="fd-check-step {% if onboarding.has_mappings %}is-complete{% endif %}">
+        <div class="fd-check-step {% if onboarding.has_valid_mapping %}is-complete{% endif %}">
           <div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
-              <span class="fw-semibold small">3. {% trans "Связи полей" %}</span>
-              {% if onboarding.has_mappings %}
+              <span class="fw-semibold small">3. {% trans "Правила заполнения" %}</span>
+              {% if onboarding.has_valid_mapping %}
                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "Готово" %}</span>
               {% else %}
                 <span class="badge bg-light text-dark border">{% trans "Ожидает" %}</span>
               {% endif %}
             </div>
-            <p class="text-muted fd-text-xs mb-0">{% trans "Свяжите переменные шаблона с колонками таблицы." %}</p>
+            <p class="text-muted fd-text-xs mb-0">{% trans "Свяжите переменные шаблона со столбцами таблицы." %}</p>
           </div>
-          <a href="{% url 'mapping:create' %}" class="btn btn-sm {% if onboarding.has_mappings %}btn-outline-success{% else %}btn-outline-primary{% endif %}">
-            {% if onboarding.has_mappings %}{% trans "Настроить ещё" %}{% else %}{% trans "Настроить сопоставление" %}{% endif %}
-          </a>
+          {% if user_permissions.can_manage_mappings %}
+            <a href="{{ onboarding.step_mapping_url }}" class="btn btn-sm {% if onboarding.has_valid_mapping %}btn-outline-success{% else %}btn-outline-secondary{% endif %}">
+              {% if onboarding.has_valid_mapping %}{% trans "Правила заполнения" %}{% else %}{% trans "Связать поля" %}{% endif %}
+            </a>
+          {% else %}
+            <span class="text-muted fd-text-xs">{% trans "Недоступно для вашей роли" %}</span>
+          {% endif %}
         </div>
 
-        <div class="fd-check-step {% if onboarding.has_batches %}is-complete{% endif %}">
+        <div class="fd-check-step {% if onboarding.has_clean_batch %}is-complete{% endif %}">
           <div>
             <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
               <span class="fw-semibold small">4. {% trans "Готовые файлы" %}</span>
-              {% if onboarding.has_batches %}
+              {% if onboarding.has_clean_batch %}
                 <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "Готово" %}</span>
+              {% elif onboarding.has_failed_batches %}
+                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{% trans "Есть ошибки" %}</span>
               {% else %}
                 <span class="badge bg-light text-dark border">{% trans "Финал" %}</span>
               {% endif %}
             </div>
-            <p class="text-muted fd-text-xs mb-0">{% trans "Выберите строки таблицы и скачайте пакет DOCX или ZIP." %}</p>
+            <p class="text-muted fd-text-xs mb-0">{% trans "Выберите строки таблицы и скачайте документ Word или архив ZIP." %}</p>
           </div>
-          <a href="{% url 'generation:wizard' %}" class="btn btn-sm btn-outline-primary">
-            {% trans "Открыть мастер" %}
-          </a>
+          {% if user_permissions.can_generate_documents %}
+            <a href="{{ onboarding.step_wizard_url }}" class="btn btn-sm btn-outline-secondary">
+              {% if onboarding.has_valid_mapping %}{% trans "Перейти к выбору строк" %}{% else %}{% trans "Открыть мастер" %}{% endif %}
+            </a>
+          {% else %}
+            <span class="text-muted fd-text-xs">{% trans "Недоступно для вашей роли" %}</span>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -184,9 +223,9 @@
     <div class="fd-card-header">
       <h2 class="fd-card-title">
         <i class="bi bi-lightning-charge text-primary" aria-hidden="true"></i>
-        <span>{% trans "Быстрый запуск по готовым схемам" %}</span>
+        <span>{% trans "Быстрый запуск по готовым правилам" %}</span>
       </h2>
-      <a href="{% url 'mapping:list' %}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0">{% trans "Все схемы" %}</a>
+      <a href="{% url 'mapping:list' %}" class="btn btn-sm btn-outline-secondary text-nowrap flex-shrink-0">{% trans "Все правила" %}</a>
     </div>
     <div class="p-3">
       <div class="row g-3">
@@ -219,10 +258,10 @@
                   </a>
                 {% else %}
                   <a href="{% url 'generation:wizard' %}?mapping_id={{ m.pk }}" class="btn btn-primary btn-sm flex-grow-1">
-                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>{% trans "Сформировать" %}
+                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>{% trans "Перейти к выбору строк" %}
                   </a>
                 {% endif %}
-                <a href="{% url 'mapping:edit' m.pk %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Редактировать схему' %}" aria-label="{% trans 'Редактировать схему' %} {{ m.name }}">
+                <a href="{% url 'mapping:edit' m.pk %}" class="btn btn-outline-secondary btn-sm" title="{% trans 'Изменить правила заполнения' %}" aria-label="{% trans 'Изменить правила заполнения' %} {{ m.name }}">
                   <i class="bi bi-pencil" aria-hidden="true"></i>
                 </a>
               </div>
@@ -332,9 +371,9 @@
               <li class="d-flex align-items-start gap-2 mb-3 pb-2 border-bottom">
                 <i class="bi bi-dot fs-4 text-primary" aria-hidden="true"></i>
                 <div class="min-w-0">
-                  <div class="fd-text-xs font-monospace fw-semibold text-dark text-break">{{ log.action }}</div>
+                  <div class="fd-text-xs fw-semibold text-dark text-break">{{ log.action_label|default:log.action }}</div>
                   <div class="text-muted small fd-text-xs">
-                    {{ log.user.username|default:_("Система") }} &bull; {% blocktrans with elapsed=log.created_at|timesince %}{{ elapsed }} назад{% endblocktrans %}
+                    {{ log.actor_label|default:_("Система") }}{% if log.target_label %} &bull; {{ log.target_label }}{% endif %} &bull; {% blocktrans with elapsed=log.created_at|timesince %}{{ elapsed }} назад{% endblocktrans %}
                   </div>
                 </div>
               </li>

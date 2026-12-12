@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{{ mapping_config.name }} — {% trans "Схема сопоставления" %}{% endblock %}
+{% block title %}{{ mapping_config.name }} — {% trans "Правила заполнения" %}{% endblock %}
 
 {% block content %}
 <nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'mapping:list' %}" class="text-decoration-none">{% trans "Сопоставление полей" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'mapping:list' %}" class="text-decoration-none">{% trans "Правила заполнения" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ mapping_config.name }}</li>
   </ol>
 </nav>
@@ -26,7 +26,7 @@
     {% if user_permissions.can_generate_documents %}
       <a href="{% url 'generation:wizard' %}?mapping_id={{ mapping_config.pk }}" class="btn btn-primary d-inline-flex align-items-center gap-2 btn-sm">
         <i class="bi bi-play-circle" aria-hidden="true"></i>
-        <span>{% trans "Перейти к генерации" %}</span>
+        <span>{% trans "Перейти к выбору строк" %}</span>
       </a>
     {% endif %}
     {% if user_permissions.can_manage_mappings %}

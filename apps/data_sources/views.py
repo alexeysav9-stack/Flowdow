@@ -48,7 +48,7 @@ class DataSourceListView(DataSourcePermissionMixin, View):
             request,
             "data_sources/list.html",
             {
-                "title": _("Источники данных"),
+                "title": _("Таблицы"),
                 "active_nav": "data_sources",
                 "data_sources": page_obj,
                 "page_obj": page_obj,
@@ -90,7 +90,7 @@ class DataSourceUploadView(DataSourcePermissionMixin, View):
             request,
             "data_sources/upload.html",
             {
-                "title": _("Загрузка источника данных"),
+                "title": _("Загрузка таблицы"),
                 "active_nav": "data_sources",
                 "form": form,
             },

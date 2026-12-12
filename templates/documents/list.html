@@ -91,7 +91,7 @@
             <td class="text-end">
               <div class="fd-actions-row">
                 {% if doc_type.active_template and user_permissions.can_manage_mappings %}
-                  <a href="{% url 'mapping:create' %}?template_id={{ doc_type.active_template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Настроить сопоставление' %}" aria-label="{% trans 'Настроить сопоставление для' %} {{ doc_type.name }}">
+                  <a href="{% url 'mapping:create' %}?template_id={{ doc_type.active_template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Связать поля' %}" aria-label="{% trans 'Связать поля для' %} {{ doc_type.name }}">
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
                 {% endif %}
@@ -104,12 +104,20 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-folder2-open d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Типы документов пока не зарегистрированы." %}</p>
-              {% if user_permissions.can_manage_documents %}
-                <a href="{% url 'documents:create' %}" class="btn btn-sm btn-primary">
-                  <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans "Создать первый тип документа" %}
+              {% if search_query %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'documents:list' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
                 </a>
+              {% else %}
+                <i class="bi bi-folder2-open d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "Типы документов пока не зарегистрированы." %}</p>
+                {% if user_permissions.can_manage_documents %}
+                  <a href="{% url 'documents:create' %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans "Создать первый тип документа" %}
+                  </a>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

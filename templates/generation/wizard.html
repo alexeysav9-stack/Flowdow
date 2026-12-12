@@ -14,12 +14,12 @@
 <div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">{% trans "Мастер пакетной генерации документов" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Выберите схему сопоставления, проверьте подстановку полей, отметьте строки и сформируйте документы." %}</p>
+    <p class="fd-page-subtitle">{% trans "Выберите правила заполнения, проверьте подстановку полей, отметьте строки и создайте документы." %}</p>
   </div>
   {% if not mappings %}
     <div class="fd-page-actions">
-      <a href="{% url 'mapping:create' %}" class="btn btn-outline-primary btn-sm">
-        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{% trans "Создать схему маппинга" %}
+      <a href="{{ prefill_mapping_url }}" class="btn btn-outline-primary btn-sm">
+        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{% trans "Связать поля" %}
       </a>
     </div>
   {% endif %}
@@ -30,7 +30,7 @@
   <ol class="fd-stepper">
     <li class="fd-step {% if selected_mapping %}is-done{% else %}is-active{% endif %}"{% if not selected_mapping %} aria-current="step"{% endif %}>
       <span class="fd-step-num" aria-hidden="true">{% if selected_mapping %}<i class="bi bi-check-lg"></i>{% else %}1{% endif %}</span>
-      <span>{% trans "Выбор схемы" %}</span>
+      <span>{% trans "Выбор правил" %}</span>
     </li>
     <li class="fd-step {% if selected_mapping %}is-active{% endif %}"{% if selected_mapping %} aria-current="step"{% endif %}>
       <span class="fd-step-num" aria-hidden="true">2</span>
@@ -38,7 +38,7 @@
     </li>
     <li class="fd-step">
       <span class="fd-step-num" aria-hidden="true">3</span>
-      <span>{% trans "Готовый пакет и ZIP" %}</span>
+      <span>{% trans "Готовые документы" %}</span>
     </li>
   </ol>
 </nav>
@@ -48,11 +48,11 @@
   <div class="fd-card-header">
     <h2 class="fd-card-title">
       <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
-      <span>{% trans "Шаг 1: Выбор схемы сопоставления" %}</span>
+      <span>{% trans "Шаг 1: Выбор правил заполнения" %}</span>
     </h2>
     {% if selected_mapping and user_permissions.can_manage_mappings %}
       <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% trans "Изменить правила маппинга" %}
+        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% trans "Изменить правила заполнения" %}
       </a>
     {% endif %}
   </div>
@@ -60,9 +60,9 @@
     {% if mappings %}
       <form method="get" class="row g-2 align-items-end">
         <div class="col-md-9">
-          <label for="mappingSelect" class="form-label small fw-semibold text-muted mb-1">{% trans "Схема сопоставления (Шаблон + Таблица данных)" %}</label>
+          <label for="mappingSelect" class="form-label small fw-semibold text-muted mb-1">{% trans "Правила заполнения (Шаблон + Таблица)" %}</label>
           <select name="mapping_id" id="mappingSelect" class="form-select">
-            <option value="">{% trans "— Выберите схему сопоставления для генерации —" %}</option>
+            <option value="">{% trans "— Выберите правила заполнения —" %}</option>
             {% for m in mappings %}
               <option value="{{ m.id }}" {% if selected_mapping and selected_mapping.id == m.id %}selected{% endif %}>
                 {{ m.name }} — {{ m.template.name }} (v{{ m.template.version }}) &rarr; {{ m.data_source.name }} ({{ m.data_source.row_count }}){% if not m.readiness.is_valid %} [{{ m.readiness.badge_label }}]{% endif %}
@@ -72,15 +72,15 @@
         </div>
         <div class="col-md-3">
           <button type="submit" class="btn btn-primary w-100">
-            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{% trans "Загрузить данные" %}
+            <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{% trans "Перейти к выбору строк" %}
           </button>
         </div>
       </form>
     {% else %}
       <div class="text-center py-3 text-muted small">
-        <p class="mb-2">{% trans "У вас пока нет ни одной схемы сопоставления шаблона и таблицы данных." %}</p>
-        <a href="{% url 'mapping:create' %}" class="btn btn-sm btn-primary">
-          <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Создать первую схему сопоставления" %}
+        <p class="mb-2">{% trans "У вас пока нет ни одних правил заполнения шаблона и таблицы." %}</p>
+        <a href="{{ prefill_mapping_url }}" class="btn btn-sm btn-primary">
+          <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Связать поля" %}
         </a>
       </div>
     {% endif %}
@@ -142,7 +142,10 @@
           </span>
           <span class="badge bg-light text-dark border fd-num">{% blocktrans with shown=sample_previews|length %}Первые {{ shown }} строк{% endblocktrans %}</span>
         </summary>
-        <div class="mt-3 row g-3">
+        <div class="fd-text-xs text-muted mt-2 mb-2">
+          {% trans "Цепочка подстановки: Поле Word → столбец таблицы → значение" %}
+        </div>
+        <div class="row g-3">
           {% for preview in sample_previews %}
             <div class="col-md-4">
               <div class="border rounded p-3 h-100 bg-light-subtle small">
@@ -158,9 +161,9 @@
                   {% for item in preview.items %}
                     <div class="d-flex justify-content-between gap-2 py-1 border-bottom">
                       <dt class="text-muted fw-normal text-truncate">
-                        {{ item.variable }}{% if item.source_column %} &rarr; {{ item.source_column }}{% endif %}
+                        <code>{{ item.variable }}</code> &rarr; {% if item.source_column %}{{ item.source_column }}{% else %}{% trans "по умолчанию" %}{% endif %}
                       </dt>
-                      <dd class="mb-0 fw-semibold text-dark text-truncate">{% if item.value %}{{ item.value|truncatechars:28 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
+                      <dd class="mb-0 fw-semibold text-dark text-truncate">&rarr; {% if item.value %}{{ item.value|truncatechars:48 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
                     </div>
                   {% endfor %}
                 </dl>

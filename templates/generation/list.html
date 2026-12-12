@@ -66,7 +66,7 @@
         <tr>
           <th scope="col" class="fd-col-w-80">ID</th>
           <th scope="col">{% trans "Шаблон" %}</th>
-          <th scope="col">{% trans "Источник данных и схема" %}</th>
+          <th scope="col">{% trans "Таблица и правила" %}</th>
           <th scope="col">{% trans "Результат" %}</th>
           <th scope="col">{% trans "Статус" %}</th>
           <th scope="col">{% trans "Дата запуска" %}</th>
@@ -126,12 +126,20 @@
         {% empty %}
           <tr>
             <td colspan="7" class="text-center py-5 text-muted">
-              <i class="bi bi-clock-history d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Генерации документов пока не производились." %}</p>
-              {% if user_permissions.can_generate_documents %}
-                <a href="{% url 'generation:wizard' %}" class="btn btn-primary btn-sm">
-                  <i class="bi bi-magic me-1" aria-hidden="true"></i>{% trans "Запустить первую генерацию" %}
+              {% if search_query or selected_status %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'generation:history' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
                 </a>
+              {% else %}
+                <i class="bi bi-clock-history d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "Генерации документов пока не производились." %}</p>
+                {% if user_permissions.can_generate_documents %}
+                  <a href="{% url 'generation:wizard' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-magic me-1" aria-hidden="true"></i>{% trans "Запустить первую генерацию" %}
+                  </a>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

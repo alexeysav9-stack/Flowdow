@@ -56,13 +56,13 @@
       {% if user_permissions.can_manage_data_sources %}
         <a href="{% url 'data_sources:list' %}" class="fd-nav-item {% if active_nav == 'data_sources' %}active{% endif %}"{% if active_nav == 'data_sources' %} aria-current="page"{% endif %}>
           <i class="bi bi-table" aria-hidden="true"></i>
-          <span>{% trans "Источники данных" %}</span>
+          <span>{% trans "Таблицы" %}</span>
         </a>
       {% endif %}
       {% if user_permissions.can_manage_mappings %}
         <a href="{% url 'mapping:list' %}" class="fd-nav-item {% if active_nav == 'mapping' %}active{% endif %}"{% if active_nav == 'mapping' %} aria-current="page"{% endif %}>
           <i class="bi bi-diagram-3" aria-hidden="true"></i>
-          <span>{% trans "Сопоставление полей" %}</span>
+          <span>{% trans "Правила заполнения" %}</span>
         </a>
       {% endif %}
 

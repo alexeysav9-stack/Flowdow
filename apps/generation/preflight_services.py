@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+import re
 import zipfile
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
 from django.db.models import QuerySet
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
@@ -108,6 +110,59 @@ def _format_error_count(failed: int) -> str:
     ) % {"failed": failed}
 
 
+def format_launch_button_label(count: int) -> str:
+    """Formats pluralized batch creation label ('Создать 1 документ' / '2 документа' / '5 документов')."""
+    if count <= 0:
+        return str(_("Создать документы"))
+    lang = (translation.get_language() or "ru").split("-")[0].lower()
+    if lang != "ru":
+        if count == 1:
+            return str(_("Создать %(count)d документ") % {"count": count})
+        return str(_("Создать %(count)d документов") % {"count": count})
+    mod100 = count % 100
+    mod10 = count % 10
+    if mod10 == 1 and mod100 != 11:
+        return str(_("Создать %(count)d документ") % {"count": count})
+    if mod10 in (2, 3, 4) and mod100 not in (12, 13, 14):
+        return str(_("Создать %(count)d документа") % {"count": count})
+    return str(_("Создать %(count)d документов") % {"count": count})
+
+
+def _format_download_button_label(zip_count: int) -> str:
+    """Chooses Word single-document CTA for 1 file and ZIP multi-document CTA otherwise."""
+    if zip_count <= 0:
+        return str(_("Скачать архив (ZIP)"))
+    if zip_count == 1:
+        return str(_("Скачать документ Word"))
+    lang = (translation.get_language() or "ru").split("-")[0].lower()
+    if lang != "ru":
+        return str(
+            _("Скачать все готовые документы (ZIP, %(count)d файлов)") % {"count": zip_count}
+        )
+    mod100 = zip_count % 100
+    mod10 = zip_count % 10
+    if mod10 == 1 and mod100 != 11:
+        return str(_("Скачать все готовые документы (ZIP, %(count)d файл)") % {"count": zip_count})
+    if mod10 in (2, 3, 4) and mod100 not in (12, 13, 14):
+        return str(_("Скачать все готовые документы (ZIP, %(count)d файла)") % {"count": zip_count})
+    return str(_("Скачать все готовые документы (ZIP, %(count)d файлов)") % {"count": zip_count})
+
+
+def format_record_identifier_display(
+    raw_identifier: str | None,
+    row_number: int | None,
+) -> tuple[str, bool]:
+    """Normalizes fallback 'Row #N' into a single localized row number without duplication."""
+    raw = (raw_identifier or "").strip()
+    fallback_match = re.fullmatch(r"Row #(\d+)", raw)
+    if not raw or fallback_match:
+        effective_row = row_number or (int(fallback_match.group(1)) if fallback_match else 0)
+        if effective_row > 0:
+            return str(_("Строка №%(row)d") % {"row": effective_row}), False
+        return str(_("Запись данных")), row_number is not None
+    return raw, row_number is not None
+
+
 def _count_zip_docx_entries(batch: GenerationBatch) -> int:
     if not batch.output_file:
         return 0
@@ -138,16 +193,7 @@ def describe_batch_outcome(
         if verify_zip_contents and batch.output_file
         else (batch.successful_records if batch.output_file else 0)
     )
-    zip_label = (
-        ngettext(
-            "Скачать архив (ZIP, %(count)d файл)",
-            "Скачать архив (ZIP, %(count)d файлов)",
-            zip_count,
-        )
-        % {"count": zip_count}
-        if zip_count > 0
-        else str(_("Скачать архив (ZIP)"))
-    )
+    zip_label = _format_download_button_label(zip_count)
 
     if batch.status == BatchStatus.PENDING:
         return BatchOutcomeSummary(

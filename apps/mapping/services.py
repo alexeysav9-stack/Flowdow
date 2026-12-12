@@ -4,10 +4,12 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlencode
 
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Count, OuterRef, Q, QuerySet, Subquery, prefetch_related_objects
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -20,6 +22,7 @@ from apps.core.permissions import (
     can_view_data_source,
     can_view_mapping_config,
     require_permission,
+    scope_data_sources,
     scope_mapping_configs,
 )
 from apps.data_sources.models import DataSource, DataSourceStatus
@@ -551,6 +554,29 @@ class MappingService:
             if re.sub(r"[\s_-]+", "", col).casefold() == norm_var:
                 return col
         return ""
+
+    @staticmethod
+    def build_prefill_mapping_url(user: Any | None = None) -> str:
+        """Builds mapping:create URL prefilled with the newest active template and ready table."""
+        base_url = reverse("mapping:create")
+        latest_tpl = (
+            Template.objects.filter(status=TemplateStatus.ACTIVE)
+            .order_by("-updated_at", "-id")
+            .values_list("pk", flat=True)
+            .first()
+        )
+        ds_qs = DataSource.objects.filter(status=DataSourceStatus.READY)
+        if user is not None:
+            ds_qs = scope_data_sources(ds_qs, user)
+        latest_ds = ds_qs.order_by("-created_at", "-id").values_list("pk", flat=True).first()
+        params: dict[str, int] = {}
+        if latest_tpl:
+            params["template_id"] = latest_tpl
+        if latest_ds:
+            params["data_source_id"] = latest_ds
+        if params:
+            return f"{base_url}?{urlencode(params)}"
+        return base_url
 
     @staticmethod
     def build_default_mapping_name(template: Template, data_source: DataSource) -> str:

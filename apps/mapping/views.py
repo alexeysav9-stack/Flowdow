@@ -146,7 +146,7 @@ class MappingListView(LoginRequiredMixin, MappingPermissionMixin, View):
             request,
             "mapping/list.html",
             {
-                "title": _("Схемы сопоставления полей"),
+                "title": _("Правила заполнения"),
                 "active_nav": "mapping",
                 "mappings": page_obj,
                 "page_obj": page_obj,
@@ -255,7 +255,7 @@ class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
         return _render_mapping_builder(
             request,
             form=form,
-            title=_("Новая схема маппинга"),
+            title=_("Связать поля"),
             selected_template=selected_template,
             selected_data_source=selected_data_source,
             template_variables=preview["template_variables"],
@@ -265,7 +265,7 @@ class MappingCreateView(LoginRequiredMixin, MappingPermissionMixin, View):
         )
 
     def post(self, request: HttpRequest) -> HttpResponse:
-        return _handle_mapping_save(request, title=_("Новая схема маппинга"))
+        return _handle_mapping_save(request, title=_("Связать поля"))
 
 
 class MappingEditView(LoginRequiredMixin, MappingPermissionMixin, View):
@@ -291,7 +291,7 @@ class MappingEditView(LoginRequiredMixin, MappingPermissionMixin, View):
         return _render_mapping_builder(
             request,
             form=form,
-            title=_("Редактирование схемы маппинга"),
+            title=_("Редактирование правил заполнения"),
             is_edit=True,
             mapping_config=mapping_config,
             selected_template=mapping_config.template,
@@ -310,7 +310,7 @@ class MappingEditView(LoginRequiredMixin, MappingPermissionMixin, View):
         )
         return _handle_mapping_save(
             request,
-            title=_("Редактирование схемы маппинга"),
+            title=_("Редактирование правил заполнения"),
             is_edit=True,
             mapping_config=mapping_config,
         )

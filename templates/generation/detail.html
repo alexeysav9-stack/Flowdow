@@ -15,7 +15,7 @@
   <ol class="fd-stepper">
     <li class="fd-step is-done">
       <span class="fd-step-num" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
-      <span>{% trans "Выбор схемы" %}</span>
+      <span>{% trans "Выбор правил" %}</span>
     </li>
     <li class="fd-step is-done">
       <span class="fd-step-num" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
@@ -23,7 +23,7 @@
     </li>
     <li class="fd-step is-active" aria-current="step">
       <span class="fd-step-num" aria-hidden="true">3</span>
-      <span>{% trans "Готовый пакет и ZIP" %}</span>
+      <span>{% trans "Готовые документы" %}</span>
     </li>
   </ol>
 </nav>
@@ -59,7 +59,12 @@
   </div>
 
   <div class="fd-page-actions">
-    {% if batch.output_file and user_permissions.can_generate_documents %}
+    {% if single_success_doc and user_permissions.can_generate_documents %}
+      <a href="{% url 'generation:download_doc' single_success_doc.pk %}" class="btn btn-success d-inline-flex align-items-center gap-2">
+        <i class="bi bi-file-earmark-word-fill fs-5" aria-hidden="true"></i>
+        <span>{% trans "Скачать документ Word" %}</span>
+      </a>
+    {% elif batch.output_file and user_permissions.can_generate_documents %}
       <a href="{% url 'generation:download_zip' batch.pk %}" class="btn btn-success d-inline-flex align-items-center gap-2">
         <i class="bi bi-file-earmark-zip-fill fs-5" aria-hidden="true"></i>
         <span>{{ batch_outcome.zip_button_label }}</span>
@@ -290,8 +295,8 @@
           <tr>
             <td class="text-muted fw-semibold font-monospace fd-num">#{{ doc.id }}</td>
             <td>
-              <span class="fw-semibold text-dark">{{ doc.record_identifier|default:_("Запись данных") }}</span>
-              {% if doc.data_record %}
+              <span class="fw-semibold text-dark">{{ doc.display_identifier|default:doc.record_identifier|default:_("Запись данных") }}</span>
+              {% if doc.show_row_badge and doc.data_record %}
                 <span class="badge bg-light text-dark border small ms-1 fd-num">{% blocktrans with row=doc.data_record.row_number %}Строка {{ row }}{% endblocktrans %}</span>
               {% endif %}
             </td>

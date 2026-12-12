@@ -29,22 +29,22 @@
           <label for="auditFilterAction" class="form-label small fw-semibold text-muted mb-1">{% trans "Действие" %}</label>
           <select id="auditFilterAction" name="action" class="form-select form-select-sm">
             <option value="">{% trans "Все действия" %}</option>
-            {% for action_name in action_choices %}
-              <option value="{{ action_name }}" {% if filters.action == action_name %}selected{% endif %}>{{ action_name }}</option>
+            {% for opt in action_choices %}
+              <option value="{{ opt.code }}" {% if filters.action == opt.code %}selected{% endif %}>{{ opt.label }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="col-md-2">
-          <label for="auditFilterResource" class="form-label small fw-semibold text-muted mb-1">{% trans "Ресурс" %}</label>
+          <label for="auditFilterResource" class="form-label small fw-semibold text-muted mb-1">{% trans "Объект" %}</label>
           <select id="auditFilterResource" name="resource_type" class="form-select form-select-sm">
-            <option value="">{% trans "Все ресурсы" %}</option>
-            {% for res_name in resource_choices %}
-              <option value="{{ res_name }}" {% if filters.resource_type == res_name %}selected{% endif %}>{{ res_name }}</option>
+            <option value="">{% trans "Все объекты" %}</option>
+            {% for opt in resource_choices %}
+              <option value="{{ opt.code }}" {% if filters.resource_type == opt.code %}selected{% endif %}>{{ opt.label }}</option>
             {% endfor %}
           </select>
         </div>
         <div class="col-md-2">
-          <label for="auditFilterActor" class="form-label small fw-semibold text-muted mb-1">{% trans "Пользователь" %}</label>
+          <label for="auditFilterActor" class="form-label small fw-semibold text-muted mb-1">{% trans "Участник" %}</label>
           <select id="auditFilterActor" name="actor" class="form-select form-select-sm">
             <option value="">{% trans "Все" %}</option>
             <option value="system" {% if filters.actor_id == 'system' %}selected{% endif %}>{% trans "Система" %}</option>
@@ -96,9 +96,9 @@
       <thead>
         <tr>
           <th scope="col">{% trans "Дата и время" %}</th>
-          <th scope="col">{% trans "Пользователь" %}</th>
-          <th scope="col">{% trans "Действие" %}</th>
-          <th scope="col">{% trans "Ресурс" %}</th>
+          <th scope="col">{% trans "Участник" %}</th>
+          <th scope="col">{% trans "Событие" %}</th>
+          <th scope="col">{% trans "Объект" %}</th>
           <th scope="col">{% trans "IP-адрес" %}</th>
           <th scope="col" class="text-end">{% trans "Детали" %}</th>
         </tr>
@@ -109,42 +109,44 @@
             <td class="text-muted font-monospace text-nowrap fd-num">{{ entry.created_at|date:"d.m.Y H:i:s" }}</td>
             <td>
               {% if entry.user %}
-                <div class="fw-semibold text-dark">{{ entry.user.get_full_name|default:entry.user.username }}</div>
+                <div class="fw-semibold text-dark">{{ entry.actor_label }}</div>
                 <div class="text-muted font-monospace fd-text-xs">@{{ entry.user.username }}</div>
               {% else %}
                 <span class="badge bg-light text-dark border">{% trans "Система" %}</span>
               {% endif %}
             </td>
             <td>
-              {% if "DEACTIVATED" in entry.action or "DELETE" in entry.action or "FAILED" in entry.action %}
-                <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle font-monospace">{{ entry.action }}</span>
-              {% elif "CREATED" in entry.action or "ACTIVATED" in entry.action or "LOGIN" in entry.action %}
-                <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle font-monospace">{{ entry.action }}</span>
-              {% elif "UPDATED" in entry.action or "PASSWORD" in entry.action %}
-                <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">{{ entry.action }}</span>
-              {% else %}
-                <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle font-monospace">{{ entry.action }}</span>
+              <div>
+                {% if "DEACTIVATED" in entry.action or "DELETE" in entry.action or "FAILED" in entry.action %}
+                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{{ entry.action_label }}</span>
+                {% elif "CREATED" in entry.action or "ACTIVATED" in entry.action or "LOGIN" in entry.action or "COMPLETED" in entry.action %}
+                  <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{{ entry.action_label }}</span>
+                {% elif "UPDATED" in entry.action or "PASSWORD" in entry.action %}
+                  <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">{{ entry.action_label }}</span>
+                {% else %}
+                  <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle">{{ entry.action_label }}</span>
+                {% endif %}
+              </div>
+              {% if entry.is_known_action %}
+                <div class="text-muted font-monospace fd-text-xs mt-1">{{ entry.action }}</div>
               {% endif %}
             </td>
             <td>
-              <span class="fw-medium text-dark">{{ entry.resource_type }}</span>
-              {% if entry.resource_id %}
-                <span class="text-muted font-monospace fd-num">#{{ entry.resource_id }}</span>
-              {% endif %}
+              <span class="fw-medium text-dark">{{ entry.target_label }}</span>
             </td>
             <td class="text-muted font-monospace">{{ entry.ip_address|default:"—" }}</td>
             <td class="text-end">
               {% if entry.details_pretty %}
                 <button
                   type="button"
-                  class="btn btn-sm btn-outline-secondary"
-                  title="{% trans 'Показать детали события' %}"
-                  aria-label="{% trans 'Показать детали JSON для события' %} #{{ entry.id }}"
+                  class="btn btn-sm btn-outline-secondary text-nowrap"
+                  title="{% trans 'Показать подробности события' %}"
+                  aria-label="{% trans 'Подробности события' %} #{{ entry.id }}"
                   data-audit-json="{{ entry.details_pretty }}"
-                  data-audit-title="{{ entry.action }} &bull; #{{ entry.id }}"
-                  data-audit-meta="{{ entry.created_at|date:'d.m.Y H:i:s' }} &bull; {% if entry.user %}{{ entry.user.username }}{% else %}{% trans 'Система' %}{% endif %}{% if entry.ip_address %} &bull; {{ entry.ip_address }}{% endif %}"
+                  data-audit-title="{{ entry.action_label }} ({{ entry.action }}) &bull; #{{ entry.id }}"
+                  data-audit-meta="{{ entry.created_at|date:'d.m.Y H:i:s' }} &bull; {{ entry.actor_label }}{% if entry.ip_address %} &bull; {{ entry.ip_address }}{% endif %}"
                 >
-                  <i class="bi bi-braces me-1" aria-hidden="true"></i>{% trans "JSON" %}
+                  <i class="bi bi-info-circle me-1" aria-hidden="true"></i>{% trans "Подробности" %}
                 </button>
               {% else %}
                 <span class="text-muted">—</span>
@@ -154,8 +156,16 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-shield-check d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-0">{% trans "События аудита по выбранным фильтрам не найдены." %}</p>
+              {% if filters.search or filters.action or filters.resource_type or filters.actor_id or filters.date_from or filters.date_to %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'audit:list' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
+                </a>
+              {% else %}
+                <i class="bi bi-shield-check d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-0">{% trans "Журнал аудита пока пуст." %}</p>
+              {% endif %}
             </td>
           </tr>
         {% endfor %}

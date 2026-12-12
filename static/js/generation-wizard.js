@@ -28,7 +28,27 @@ document.addEventListener("DOMContentLoaded", function () {
   const launchStatus = document.getElementById("wizardLaunchStatus");
   const defaultLaunchLabel = launchLabel ? launchLabel.textContent : "";
   const submittingLaunchLabel = wizardForm.dataset.labelSubmitting || defaultLaunchLabel;
+  const launchZeroLabel = wizardForm.dataset.labelLaunchZero || "Создать документы";
+  const launchOneTpl = wizardForm.dataset.labelLaunchSingular || "Создать {n} документ";
+  const launchFewTpl = wizardForm.dataset.labelLaunchFew || "Создать {n} документа";
+  const launchManyTpl = wizardForm.dataset.labelLaunchMany || "Создать {n} документов";
   const clearSelection = document.getElementById("wizardClearSelection");
+
+  function formatLaunchLabel(count) {
+    if (count <= 0) return launchZeroLabel;
+    const lang = (document.documentElement.lang || "ru").toLowerCase();
+    if (!lang.startsWith("ru")) {
+      const tpl = count === 1 ? launchOneTpl : launchManyTpl;
+      return tpl.replace("{n}", String(count));
+    }
+    const mod100 = count % 100;
+    const mod10 = count % 10;
+    if (mod10 === 1 && mod100 !== 11) return launchOneTpl.replace("{n}", String(count));
+    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+      return launchFewTpl.replace("{n}", String(count));
+    }
+    return launchManyTpl.replace("{n}", String(count));
+  }
 
   let preflightState = {
     validCount: preflightPanel ? Number(preflightPanel.dataset.validCount || 0) : 0,
@@ -324,6 +344,9 @@ document.addEventListener("DOMContentLoaded", function () {
     master.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
     selectedSummary.textContent = String(total);
     submitCount.textContent = String(total);
+    if (launchLabel) {
+      launchLabel.textContent = formatLaunchLabel(total);
+    }
     emptySelection.hidden = total > 0;
     clearSelection.disabled = total === 0;
     updateLaunchDisabledState(total);
@@ -386,8 +409,9 @@ document.addEventListener("DOMContentLoaded", function () {
   window.addEventListener("pageshow", function () {
     submitting = false;
     wizardForm.querySelectorAll('input[data-launch-action-hidden="true"]').forEach((el) => el.remove());
-    if (launchLabel && defaultLaunchLabel) {
-      launchLabel.textContent = defaultLaunchLabel;
+    if (launchLabel) {
+      const checkedCount = checkboxes.filter((checkbox) => checkbox.checked).length;
+      launchLabel.textContent = formatLaunchLabel(offPageCount + checkedCount);
     }
     if (launchStatus) {
       launchStatus.textContent = "";

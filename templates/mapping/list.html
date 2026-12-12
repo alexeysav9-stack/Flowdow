@@ -1,19 +1,19 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Сопоставление полей" %}{% endblock %}
+{% block title %}{% trans "Правила заполнения" %}{% endblock %}
 
 {% block content %}
 <div class="fd-page-header">
   <div>
-    <h1 class="fd-page-title">{% trans "Схемы сопоставления полей" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Связывание переменных DOCX-шаблонов с колонками таблиц данных и значениями по умолчанию." %}</p>
+    <h1 class="fd-page-title">{% trans "Правила заполнения" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Связывание переменных DOCX-шаблонов с колонками таблиц и значениями по умолчанию." %}</p>
   </div>
   {% if user_permissions.can_manage_mappings %}
     <div class="fd-page-actions">
       <a href="{% url 'mapping:create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
         <i class="bi bi-link-45deg" aria-hidden="true"></i>
-        <span>{% trans "Создать схему" %}</span>
+        <span>{% trans "Связать поля" %}</span>
       </a>
     </div>
   {% endif %}
@@ -24,8 +24,8 @@
     <search>
       <form method="get" class="row g-2 align-items-end">
         <div class="col-md-6">
-          <label for="mappingSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск схем" %}</label>
-          <input id="mappingSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название схемы, шаблон или источник данных...' %}">
+          <label for="mappingSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск правил" %}</label>
+          <input id="mappingSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название правил, шаблон или таблица...' %}">
         </div>
         <div class="col-md-3">
           <label for="mappingStatusFilter" class="form-label small fw-semibold text-muted mb-1">{% trans "Готовность" %}</label>
@@ -147,12 +147,20 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-link-45deg d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Схемы сопоставления полей пока не созданы." %}</p>
-              {% if user_permissions.can_manage_mappings %}
-                <a href="{% url 'mapping:create' %}" class="btn btn-primary btn-sm">
-                  <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Создать первую схему" %}
+              {% if search_query or selected_status %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
                 </a>
+              {% else %}
+                <i class="bi bi-link-45deg d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "Правила заполнения пока не созданы." %}</p>
+                {% if user_permissions.can_manage_mappings %}
+                  <a href="{% url 'mapping:create' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Связать поля" %}
+                  </a>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

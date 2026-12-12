@@ -9,6 +9,7 @@ from typing import Any
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q, QuerySet
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.permissions import can_view_audit_logs, require_permission
@@ -17,6 +18,44 @@ logger = logging.getLogger(__name__)
 UserModel = get_user_model()
 
 FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+AUDIT_ACTION_LABELS: dict[str, Any] = {
+    "GENERATION_BATCH_COMPLETED": _("Пакет сформирован"),
+    "DATA_SOURCE_IMPORTED": _("Таблица загружена"),
+    "DATA_SOURCE_IMPORT_FAILED": _("Ошибка загрузки таблицы"),
+    "DATA_SOURCE_DELETED": _("Таблица удалена"),
+    "DOCUMENT_TYPE_CREATED": _("Тип документа создан"),
+    "DOCUMENT_TYPE_UPDATED": _("Тип документа изменён"),
+    "TEMPLATE_UPLOADED": _("Шаблон загружен"),
+    "TEMPLATE_ACTIVATED": _("Версия шаблона активирована"),
+    "TEMPLATE_ARCHIVED": _("Версия шаблона архивирована"),
+    "MAPPING_CONFIG_SAVED": _("Правила заполнения сохранены"),
+    "MAPPING_CONFIG_DELETED": _("Правила заполнения удалены"),
+    "USER_CREATED": _("Пользователь создан"),
+    "USER_UPDATED": _("Пользователь изменён"),
+    "USER_ACTIVATED": _("Пользователь активирован"),
+    "USER_DEACTIVATED": _("Пользователь отключён"),
+    "USER_PASSWORD_RESET": _("Пароль сброшен"),
+    "USER_LOGIN": _("Вход в систему"),
+    "USER_LOGOUT": _("Выход из системы"),
+    "PROFILE_UPDATED": _("Профиль обновлён"),
+    "SETTINGS_UPDATED": _("Настройки организации изменены"),
+    "SYSTEM_INITIALIZED": _("Система инициализирована"),
+    "AUDIT_EXPORTED": _("Экспорт журнала аудита"),
+}
+
+AUDIT_RESOURCE_LABELS: dict[str, Any] = {
+    "GenerationBatch": _("Пакет документов"),
+    "DataSource": _("Таблица"),
+    "MappingConfig": _("Правила заполнения"),
+    "Template": _("Шаблон DOCX"),
+    "DocumentTemplate": _("Шаблон DOCX"),
+    "DocumentType": _("Тип документа"),
+    "User": _("Пользователь"),
+    "Organization": _("Организация"),
+    "AuditLog": _("Журнал аудита"),
+    "System": _("Система"),
+}
 
 
 def _sanitize_csv_cell(value: Any) -> str:
@@ -89,7 +128,10 @@ class AuditService:
 
         cleaned_search = (search or "").strip()
         if cleaned_search:
-            qs = qs.filter(
+            needle = cleaned_search.casefold()
+            matched_actions = cls._matching_codes_for_query(AUDIT_ACTION_LABELS, needle)
+            matched_resources = cls._matching_codes_for_query(AUDIT_RESOURCE_LABELS, needle)
+            search_q = (
                 Q(action__icontains=cleaned_search)
                 | Q(resource_type__icontains=cleaned_search)
                 | Q(resource_id__icontains=cleaned_search)
@@ -98,6 +140,11 @@ class AuditService:
                 | Q(user__last_name__icontains=cleaned_search)
                 | Q(ip_address__icontains=cleaned_search)
             )
+            if matched_actions:
+                search_q |= Q(action__in=matched_actions)
+            if matched_resources:
+                search_q |= Q(resource_type__in=matched_resources)
+            qs = qs.filter(search_q)
 
         cleaned_action = (action or "").strip()
         if cleaned_action:
@@ -120,19 +167,66 @@ class AuditService:
 
         return qs
 
+    @staticmethod
+    def _matching_codes_for_query(labels_map: dict[str, Any], needle: str) -> list[str]:
+        """Finds event or resource codes whose RU/EN human label matches the query."""
+        matched: list[str] = []
+        active_lang = (translation.get_language() or "ru").split("-")[0]
+        candidate_langs = list(dict.fromkeys([active_lang, "ru", "en"]))
+        for code, lazy_label in labels_map.items():
+            for lang in candidate_langs:
+                with translation.override(lang):
+                    if needle in str(lazy_label).casefold():
+                        matched.append(code)
+                        break
+        return matched
+
+    @classmethod
+    def get_action_label(cls, action: str) -> tuple[str, bool]:
+        """Returns (human_label, is_known_code) for an audit action code."""
+        label = AUDIT_ACTION_LABELS.get(action)
+        if label is not None:
+            return str(label), True
+        return action, False
+
+    @classmethod
+    def get_resource_label(cls, resource_type: str) -> str:
+        """Returns human-readable resource type name with graceful fallback."""
+        label = AUDIT_RESOURCE_LABELS.get(resource_type)
+        return str(label) if label is not None else resource_type
+
     @classmethod
     def get_filter_options(cls) -> dict[str, list[Any]]:
-        """Returns distinct actions, resource types, and user options for audit filters."""
+        """Returns distinct actions (with labels), resource types, and users for filters."""
         from apps.audit.models import AuditLog
 
-        actions = list(
+        action_codes = list(
             AuditLog.objects.order_by("action").values_list("action", flat=True).distinct()
         )
-        resource_types = list(
+        actions = [
+            {
+                "code": code,
+                "label": (f"{label} ({code})" if is_known else code),
+            }
+            for code in action_codes
+            for label, is_known in [cls.get_action_label(code)]
+        ]
+        resource_codes = list(
             AuditLog.objects.order_by("resource_type")
             .values_list("resource_type", flat=True)
             .distinct()
         )
+        resource_types = [
+            {
+                "code": code,
+                "label": (
+                    f"{cls.get_resource_label(code)} ({code})"
+                    if code in AUDIT_RESOURCE_LABELS
+                    else code
+                ),
+            }
+            for code in resource_codes
+        ]
         users = list(
             UserModel.objects.order_by("username").values(
                 "id", "username", "first_name", "last_name"
@@ -146,10 +240,29 @@ class AuditService:
 
     @classmethod
     def prepare_display_entries(cls, entries: Any) -> list[Any]:
-        """Attaches formatted JSON details onto paginated audit entries without extra SQL."""
+        """Attaches localized labels, target summary, and JSON details without extra SQL."""
         result: list[Any] = []
         for entry in entries:
             details_dict = entry.details if isinstance(entry.details, dict) else {}
+            action_label, is_known = cls.get_action_label(entry.action)
+            resource_label = cls.get_resource_label(entry.resource_type)
+            entry.action_label = action_label
+            entry.is_known_action = is_known
+            entry.resource_label = resource_label
+            entry.actor_label = (
+                (entry.user.get_full_name() or entry.user.username)
+                if entry.user
+                else str(_("Система"))
+            )
+            detail_hint = ""
+            for key in ("name", "template_name", "data_source", "username", "filename", "title"):
+                raw_val = details_dict.get(key)
+                if isinstance(raw_val, str) and raw_val.strip():
+                    detail_hint = raw_val.strip()[:50]
+                    break
+            id_suffix = f" #{entry.resource_id}" if entry.resource_id else ""
+            hint_suffix = f" — {detail_hint}" if detail_hint else ""
+            entry.target_label = f"{resource_label}{id_suffix}{hint_suffix}"
             entry.details_pretty = (
                 json.dumps(details_dict, ensure_ascii=False, indent=2) if details_dict else ""
             )

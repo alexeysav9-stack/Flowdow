@@ -130,7 +130,7 @@
             <td class="text-end">
               <div class="fd-actions-row">
                 {% if template.status == "active" and user_permissions.can_manage_mappings %}
-                  <a href="{% url 'mapping:create' %}?template_id={{ template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Настроить сопоставление' %}" aria-label="{% trans 'Настроить сопоставление для' %} {{ template.name }}">
+                  <a href="{% url 'mapping:create' %}?template_id={{ template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Связать поля' %}" aria-label="{% trans 'Связать поля для' %} {{ template.name }}">
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
                 {% elif user_permissions.can_manage_documents and template.status != "active" %}
@@ -154,12 +154,20 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-file-earmark-word d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Шаблоны DOCX не найдены." %}</p>
-              {% if user_permissions.can_manage_documents %}
-                <a href="{% url 'templates_manager:upload' %}" class="btn btn-sm btn-primary">
-                  <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первый DOCX шаблон" %}
+              {% if search_query or selected_status or selected_doc_type %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'templates_manager:list' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
                 </a>
+              {% else %}
+                <i class="bi bi-file-earmark-word d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "Шаблоны DOCX не найдены." %}</p>
+                {% if user_permissions.can_manage_documents %}
+                  <a href="{% url 'templates_manager:upload' %}" class="btn btn-sm btn-primary">
+                    <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первый DOCX шаблон" %}
+                  </a>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

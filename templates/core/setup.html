@@ -139,6 +139,18 @@
         {% trans "Завершить настройку и войти" %}
       </button>
     </form>
+
+    <div class="alert alert-light border mt-3 mb-0 small text-muted">
+      <div class="fw-semibold text-dark mb-1">
+        <i class="bi bi-people me-1 text-primary" aria-hidden="true"></i>
+        {% trans "Как дальше подключаются сотрудники" %}
+      </div>
+      <ul class="mb-0 ps-3">
+        <li class="mb-1">{% trans "Первого администратора создаёт владелец или ответственный за установку на этом экране." %}</li>
+        <li class="mb-1">{% trans "После входа добавьте сотрудников и назначьте им роли в разделе «Пользователи и роли»." %}</li>
+        <li>{% blocktrans with host=request.get_host %}Для работы по локальной сети передайте коллегам адрес входа вида http://{{ host }}/accounts/login/ (если настройка идёт через 127.0.0.1, укажите IP или сетевое имя этого компьютера).{% endblocktrans %}</li>
+      </ul>
+    </div>
   {% endif %}
 
   <div class="text-center text-muted mt-4 small">

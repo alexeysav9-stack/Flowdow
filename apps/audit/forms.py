@@ -16,7 +16,7 @@ class AuditFilterForm(forms.Form):
             attrs={
                 "id": "auditFilterQ",
                 "class": "form-control form-control-sm",
-                "placeholder": _("Действие, ресурс, пользователь, IP..."),
+                "placeholder": _("Название события, код, ресурс, пользователь..."),
             }
         ),
     )

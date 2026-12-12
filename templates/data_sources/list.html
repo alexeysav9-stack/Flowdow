@@ -1,13 +1,13 @@
 {% extends "base.html" %}
 {% load i18n %}
 
-{% block title %}{% trans "Источники данных" %}{% endblock %}
+{% block title %}{% trans "Таблицы" %}{% endblock %}
 
 {% block content %}
 <div class="fd-page-header">
   <div>
-    <h1 class="fd-page-title">{% trans "Источники данных" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Импортированные таблицы CSV и XLSX для автоматической подстановки в шаблоны документов." %}</p>
+    <h1 class="fd-page-title">{% trans "Таблицы" %}</h1>
+    <p class="fd-page-subtitle">{% trans "Источники данных CSV и XLSX для автоматической подстановки в шаблоны документов." %}</p>
   </div>
   {% if user_permissions.can_manage_data_sources %}
     <div class="fd-page-actions">
@@ -121,7 +121,7 @@
             <td class="text-end">
               <div class="fd-actions-row">
                 {% if ds.status == "ready" and user_permissions.can_manage_mappings %}
-                  <a href="{% url 'mapping:create' %}?data_source_id={{ ds.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Настроить сопоставление' %}" aria-label="{% trans 'Настроить сопоставление для' %} {{ ds.name }}">
+                  <a href="{% url 'mapping:create' %}?data_source_id={{ ds.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Связать поля' %}" aria-label="{% trans 'Связать поля для' %} {{ ds.name }}">
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
                 {% endif %}
@@ -155,12 +155,20 @@
         {% empty %}
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
-              <i class="bi bi-file-earmark-spreadsheet d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Источники данных пока не загружены." %}</p>
-              {% if user_permissions.can_manage_data_sources %}
-                <a href="{% url 'data_sources:upload' %}" class="btn btn-primary btn-sm">
-                  <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первую таблицу" %}
+              {% if search_query or selected_format %}
+                <i class="bi bi-search d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "По этим условиям ничего не найдено." %}</p>
+                <a href="{% url 'data_sources:list' %}" class="btn btn-outline-secondary btn-sm">
+                  {% trans "Сбросить фильтры" %}
                 </a>
+              {% else %}
+                <i class="bi bi-file-earmark-spreadsheet d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
+                <p class="mb-2">{% trans "Таблицы пока не загружены." %}</p>
+                {% if user_permissions.can_manage_data_sources %}
+                  <a href="{% url 'data_sources:upload' %}" class="btn btn-primary btn-sm">
+                    <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первую таблицу" %}
+                  </a>
+                {% endif %}
               {% endif %}
             </td>
           </tr>

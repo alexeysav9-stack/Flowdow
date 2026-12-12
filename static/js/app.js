@@ -241,4 +241,17 @@ document.addEventListener("DOMContentLoaded", function () {
       updateDatePreview();
     }
   }
+
+  // 10. Live role capability hint on user creation / edit forms
+  const roleHelp = document.getElementById("roleCapabilitiesSummary");
+  const roleSelect = document.getElementById("id_role");
+  if (roleHelp && roleSelect) {
+    const syncRoleHint = function () {
+      const val = String(roleSelect.value || "").toLowerCase();
+      const key = "cap" + val.charAt(0).toUpperCase() + val.slice(1);
+      roleHelp.textContent = roleHelp.dataset[key] || "";
+    };
+    roleSelect.addEventListener("change", syncRoleHint);
+    syncRoleHint();
+  }
 });
