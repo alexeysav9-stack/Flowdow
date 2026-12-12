@@ -387,6 +387,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
                 intent_id=intent_id,
                 request_fingerprint=request_fingerprint,
                 expected_digest=expected_digest,
+                allow_partial=selection is None or confirm_partial,
             )
             batch = claim.batch
         except GenerationValidationError as err:

@@ -3,10 +3,11 @@
 import hashlib
 import json
 from collections.abc import Iterable, Iterator
-from itertools import batched
+from itertools import batched, chain
 from typing import Any
 
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
 from django.utils.translation import gettext as _
@@ -19,9 +20,10 @@ from apps.core.permissions import (
 )
 from apps.data_sources.models import DataRecord, DataSourceStatus
 from apps.generation.inputs import GenerationValidationError, SelectedDataRecords
+from apps.generation.lease_services import lease_fields, renewal
 from apps.generation.models import GenerationBatch, GenerationBatchRecord
 from apps.mapping.models import MappingConfig, MappingRule
-from apps.mapping.services import MappingValidationService
+from apps.mapping.services import MappingValidationService, get_system_variables
 from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template
 
@@ -101,14 +103,31 @@ def _selected_rows(
 
 
 def _members(
-    batch: GenerationBatch, records: Iterable[DataRecord]
+    batch: GenerationBatch, records: Iterable[DataRecord], allow_partial: bool
 ) -> Iterator[GenerationBatchRecord]:
     seen: set[int] = set()
+    config = batch.config_snapshot
+    system = get_system_variables(date_format=config["date_format"])
     for pos, row in enumerate(records, 1):
         if not row.pk or row.data_source_id != batch.data_source_id or row.pk in seen:
             raise GenerationValidationError(
                 _("Проверьте принадлежность и уникальность выбранных строк таблицы.")
             )
+        if not allow_partial:
+            _values, errors = MappingValidationService.evaluate_record_context(
+                batch.mapping_config,
+                row.data,
+                row_number=row.row_number,
+                rules_dict=config["rules"],
+                template_vars=config["variables"],
+                system_vars=system,
+            )
+            if errors:
+                raise GenerationValidationError(
+                    _(
+                        "В выбранных строках обнаружены ошибки. Исключите проблемные строки или подтвердите формирование допустимой части."
+                    )
+                )
         seen.add(row.pk)
         yield GenerationBatchRecord(
             batch=batch,
@@ -127,6 +146,7 @@ def accept_launch(
     *,
     expected_digest: str = "",
     direct: bool = False,
+    allow_partial: bool = True,
     **fields: Any,
 ) -> tuple[GenerationBatch, list[GenerationBatchRecord], bytes]:
     """Read bytes outside locks. Verify the file binding again after locking the mapping."""
@@ -153,8 +173,9 @@ def accept_launch(
         if mapping is None:
             raise GenerationValidationError(_("Схема удалена. Выберите другую схему."))
         if user is not None:
+            user = get_user_model().objects.filter(pk=user.pk).first()
             require_permission(
-                can_view_mapping_config(user, mapping),
+                can_generate_documents(user) and can_view_mapping_config(user, mapping),
                 _("Недостаточно прав для запуска генерации по выбранной схеме маппинга."),
             )
         snapshot = configuration(mapping, file_digest)
@@ -178,6 +199,7 @@ def accept_launch(
             mapping_config=mapping,
             initiated_by=user,
             config_snapshot=snapshot,
+            **lease_fields(direct=direct),
             **fields,
         )
         # Keep the transaction small and avoid materializing a second copy of all row data.
@@ -193,13 +215,16 @@ def accept_launch(
         batch.total_records = total
         batch.save(force_insert=True)
         count = 0
-        for group in batched(_members(batch, rows), CHUNK_SIZE):
+        for group in batched(_members(batch, rows, allow_partial), 1000):
             GenerationBatchRecord.objects.bulk_create(group)
             count += len(group)
             if direct:
                 retained.extend(group)
         if count != total:
             raise GenerationValidationError(_("Состав таблицы изменился. Проверьте выбор ещё раз."))
+        if not direct:
+            # Time spent persisting membership is not time waiting for a worker.
+            GenerationBatch.objects.filter(pk=batch.pk).update(**renewal())
     return batch, retained, content
 
 
@@ -241,7 +266,17 @@ def verified_template(batch: GenerationBatch) -> bytes:
 def verified_members(batch: GenerationBatch) -> Iterator[GenerationBatchRecord]:
     """Never re-fetch a row after checking its digest."""
     count = 0
-    for member in batch.records.select_related("data_record").iterator(chunk_size=CHUNK_SIZE):
+    # Exhaust each cursor before rendering. An open SQLite WAL read snapshot
+    # cannot be upgraded to a writer after a concurrent heartbeat commits.
+    pages = (
+        list(
+            batch.records.select_related("data_record").filter(
+                position__gte=start, position__lt=start + CHUNK_SIZE
+            )
+        )
+        for start in range(1, batch.total_records + 1, CHUNK_SIZE)
+    )
+    for member in chain.from_iterable(pages):
         count += 1
         row = member.data_record
         if (

@@ -2,24 +2,27 @@
 
 from __future__ import annotations
 
-import atexit
 import hashlib
 import json
 import logging
+import os
 import threading
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 from uuid import uuid4
 
 from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, connections, transaction
-from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
+from apps.generation.heartbeat import heartbeat
+from apps.generation.lease_services import Lease, LostLease, recover_expired
 from apps.generation.models import BatchStatus, GenerationBatch
+from apps.generation.pipeline_services import run_pipeline
 from apps.generation.preflight_services import describe_batch_outcome
 from apps.generation.services import (
     DocumentGenerationService,
@@ -33,14 +36,18 @@ logger = logging.getLogger(__name__)
 
 INTENT_TOKEN_SALT = "generation.wizard.launch_intent"
 
-_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="flowdow-gen")
-atexit.register(_EXECUTOR.shutdown, wait=False)
 
-_ACTIVE_LOCK = threading.Lock()
-_ACTIVE_FUTURES: dict[int, Future[Any]] = {}
-_PROCESS_BOOT_TIME = timezone.now()
-_BOOT_RECOVERY_LOCK = threading.Lock()
-_BOOT_RECOVERED = False
+def _initialize_executor() -> None:
+    global _EXECUTOR, _ACTIVE_LOCK, _ACTIVE_FUTURES
+    _EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="flowdow-gen")
+    _ACTIVE_LOCK = threading.Lock()
+    _ACTIVE_FUTURES = {}
+
+
+_ACTIVE_FUTURES: dict[int, Future[Any]]
+_initialize_executor()
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_initialize_executor)
 
 
 @dataclass(frozen=True)
@@ -182,66 +189,65 @@ class BatchLaunchService:
         return None
 
     @classmethod
-    def _worker_run_batch(
-        cls,
-        *,
-        batch_id: int,
-    ) -> None:
-        """Executes batch generation inside a background worker thread with clean DB handles."""
+    def _execute(cls, queued: Lease, *, background: bool) -> None:
+        lease = queued
         try:
-            cls._before_worker_execute(batch_id)
-            batch = GenerationBatch.objects.select_related(
-                "template", "data_source", "mapping_config__data_source", "initiated_by"
-            ).get(pk=batch_id)
-            if batch.status not in (BatchStatus.PENDING, BatchStatus.PROCESSING):
-                return
-            DocumentGenerationService.execute_batch_pipeline(
-                batch=batch,
-                members=verified_members(batch),
-                template_bytes=verified_template(batch),
-                sync_progress_on_flush=True,
+            lease = queued.acquire()
+            if background or not transaction.get_connection().in_atomic_block:
+                heartbeat.watch(lease)
+            if background:
+                cls._before_worker_execute(lease.batch_id)
+            batch = (
+                lease.owned()
+                .select_related(
+                    "template", "data_source", "mapping_config__data_source", "initiated_by"
+                )
+                .first()
             )
+            if batch is None:
+                raise LostLease
+            run_pipeline(
+                DocumentGenerationService,
+                batch,
+                verified_members(batch),
+                verified_template(batch),
+                lease,
+                chunk_size=min(20, DocumentGenerationService.GENERATED_DOCS_BULK_CHUNK_SIZE),
+            )
+        except LostLease:
+            logger.info("Generation lease lost for batch #%s", lease.batch_id)
         except (GenerationError, GenerationValidationError) as err:
-            logger.warning("Background generation batch #%s ended with error: %s", batch_id, err)
-            batch = GenerationBatch.objects.filter(pk=batch_id).first()
-            if batch and batch.status in (BatchStatus.PENDING, BatchStatus.PROCESSING):
-                DocumentGenerationService._mark_batch_failed(
-                    batch,
-                    error_message=str(err),
-                    processed_records=batch.processed_records,
-                    successful_records=batch.successful_records,
-                    failed_records=batch.failed_records,
-                )
+            logger.warning("Generation batch #%s stopped: %s", lease.batch_id, err)
+            lease.fail(str(err))
         except Exception:
-            logger.exception("Unexpected error in background worker for batch #%s", batch_id)
-            batch = GenerationBatch.objects.filter(pk=batch_id).first()
-            if batch and batch.status in (BatchStatus.PENDING, BatchStatus.PROCESSING):
-                DocumentGenerationService._mark_batch_failed(
-                    batch,
-                    error_message=str(
-                        _("Внутренняя ошибка при фоновой обработке пакета генерации.")
-                    ),
-                    processed_records=batch.processed_records,
-                    successful_records=batch.successful_records,
-                    failed_records=batch.failed_records,
-                )
+            logger.exception("Unexpected error in worker for batch #%s", lease.batch_id)
+            lease.fail(str(_("Внутренняя ошибка при фоновой обработке пакета генерации.")))
         finally:
-            with _ACTIVE_LOCK:
-                _ACTIVE_FUTURES.pop(batch_id, None)
-            connections.close_all()
+            heartbeat.forget(lease)
 
     @classmethod
-    def _dispatch_worker(
-        cls,
-        *,
-        batch_id: int,
-    ) -> None:
-        with _ACTIVE_LOCK:
-            future = _EXECUTOR.submit(
-                cls._worker_run_batch,
-                batch_id=batch_id,
+    def _worker_run_batch(cls, *, queued: Lease) -> None:
+        try:
+            cls._execute(queued, background=True)
+        finally:
+            connections.close_all()
+            with _ACTIVE_LOCK:
+                _ACTIVE_FUTURES.pop(queued.batch_id, None)
+
+    @classmethod
+    def _dispatch_worker(cls, queued: Lease) -> None:
+        try:
+            with _ACTIVE_LOCK:
+                heartbeat.watch(queued)
+                _ACTIVE_FUTURES[queued.batch_id] = _EXECUTOR.submit(
+                    cls._worker_run_batch, queued=queued
+                )
+        except Exception:
+            heartbeat.forget(queued)
+            logger.exception("Failed to enqueue batch #%s", queued.batch_id)
+            queued.fail(
+                str(_("Не удалось поставить пакет в очередь. Повторите запуск из карточки пакета."))
             )
-            _ACTIVE_FUTURES[batch_id] = future
 
     @classmethod
     def wait_for_batch(cls, batch_id: int, timeout: float = 15.0) -> None:
@@ -262,6 +268,7 @@ class BatchLaunchService:
         request_fingerprint: str = "",
         force_eager: bool | None = None,
         expected_digest: str = "",
+        allow_partial: bool = True,
     ) -> LaunchClaimResult:
         """Atomically claims launch_intent -> GenerationBatch before rendering, then runs or queues."""
         cleaned_intent = (intent_id or "").strip() or None
@@ -283,7 +290,7 @@ class BatchLaunchService:
                 data_records,
                 user,
                 expected_digest=expected_digest,
-                status=BatchStatus.PROCESSING,
+                allow_partial=allow_partial,
                 launch_intent=cleaned_intent,
                 launch_fingerprint=request_fingerprint if cleaned_intent else "",
             )
@@ -305,52 +312,25 @@ class BatchLaunchService:
             if force_eager is not None
             else bool(getattr(settings, "FLOWDOW_GENERATION_EAGER", False))
         )
+        queued = Lease.from_batch(batch)
         if eager:
-            DocumentGenerationService.execute_batch_pipeline(
-                batch=batch,
-                members=verified_members(batch),
-                template_bytes=verified_template(batch),
-                sync_progress_on_flush=True,
-            )
+            cls._execute(queued, background=False)
+            batch.refresh_from_db()
         else:
-            transaction.on_commit(lambda: cls._dispatch_worker(batch_id=batch.pk))
+            transaction.on_commit(lambda: cls._dispatch_worker(queued))
         return LaunchClaimResult(batch=batch, created=True)
 
     @classmethod
-    def recover_stale_batches(cls, *, before_time: Any | None = None) -> int:
-        """Marks batches stranded in PENDING/PROCESSING from a prior process boot as FAILED."""
-        cutoff = before_time or _PROCESS_BOOT_TIME
-        with _ACTIVE_LOCK:
-            active_ids = set(_ACTIVE_FUTURES.keys())
-        stale_qs = GenerationBatch.objects.filter(
-            status__in=[BatchStatus.PENDING, BatchStatus.PROCESSING],
-            updated_at__lt=cutoff,
-        )
-        if active_ids:
-            stale_qs = stale_qs.exclude(pk__in=active_ids)
-        return stale_qs.update(
-            status=BatchStatus.FAILED,
-            error_message=str(
-                _(
-                    "Обработка пакета была прервана перезапуском приложения. Повторите запуск из карточки пакета."
-                )
-            ),
-        )
+    def recover_stale_batches(cls, *, before_time: datetime | None = None) -> int:
+        return recover_expired(before_time)
 
     @classmethod
     def recover_stale_batches_once(cls) -> None:
-        """Runs per-process startup recovery once safely when generation queries first run."""
-        global _BOOT_RECOVERED
-        if _BOOT_RECOVERED:
-            return
-        with _BOOT_RECOVERY_LOCK:
-            if _BOOT_RECOVERED:
-                return
-            try:
-                cls.recover_stale_batches()
-            except Exception:
-                logger.warning("Failed to recover stale PROCESSING batches on boot", exc_info=True)
-            _BOOT_RECOVERED = True
+        """Check each time the dashboard, history or status is polled, even after boot."""
+        try:
+            cls.recover_stale_batches()
+        except Exception:
+            logger.warning("Failed to recover expired generation leases", exc_info=True)
 
     @classmethod
     def build_status_payload(cls, batch: GenerationBatch) -> dict[str, Any]:
@@ -365,6 +345,7 @@ class BatchLaunchService:
             "processed_records": batch.processed_records,
             "successful_records": batch.successful_records,
             "failed_records": batch.failed_records,
+            "unprocessed_records": batch.unprocessed_records,
             "progress_percent": batch.progress_percent,
             "success_rate_percent": batch.success_rate_percent,
             "error_message": batch.error_message,

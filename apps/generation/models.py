@@ -17,17 +17,16 @@ from apps.templates_manager.models import Template
 def batch_output_path(instance: "GenerationBatch", filename: str) -> str:
     """Generates path for the batch archive."""
     ext = os.path.splitext(filename)[1].lower() or ".zip"
-    timestamp = timezone.now().strftime("%Y%m")
-    token = uuid.uuid4().hex
-    return f"output/batches/{timestamp}/batch_{instance.pk or 'new'}_{token}{ext}"
+    folder = instance.attempt_id.hex if instance.attempt_id else timezone.now().strftime("%Y%m")
+    return f"output/batches/{folder}/{uuid.uuid4().hex}{ext}"
 
 
 def generated_document_path(instance: "GeneratedDocument", filename: str) -> str:
-    """Generates path for an individual DOCX document."""
+    """Keep attempt artifacts separate even when two workers overlap."""
     ext = os.path.splitext(filename)[1].lower() or ".docx"
-    timestamp = timezone.now().strftime("%Y%m")
-    token = uuid.uuid4().hex
-    return f"output/documents/{timestamp}/doc_{instance.batch_id or 'b'}_{token}{ext}"
+    attempt = instance.batch.attempt_id
+    folder = attempt.hex if attempt else timezone.now().strftime("%Y%m")
+    return f"output/documents/{folder}/{uuid.uuid4().hex}{ext}"
 
 
 class BatchStatus(models.TextChoices):

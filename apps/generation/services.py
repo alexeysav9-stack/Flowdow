@@ -2,23 +2,14 @@
 
 import io
 import logging
-import os
-import re
-import shutil
-import tempfile
-import time
-import zipfile
 from collections.abc import Iterable, Sequence
 from typing import Any
 
-from django.contrib.auth import get_user_model
 from django.core.files.base import File
-from django.db import OperationalError, connection, transaction
+from django.db import connection, transaction
 from django.db.models import Q, QuerySet
-from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 
-from apps.audit.services import AuditService
 from apps.core.permissions import (
     GenerationPermissionMixin,
     can_generate_documents,
@@ -29,7 +20,6 @@ from apps.core.permissions import (
 from apps.core.storage import (
     delete_storage_file,
     get_storage_ref,
-    is_local_filesystem_storage,
     open_for_processing,
     storage_file_exists,
 )
@@ -42,14 +32,18 @@ from apps.core.template_security import (
     render_prepared_docx,
 )
 from apps.data_sources.models import DataRecord
+from apps.generation.artifact_services import save_artifact
+from apps.generation.filenames import deduplicate_zip_arcname, sanitize_filename
+from apps.generation.heartbeat import heartbeat
 from apps.generation.inputs import GenerationError, GenerationValidationError, SelectedDataRecords
+from apps.generation.lease_services import Lease
 from apps.generation.models import (
     BatchStatus,
     GeneratedDocument,
     GenerationBatch,
-    GenerationBatchRecord,
     GenerationDocumentStatus,
 )
+from apps.generation.pipeline_services import run_pipeline
 from apps.generation.preflight_services import (
     BatchOutcomeSummary,
     RecordPreflightIssue,
@@ -67,8 +61,6 @@ from apps.templates_manager.models import Template
 
 logger = logging.getLogger(__name__)
 
-UserModel = get_user_model()
-
 
 __all__ = [
     "BatchOutcomeSummary",
@@ -81,34 +73,14 @@ __all__ = [
     "SelectionPreflightResult",
     "can_generate_documents",
     "sanitize_filename",
+    "deduplicate_zip_arcname",
 ]
-
-
-def sanitize_filename(name: str, fallback: str = "document") -> str:
-    """Removes filesystem-unsafe characters to prevent path traversal or broken filenames."""
-    cleaned = re.sub(r'[\x00-\x1f\\/*?:"<>|]', "", name)
-    cleaned = re.sub(r"\.{2,}", ".", cleaned)
-    cleaned = re.sub(r"\s+", "_", cleaned).strip(" ._")
-    return cleaned[:80] or fallback
-
-
-def deduplicate_zip_arcname(base_name: str, seen_names: set[str]) -> str:
-    """Ensures every entry inside a batch ZIP archive has a unique filename."""
-    clean_base = os.path.basename(base_name) or "document.docx"
-    stem, ext = os.path.splitext(clean_base)
-    candidate = clean_base
-    suffix_idx = 2
-    while candidate in seen_names:
-        candidate = f"{stem}_{suffix_idx}{ext}"
-        suffix_idx += 1
-    seen_names.add(candidate)
-    return candidate
 
 
 class DocumentGenerationService:
     """Orchestrates single and batch document generation."""
 
-    GENERATED_DOCS_BULK_CHUNK_SIZE = 250
+    GENERATED_DOCS_BULK_CHUNK_SIZE = 1000
     DATA_RECORD_STREAM_CHUNK_SIZE = 500
 
     @classmethod
@@ -302,7 +274,7 @@ class DocumentGenerationService:
                 original_filename=doc_filename,
             )
             rendered_stream.seek(0)
-            doc_record.file.save(doc_filename, File(rendered_stream, name=doc_filename), save=False)
+            save_artifact(doc_record.file, File(rendered_stream, name=doc_filename))
             created_file_ref = get_storage_ref(doc_record.file)
             if persist:
                 with transaction.atomic():
@@ -347,310 +319,6 @@ class DocumentGenerationService:
                 rendered_stream.close()
 
     @classmethod
-    def _cleanup_uncommitted_documents(cls, docs: list[GeneratedDocument]) -> None:
-        """Deletes Storage files for GeneratedDocument rows not yet persisted in the DB."""
-        for doc in docs:
-            if doc.file:
-                delete_storage_file(*get_storage_ref(doc.file))
-
-    @classmethod
-    def _mark_batch_failed(
-        cls,
-        batch: GenerationBatch,
-        *,
-        error_message: str,
-        processed_records: int,
-        successful_records: int,
-        failed_records: int,
-    ) -> None:
-        """Best-effort transition of a failed batch to FAILED without masking the root error."""
-        batch.output_file = None
-        batch.status = BatchStatus.FAILED
-        batch.error_message = error_message
-        batch.processed_records = processed_records
-        batch.successful_records = successful_records
-        batch.failed_records = failed_records
-        update_fields = [
-            "output_file",
-            "status",
-            "error_message",
-            "processed_records",
-            "successful_records",
-            "failed_records",
-            "updated_at",
-        ]
-        try:
-            batch.save(update_fields=update_fields)
-        except OperationalError:
-            if not connection.in_atomic_block:
-                try:
-                    connection.close()
-                    batch.save(update_fields=update_fields)
-                    return
-                except Exception:
-                    logger.exception(
-                        "Failed to transition batch #%s to FAILED after connection reset",
-                        batch.id,
-                    )
-                    return
-            logger.exception("Failed to transition batch #%s to FAILED", batch.id)
-        except Exception:
-            logger.exception("Failed to transition batch #%s to FAILED", batch.id)
-
-    @classmethod
-    def _flush_pending_documents(cls, pending_docs: list[GeneratedDocument]) -> None:
-        """Persists buffered GeneratedDocument rows atomically and clears the chunk buffer."""
-        if not pending_docs:
-            return
-        with transaction.atomic():
-            GeneratedDocument.objects.bulk_create(
-                pending_docs,
-                batch_size=cls.GENERATED_DOCS_BULK_CHUNK_SIZE,
-            )
-        pending_docs.clear()
-
-    @classmethod
-    def execute_batch_pipeline(
-        cls,
-        *,
-        batch: GenerationBatch,
-        members: Iterable[GenerationBatchRecord],
-        template_bytes: bytes,
-        sync_progress_on_flush: bool = False,
-    ) -> GenerationBatch:
-        """Render the accepted configuration, never the current editable mapping."""
-        template = batch.template
-        mapping_config, user = batch.mapping_config, batch.initiated_by
-        snapshot = batch.config_snapshot
-        rules_dict = snapshot["rules"]
-        system_vars = get_system_variables(date_format=snapshot["date_format"])
-        template_vars = snapshot["variables"]
-        clean_template_name = sanitize_filename(snapshot["template_name"], fallback="document")[:40]
-        prepared_template = None
-        template_prep_error = None
-
-        pending_docs: list[GeneratedDocument] = []
-        zip_entries: list[tuple[Any, str, str]] = []
-        zip_output_ref: tuple[Any, str] = (None, "")
-        tmp_zip_path: str | None = None
-        committed_processed = 0
-        committed_successful = 0
-        committed_failed = 0
-        chunk_processed = 0
-        chunk_successful = 0
-        chunk_failed = 0
-
-        try:
-            try:
-                prepared_template = cls.prepare_template(io.BytesIO(template_bytes))
-            except GenerationError as err:
-                template_prep_error = str(err)
-            for member in members:
-                record = member.data_record
-                if template_prep_error is not None:
-                    first_val = next(
-                        (str(v).strip() for v in record.data.values() if str(v).strip()),
-                        "",
-                    )
-                    doc = GeneratedDocument(
-                        batch=batch,
-                        data_record=record,
-                        status=GenerationDocumentStatus.FAILED,
-                        error_message=template_prep_error,
-                        record_identifier=(
-                            f"Row #{record.row_number} ({first_val[:30]})"
-                            if first_val
-                            else f"Row #{record.row_number}"
-                        ),
-                    )
-                else:
-                    doc = cls.generate_single_document(
-                        template=template,
-                        mapping_config=mapping_config,
-                        data_record=record,
-                        batch=batch,
-                        rules_dict=rules_dict,
-                        template_vars=template_vars,
-                        system_vars=system_vars,
-                        prepared_template=prepared_template,
-                        clean_template_name=clean_template_name,
-                        persist=False,
-                    )
-
-                doc.batch_record_id = member.pk
-                chunk_processed += 1
-                batch.processed_records = committed_processed + chunk_processed
-                if doc.status == GenerationDocumentStatus.SUCCESS:
-                    chunk_successful += 1
-                    batch.successful_records = committed_successful + chunk_successful
-                    if doc.file:
-                        doc_storage, doc_name = get_storage_ref(doc.file)
-                        if doc_storage is not None and doc_name:
-                            zip_entries.append(
-                                (
-                                    doc_storage,
-                                    doc_name,
-                                    doc.original_filename or os.path.basename(doc_name),
-                                )
-                            )
-                else:
-                    chunk_failed += 1
-                    batch.failed_records = committed_failed + chunk_failed
-
-                pending_docs.append(doc)
-                if len(pending_docs) >= cls.GENERATED_DOCS_BULK_CHUNK_SIZE:
-                    cls._flush_pending_documents(pending_docs)
-                    committed_processed += chunk_processed
-                    committed_successful += chunk_successful
-                    committed_failed += chunk_failed
-                    chunk_processed = 0
-                    chunk_successful = 0
-                    chunk_failed = 0
-                    if sync_progress_on_flush:
-                        GenerationBatch.objects.filter(pk=batch.pk).update(
-                            processed_records=committed_processed,
-                            successful_records=committed_successful,
-                            failed_records=committed_failed,
-                        )
-                elif sync_progress_on_flush and chunk_processed % 20 == 0:
-                    GenerationBatch.objects.filter(pk=batch.pk).update(
-                        processed_records=batch.processed_records,
-                        successful_records=batch.successful_records,
-                        failed_records=batch.failed_records,
-                    )
-
-            cls._flush_pending_documents(pending_docs)
-            committed_processed += chunk_processed
-            committed_successful += chunk_successful
-            committed_failed += chunk_failed
-            chunk_processed = 0
-            chunk_successful = 0
-            chunk_failed = 0
-
-            if zip_entries:
-                with tempfile.NamedTemporaryFile(
-                    prefix=f"flowdow_batch_{batch.id}_",
-                    suffix=".zip",
-                    delete=False,
-                ) as tmp_zip:
-                    tmp_zip_path = tmp_zip.name
-
-                seen_arcnames: set[str] = set()
-                with zipfile.ZipFile(tmp_zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
-                    for doc_storage, doc_name, raw_arcname in zip_entries:
-                        if not doc_storage.exists(doc_name):
-                            continue
-                        arcname = deduplicate_zip_arcname(raw_arcname, seen_arcnames)
-                        if is_local_filesystem_storage(doc_storage):
-                            zf.write(doc_storage.path(doc_name), arcname=arcname)
-                        else:
-                            zinfo = zipfile.ZipInfo(
-                                filename=arcname,
-                                date_time=time.localtime()[:6],
-                            )
-                            zinfo.compress_type = zipfile.ZIP_DEFLATED
-                            with (
-                                doc_storage.open(doc_name, "rb") as src_fh,
-                                zf.open(zinfo, "w") as dst_fh,
-                            ):
-                                shutil.copyfileobj(src_fh, dst_fh, length=64 * 1024)
-
-                zip_filename = f"batch_{batch.id}_{slugify(batch.template_name) or 'docs'}.zip"
-                with transaction.atomic():
-                    with open(tmp_zip_path, "rb") as zip_fh:
-                        batch.output_file.save(
-                            zip_filename,
-                            File(zip_fh, name=zip_filename),
-                            save=False,
-                        )
-                    zip_output_ref = get_storage_ref(batch.output_file)
-
-                    batch.status = BatchStatus.COMPLETED
-                    if batch.failed_records == 0:
-                        batch.error_message = ""
-                    else:
-                        batch.error_message = str(
-                            _("Часть документов сформирована с ошибками: %(failed)d из %(total)d.")
-                            % {"failed": batch.failed_records, "total": batch.total_records}
-                        )
-                    batch.save()
-            else:
-                batch.status = BatchStatus.FAILED
-                batch.error_message = str(
-                    _("Ни один документ не был сформирован из-за ошибок валидации.")
-                )
-                batch.save()
-        except GenerationValidationError as err:
-            logger.warning("Batch #%s failed validation during generation: %s", batch.id, err)
-            cls._cleanup_uncommitted_documents(pending_docs)
-            pending_docs.clear()
-            delete_storage_file(*zip_output_ref)
-            cls._mark_batch_failed(
-                batch,
-                error_message=str(err),
-                processed_records=committed_processed,
-                successful_records=committed_successful,
-                failed_records=committed_failed,
-            )
-            raise
-        except Exception as err:
-            logger.exception(
-                "Batch #%s failed during generation, packaging, or finalization", batch.id
-            )
-            cls._cleanup_uncommitted_documents(pending_docs)
-            pending_docs.clear()
-            delete_storage_file(*zip_output_ref)
-            error_msg = str(_("Сбой при упаковке или сохранении результатов пакета генерации."))
-            cls._mark_batch_failed(
-                batch,
-                error_message=error_msg,
-                processed_records=committed_processed,
-                successful_records=committed_successful,
-                failed_records=committed_failed,
-            )
-            raise GenerationError(error_msg) from err
-        except BaseException:
-            logger.exception("Batch #%s interrupted before completion", batch.id)
-            cls._cleanup_uncommitted_documents(pending_docs)
-            pending_docs.clear()
-            delete_storage_file(*zip_output_ref)
-            cls._mark_batch_failed(
-                batch,
-                error_message=str(_("Генерация пакета была прервана до завершения.")),
-                processed_records=committed_processed,
-                successful_records=committed_successful,
-                failed_records=committed_failed,
-            )
-            raise
-        finally:
-            if tmp_zip_path and os.path.exists(tmp_zip_path):
-                try:
-                    os.remove(tmp_zip_path)
-                except OSError:
-                    logger.warning(
-                        "Failed to remove temporary ZIP file %r for batch #%s",
-                        tmp_zip_path,
-                        batch.id,
-                        exc_info=True,
-                    )
-
-        AuditService.log(
-            action="GENERATION_BATCH_COMPLETED",
-            resource_type="GenerationBatch",
-            resource_id=str(batch.id),
-            user=user,
-            details={
-                "template": batch.template_name,
-                "data_source": batch.source_name,
-                "total": batch.total_records,
-                "success": batch.successful_records,
-                "failed": batch.failed_records,
-                "status": batch.status,
-            },
-        )
-        return batch
-
-    @classmethod
     def generate_batch(
         cls,
         mapping_config: MappingConfig,
@@ -658,10 +326,16 @@ class DocumentGenerationService:
         user: Any | None = None,
     ) -> GenerationBatch:
         """Executes batch document generation synchronously across selected records."""
-        batch, members, content = accept_launch(
-            mapping_config, data_records, user, direct=True, status=BatchStatus.PROCESSING
-        )
-        return cls.execute_batch_pipeline(batch=batch, members=members, template_bytes=content)
+        batch, members, content = accept_launch(mapping_config, data_records, user, direct=True)
+        lease = Lease.from_batch(batch)
+        if not connection.in_atomic_block:
+            heartbeat.watch(lease)
+        try:
+            return run_pipeline(
+                cls, batch, members, content, lease, chunk_size=cls.GENERATED_DOCS_BULK_CHUNK_SIZE
+            )
+        finally:
+            heartbeat.forget(lease)
 
     @classmethod
     def list_batches_for_user(

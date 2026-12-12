@@ -21,6 +21,7 @@ FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 AUDIT_ACTION_LABELS: dict[str, Any] = {
     "GENERATION_BATCH_COMPLETED": _("Пакет сформирован"),
+    "GENERATION_BATCH_INTERRUPTED": _("Формирование пакета прервано"),
     "DATA_SOURCE_IMPORTED": _("Таблица загружена"),
     "DATA_SOURCE_IMPORT_FAILED": _("Ошибка загрузки таблицы"),
     "DATA_SOURCE_DELETED": _("Таблица удалена"),

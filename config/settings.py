@@ -365,3 +365,9 @@ FLOWDOW_SETUP_TOKEN_FILE = (
     if FLOWDOW_DATA_DIR is not None
     else (BASE_DIR / ".flowdow_setup_token")
 )
+
+# Database leases cover time spent queued as well as rendering and packaging.
+FLOWDOW_GENERATION_LEASE_SECONDS = float(os.getenv("FLOWDOW_GENERATION_LEASE_SECONDS", "90"))
+FLOWDOW_GENERATION_HEARTBEAT_SECONDS = float(
+    os.getenv("FLOWDOW_GENERATION_HEARTBEAT_SECONDS", "15")
+)

@@ -213,16 +213,22 @@ class WizardSelection:
 
 def get_legacy_launch_records(
     mapping: MappingConfig, record_ids: Iterable[str], *, select_all: bool
-) -> QuerySet[DataRecord]:
-    """Preserves explicit selection for clients posting the original form fields."""
+) -> QuerySet[DataRecord] | SelectedDataRecords:
+    """An explicit selection must never silently shrink before acceptance."""
     records = mapping.data_source.records.order_by("row_number")
-    if not select_all:
-        parsed_ids = [
-            int(value)
-            for value in record_ids
-            if value.isascii() and value.isdigit() and len(value) <= 19 and int(value) <= 2**63 - 1
-        ]
-        records = records.filter(pk__in=parsed_ids)
-    if not records.exists():
+    if select_all:
+        return records
+    values = list(record_ids)
+    if not values:
         raise GenerationValidationError(_("Не выбрано ни одной строки данных для генерации."))
-    return records
+    parsed = {
+        int(value)
+        for value in values
+        if value.isascii() and value.isdigit() and len(value) <= 19 and 0 < int(value) <= 2**63 - 1
+    }
+    ordered = tuple(pk for pk in records.values_list("pk", flat=True).iterator() if pk in parsed)
+    if len(ordered) != len(values):
+        raise GenerationValidationError(
+            _("Часть выбранных записей больше недоступна. Проверьте выбор и повторите запуск.")
+        )
+    return SelectedDataRecords(mapping.data_source, ordered)

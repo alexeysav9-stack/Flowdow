@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from django.db import OperationalError
+from django.db.models import QuerySet
 
 from apps.data_sources.services import DataSourceService
 from apps.documents.models import DocumentType
@@ -196,18 +197,16 @@ def test_aud003_zip_creation_and_batch_finalize_failures_clean_temp_and_leaked_z
     assert batch_zip_fail.status == BatchStatus.FAILED
     assert not batch_zip_fail.output_file
 
-    # 2. Fail during final batch.save() AFTER batch.output_file.save() wrote ZIP to Storage
-    real_batch_save = GenerationBatch.save
-    fail_next_completed_save = True
+    # 2. Fail the conditional final UPDATE after Storage has received the ZIP.
+    real_update = QuerySet.update
 
-    def _fail_completed_save(self, *args, **kwargs):
-        nonlocal fail_next_completed_save
-        if fail_next_completed_save and self.status == BatchStatus.COMPLETED:
-            fail_next_completed_save = False
+    def _fail_completed_update(self, **kwargs):
+        if self.model is GenerationBatch and kwargs.get("status") == BatchStatus.COMPLETED:
+            assert Path(settings.MEDIA_ROOT, kwargs["output_file"]).is_file()
             raise OperationalError("Simulated DB commit failure after ZIP upload")
-        return real_batch_save(self, *args, **kwargs)
+        return real_update(self, **kwargs)
 
-    monkeypatch.setattr(GenerationBatch, "save", _fail_completed_save)
+    monkeypatch.setattr(QuerySet, "update", _fail_completed_update)
     with pytest.raises(GenerationError):
         DocumentGenerationService.generate_batch(
             mapping_config=mc,
