@@ -16,13 +16,6 @@
     <h1 class="fd-page-title">{% trans "Мастер пакетной генерации документов" %}</h1>
     <p class="fd-page-subtitle">{% trans "Выберите правила заполнения, проверьте подстановку полей, отметьте строки и создайте документы." %}</p>
   </div>
-  {% if not mappings %}
-    <div class="fd-page-actions">
-      <a href="{{ prefill_mapping_url }}" class="btn btn-outline-primary btn-sm">
-        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{% trans "Связать поля" %}
-      </a>
-    </div>
-  {% endif %}
 </div>
 
 <!-- 3-Step Visual Progress Tracker -->
@@ -50,11 +43,6 @@
       <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
       <span>{% trans "Шаг 1: Выбор правил заполнения" %}</span>
     </h2>
-    {% if selected_mapping and user_permissions.can_manage_mappings %}
-      <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-pencil me-1" aria-hidden="true"></i>{% trans "Изменить правила заполнения" %}
-      </a>
-    {% endif %}
   </div>
   <div class="p-3">
     {% if mappings %}

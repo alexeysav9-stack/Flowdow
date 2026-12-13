@@ -122,11 +122,6 @@
                   <a href="{% url 'mapping:edit' mapping.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Редактировать схему' %}" aria-label="{% trans 'Редактировать схему' %} {{ mapping.name }}">
                     <i class="bi bi-pencil" aria-hidden="true"></i>
                   </a>
-                {% endif %}
-                <a href="{% url 'mapping:detail' mapping.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Просмотр схемы' %}" aria-label="{% trans 'Просмотр схемы' %} {{ mapping.name }}">
-                  <i class="bi bi-eye" aria-hidden="true"></i>
-                </a>
-                {% if user_permissions.can_manage_mappings %}
                   <button
                     type="button"
                     class="btn btn-sm btn-outline-danger"
@@ -155,12 +150,7 @@
                 </a>
               {% else %}
                 <i class="bi bi-link-45deg d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-                <p class="mb-2">{% trans "Правила заполнения пока не созданы." %}</p>
-                {% if user_permissions.can_manage_mappings %}
-                  <a href="{% url 'mapping:create' %}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-link-45deg me-1" aria-hidden="true"></i>{% trans "Связать поля" %}
-                  </a>
-                {% endif %}
+                <p class="mb-0">{% trans "Правила заполнения пока не созданы." %}</p>
               {% endif %}
             </td>
           </tr>

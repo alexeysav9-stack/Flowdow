@@ -16,7 +16,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const descInput = document.getElementById("id_description");
   const descDetails = document.getElementById("mappingDescriptionDetails");
   const helpDetails = document.getElementById("mappingHelpDetails");
-  const refreshBtn = document.getElementById("refreshVariablesBtn");
   const autoMatchBtn = document.getElementById("autoMatchBtn");
   const clearBtn = document.getElementById("clearMappingRulesBtn");
   const undoClearBtn = document.getElementById("undoClearMappingBtn");
@@ -662,7 +661,4 @@ document.addEventListener("DOMContentLoaded", function () {
 
   tmplSelect.addEventListener("change", refreshRulesMatrix);
   dsSelect.addEventListener("change", refreshRulesMatrix);
-  if (refreshBtn) {
-    refreshBtn.addEventListener("click", refreshRulesMatrix);
-  }
 });

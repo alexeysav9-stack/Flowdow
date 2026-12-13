@@ -125,9 +125,6 @@
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
                 {% endif %}
-                <a href="{% url 'data_sources:detail' ds.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Просмотр записей' %}" aria-label="{% trans 'Просмотр записей' %} {{ ds.name }}">
-                  <i class="bi bi-eye" aria-hidden="true"></i>
-                </a>
                 {% if ds.file and user_permissions.can_manage_data_sources %}
                   <a href="{% url 'data_sources:download' ds.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Скачать исходный файл' %}" aria-label="{% trans 'Скачать исходный файл' %} {{ ds.name }}">
                     <i class="bi bi-download" aria-hidden="true"></i>
@@ -163,12 +160,7 @@
                 </a>
               {% else %}
                 <i class="bi bi-file-earmark-spreadsheet d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-                <p class="mb-2">{% trans "Таблицы пока не загружены." %}</p>
-                {% if user_permissions.can_manage_data_sources %}
-                  <a href="{% url 'data_sources:upload' %}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i>{% trans "Загрузить первую таблицу" %}
-                  </a>
-                {% endif %}
+                <p class="mb-0">{% trans "Таблицы пока не загружены." %}</p>
               {% endif %}
             </td>
           </tr>

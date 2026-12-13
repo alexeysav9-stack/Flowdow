@@ -8,7 +8,7 @@
 {% block content %}
 <nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'documents:list' %}" class="text-decoration-none">{% trans "Типы документов" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'templates_manager:list' %}" class="text-decoration-none">{% trans "Шаблоны DOCX" %}</a></li>
     <li class="breadcrumb-item"><a href="{% url 'documents:detail' template.document_type_id %}" class="text-decoration-none">{{ template.document_type.name }}</a></li>
     <li class="breadcrumb-item active" aria-current="page">
       {% blocktrans with ver=template.version %}Публикация v{{ ver }}{% endblocktrans %}
@@ -164,7 +164,6 @@
     <a href="{{ next_url }}" class="btn btn-outline-primary">
       <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{% trans "Вернуться к типу документа" %}
     </a>
-    <a href="{% url 'mapping:list' %}" class="btn btn-outline-secondary">{% trans "Все схемы сопоставления" %}</a>
   </div>
 {% else %}
   <form method="post" action="{% url 'templates_manager:activate' template.pk|unlocalize %}" class="d-flex flex-wrap gap-2">

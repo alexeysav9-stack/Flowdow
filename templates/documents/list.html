@@ -11,10 +11,6 @@
   </div>
   {% if user_permissions.can_manage_documents %}
     <div class="fd-page-actions">
-      <a href="{% url 'templates_manager:list' %}" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1">
-        <i class="bi bi-file-earmark-word" aria-hidden="true"></i>
-        <span>{% trans "Все шаблоны" %}</span>
-      </a>
       <a href="{% url 'documents:create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
         <i class="bi bi-plus-lg" aria-hidden="true"></i>
         <span>{% trans "Добавить тип документа" %}</span>
@@ -94,10 +90,9 @@
                   <a href="{% url 'mapping:create' %}?template_id={{ doc_type.active_template.pk }}" class="btn btn-sm btn-outline-primary" title="{% trans 'Связать поля' %}" aria-label="{% trans 'Связать поля для' %} {{ doc_type.name }}">
                     <i class="bi bi-diagram-3" aria-hidden="true"></i>
                   </a>
+                {% else %}
+                  <span class="text-muted small">—</span>
                 {% endif %}
-                <a href="{% url 'documents:detail' doc_type.pk %}" class="btn btn-sm btn-outline-secondary">
-                  <i class="bi bi-folder2-open me-1" aria-hidden="true"></i>{% trans "Шаблоны" %}
-                </a>
               </div>
             </td>
           </tr>
@@ -112,12 +107,7 @@
                 </a>
               {% else %}
                 <i class="bi bi-folder2-open d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-                <p class="mb-2">{% trans "Типы документов пока не зарегистрированы." %}</p>
-                {% if user_permissions.can_manage_documents %}
-                  <a href="{% url 'documents:create' %}" class="btn btn-sm btn-primary">
-                    <i class="bi bi-plus-lg me-1" aria-hidden="true"></i>{% trans "Создать первый тип документа" %}
-                  </a>
-                {% endif %}
+                <p class="mb-0">{% trans "Типы документов пока не зарегистрированы." %}</p>
               {% endif %}
             </td>
           </tr>

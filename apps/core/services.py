@@ -147,25 +147,6 @@ class DashboardService:
             can_gen=can_gen,
         )
 
-        step_template_url = (
-            reverse("templates_manager:list")
-            if active_templates_count > 0
-            else reverse("templates_manager:upload")
-        )
-        step_source_url = (
-            reverse("data_sources:list")
-            if ready_data_sources_count > 0
-            else reverse("data_sources:upload")
-        )
-        step_mapping_url = (
-            reverse("mapping:list") if ready_mapping is not None else prefill_mapping_url
-        )
-        step_wizard_url = (
-            f"{reverse('generation:wizard')}?{urlencode({'mapping_id': ready_mapping.pk})}"
-            if ready_mapping is not None
-            else reverse("generation:wizard")
-        )
-
         return {
             "total_document_types": total_document_types,
             "total_templates": total_templates,
@@ -193,10 +174,6 @@ class DashboardService:
                 "is_ready": has_clean_batch,
                 "show": not has_clean_batch and (can_docs or can_ds or can_map or can_gen),
                 "primary_action": primary_action,
-                "step_template_url": step_template_url,
-                "step_source_url": step_source_url,
-                "step_mapping_url": step_mapping_url,
-                "step_wizard_url": step_wizard_url,
             },
         }
 

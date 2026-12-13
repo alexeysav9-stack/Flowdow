@@ -434,3 +434,153 @@ def test_english_localization_has_no_untranslated_fuzzy_regressions(client, admi
     html_404 = res_404.content.decode("utf-8")
     assert "Page Not Found" in html_404
     assert "Страница не найдена" not in html_404
+
+
+@pytest.mark.django_db
+def test_ux_simplification_eliminates_duplicate_sections_and_buttons(
+    client, admin_user, standard_user
+):
+    """Verifies unified Templates section, single account menu, lean dashboard, and zero duplicate row/header buttons."""
+    doc_type = DocumentType.objects.create(name="Договор оказания услуг")
+    tpl_v1 = TemplateService.create_template_version(
+        doc_type,
+        make_uploaded_docx("v1.docx", ["Клиент {{ client_name }}"]),
+        name="Шаблон услуг",
+        status=TemplateStatus.ACTIVE,
+        user=admin_user,
+    )
+    ds = DataSourceService.create_data_source(
+        name="База клиентов",
+        uploaded_file=make_uploaded_csv("clients.csv", rows=[["Клиент"], ["ООО Альфа"]]),
+        user=admin_user,
+    )
+    mapping = MappingService.create_or_update_mapping_config(
+        name="Правила услуг",
+        template=tpl_v1,
+        data_source=ds,
+        rules_data=[
+            {"template_variable": "client_name", "source_column": "Клиент", "required": True}
+        ],
+        user=admin_user,
+    )
+    client.force_login(admin_user)
+
+    # 0. Onboarding card has strictly 1 primary CTA and zero buttons inside the 4 checklist steps
+    onboarding_dash_html = _extract_main_html(
+        client.get(reverse("core:dashboard")).content.decode("utf-8")
+    )
+    onboarding_block = onboarding_dash_html.split('id="firstRunOnboardingCard"')[1].split(
+        "<!-- Ready Mappings"
+    )[0]
+    checklist_block = onboarding_block.split('class="fd-checklist"')[1]
+    assert "<a " not in checklist_block and "<button" not in checklist_block
+    assert len(re.findall(r"<a\b", onboarding_block)) == 1
+    assert 'id="onboardingPrimaryCta"' in onboarding_block
+
+    batch = DocumentGenerationService.generate_batch(
+        mapping_config=mapping,
+        data_records=list(ds.records.all()),
+        user=admin_user,
+    )
+
+    # 1. Shell: unified Шаблоны DOCX nav (no Типы документов nav), single Profile/Logout only in topbar
+    dash_html = client.get(reverse("core:dashboard")).content.decode("utf-8")
+    sidebar_match = re.search(r"<aside\b[^>]*>(.*?)</aside>", dash_html, re.DOTALL)
+    assert sidebar_match
+    sidebar_html = sidebar_match.group(1)
+    assert reverse("templates_manager:list") in sidebar_html
+    assert f'href="{reverse("documents:list")}"' not in sidebar_html
+    assert "fd-sidebar-footer" not in sidebar_html
+    assert dash_html.count(reverse("accounts:logout")) == 1
+    assert dash_html.count(reverse("accounts:profile")) == 1
+
+    # Backward-compatible /documents/ routes highlight the unified Templates nav item
+    for url in (
+        reverse("documents:list"),
+        reverse("documents:create"),
+        reverse("documents:detail", args=[doc_type.pk]),
+    ):
+        page_html = client.get(url).content.decode("utf-8")
+        assert re.search(
+            rf'<a href="{re.escape(reverse("templates_manager:list"))}" class="fd-nav-item active" aria-current="page">',
+            page_html,
+        )
+
+    # 2. Dashboard: no header action buttons, 3 KPI cards, single quick-launch action, no eye/Смотреть все duplicates
+    main_dash = _extract_main_html(dash_html)
+    assert "fd-page-actions" not in main_dash
+    assert "Смотреть все" not in main_dash
+    assert "Все правила" not in main_dash
+    assert 'title="Детали пакета"' not in main_dash
+    assert 'title="Изменить правила заполнения"' not in main_dash
+    assert len(re.findall(r"fd-stat-card-link", main_dash)) == 3
+
+    # 3. Unified Templates list & detail: no cross-section buttons or duplicate detail/mapping buttons
+    tpl_list_html = _extract_main_html(
+        client.get(reverse("templates_manager:list")).content.decode("utf-8")
+    )
+    assert f'href="{reverse("documents:list")}"' not in tpl_list_html
+    assert 'title="Открыть тип документа"' not in tpl_list_html
+    assert tpl_list_html.count(f'href="{reverse("documents:detail", args=[doc_type.pk])}"') == 1
+
+    doc_detail_html = _extract_main_html(
+        client.get(reverse("documents:detail", args=[doc_type.pk])).content.decode("utf-8")
+    )
+    assert f'href="{reverse("templates_manager:list")}"' in doc_detail_html
+    assert doc_detail_html.count(f"template_id={tpl_v1.pk}") == 1
+
+    # 4. Data Sources, Mapping, and Generation History lists have single detail link (no eye button)
+    ds_list_html = _extract_main_html(
+        client.get(reverse("data_sources:list")).content.decode("utf-8")
+    )
+    assert 'title="Просмотр записей"' not in ds_list_html
+    assert ds_list_html.count(f'href="{reverse("data_sources:detail", args=[ds.pk])}"') == 1
+
+    map_list_html = _extract_main_html(client.get(reverse("mapping:list")).content.decode("utf-8"))
+    assert 'title="Просмотр схемы"' not in map_list_html
+    assert map_list_html.count(f'href="{reverse("mapping:detail", args=[mapping.pk])}"') == 1
+
+    gen_list_html = _extract_main_html(
+        client.get(reverse("generation:history")).content.decode("utf-8")
+    )
+    assert 'title="Детали пакета"' not in gen_list_html
+    assert reverse("generation:wizard") not in gen_list_html
+    assert gen_list_html.count(f'href="{reverse("generation:detail", args=[batch.pk])}"') == 1
+
+    # 5. Mapping builder, Wizard, Settings, and User Form omit redundant controls
+    map_create_html = _extract_main_html(
+        client.get(reverse("mapping:create")).content.decode("utf-8")
+    )
+    assert "refreshVariablesBtn" not in map_create_html
+    assert "Открыть шаблоны" not in map_create_html
+    assert "Загрузить CSV/XLSX" not in map_create_html
+
+    wizard_html = _extract_main_html(
+        client.get(f"{reverse('generation:wizard')}?mapping_id={mapping.pk}").content.decode(
+            "utf-8"
+        )
+    )
+    assert "Изменить правила заполнения" not in wizard_html
+
+    settings_html = _extract_main_html(
+        client.get(reverse("organizations:settings")).content.decode("utf-8")
+    )
+    assert reverse("accounts:user_list") not in settings_html
+    assert reverse("audit:list") not in settings_html
+    assert reverse("admin:index") not in settings_html
+
+    user_edit_html = _extract_main_html(
+        client.get(reverse("accounts:user_edit", args=[standard_user.pk])).content.decode("utf-8")
+    )
+    assert "Справка по ролям" not in user_edit_html
+    assert reverse("accounts:user_password_reset", args=[standard_user.pk]) not in user_edit_html
+
+    # 6. Invalid mapping detail hides wizard launch and avoids duplicate edit CTA inside banner
+    tpl_v1.status = TemplateStatus.ARCHIVED
+    tpl_v1.save(update_fields=["status"])
+    map_detail_html = _extract_main_html(
+        client.get(reverse("mapping:detail", args=[mapping.pk])).content.decode("utf-8")
+    )
+    assert reverse("generation:wizard") not in map_detail_html
+    assert "Исправить правила" not in map_detail_html
+    assert map_detail_html.count(reverse("mapping:edit", args=[mapping.pk])) == 1

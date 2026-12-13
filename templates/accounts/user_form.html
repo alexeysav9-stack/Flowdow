@@ -13,28 +13,21 @@
   </ol>
 </nav>
 
-<div class="fd-page-header">
-  <div>
-    <h1 class="fd-page-title">
-      {% if is_edit %}
-        {% trans "Редактирование учётной записи" %}: <span class="font-monospace">@{{ target_user.username }}</span>
-      {% else %}
-        {% trans "Создание учётной записи" %}
-      {% endif %}
-    </h1>
-    <p class="fd-page-subtitle">{% trans "Заполните профиль сотрудника и задайте его роль в системе." %}</p>
-  </div>
-  {% if is_edit %}
-    <div class="fd-page-actions">
-      <a href="{% url 'accounts:user_password_reset' target_user.pk %}" class="btn btn-sm btn-outline-secondary">
-        <i class="bi bi-key me-1" aria-hidden="true"></i>{% trans "Сбросить пароль" %}
-      </a>
-    </div>
-  {% endif %}
-</div>
-
-<div class="row g-4">
+<div class="row justify-content-center">
   <div class="col-lg-8">
+    <div class="fd-page-header">
+      <div>
+        <h1 class="fd-page-title">
+          {% if is_edit %}
+            {% trans "Редактирование учётной записи" %}: <span class="font-monospace">@{{ target_user.username }}</span>
+          {% else %}
+            {% trans "Создание учётной записи" %}
+          {% endif %}
+        </h1>
+        <p class="fd-page-subtitle">{% trans "Заполните профиль сотрудника и задайте его роль в системе." %}</p>
+      </div>
+    </div>
+
     <div class="fd-card">
       <div class="fd-card-header">
         <h2 class="fd-card-title">
@@ -69,10 +62,10 @@
               <div
                 id="roleCapabilitiesSummary"
                 class="form-text fd-text-xs text-muted mt-1"
-                data-cap-admin="{% trans 'Полный доступ: шаблоны, таблицы, правила, генерация, пользователи, аудит и настройки.' %}"
-                data-cap-manager="{% trans 'Видит все таблицы, правила и пакеты организации, просматривает аудит; без управления пользователями и настройками.' %}"
-                data-cap-operator="{% trans 'Управляет шаблонами и работает только со своими таблицами, правилами и пакетами; без доступа к аудиту и пользователям.' %}"
-                data-cap-viewer="{% trans 'Только просмотр типов документов и версий шаблонов; без доступа к таблицам, загрузке и генерации.' %}"
+                data-cap-admin="{% trans 'Полный доступ ко всем операциям: шаблоны, таблицы, правила заполнения, генерация документов, пользователи, журнал аудита и настройки организации.' %}"
+                data-cap-manager="{% trans 'Управляет шаблонами, видит все таблицы, правила заполнения и пакеты в организации, а также журнал аудита. Не управляет пользователями и настройками.' %}"
+                data-cap-operator="{% trans 'Управляет шаблонами и работает только со своими таблицами, правилами заполнения и пакетами. Без доступа к чужим таблицам, аудиту и настройкам.' %}"
+                data-cap-viewer="{% trans 'Только просмотр типов документов и перечня шаблонов без доступа к таблицам, загрузке файлов и созданию документов.' %}"
               ></div>
               {% field_errors form.role %}
             </div>
@@ -133,35 +126,6 @@
             </button>
           </div>
         </form>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-lg-4">
-    <div class="fd-card">
-      <div class="fd-card-header">
-        <h2 class="fd-card-title">
-          <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
-          <span>{% trans "Справка по ролям" %}</span>
-        </h2>
-      </div>
-      <div class="p-3 small text-muted">
-        <div class="mb-3">
-          <div class="fw-semibold text-dark">{% trans "Администратор" %}</div>
-          <div>{% trans "Полный доступ ко всем операциям: шаблоны, таблицы, правила заполнения, генерация документов, пользователи, журнал аудита и настройки организации." %}</div>
-        </div>
-        <div class="mb-3">
-          <div class="fw-semibold text-dark">{% trans "Менеджер" %}</div>
-          <div>{% trans "Управляет шаблонами, видит все таблицы, правила заполнения и пакеты в организации, а также журнал аудита. Не управляет пользователями и настройками." %}</div>
-        </div>
-        <div class="mb-3">
-          <div class="fw-semibold text-dark">{% trans "Оператор" %}</div>
-          <div>{% trans "Управляет шаблонами и работает только со своими таблицами, правилами заполнения и пакетами. Без доступа к чужим таблицам, аудиту и настройкам." %}</div>
-        </div>
-        <div>
-          <div class="fw-semibold text-dark">{% trans "Наблюдатель" %}</div>
-          <div>{% trans "Только просмотр типов документов и перечня шаблонов без доступа к таблицам, загрузке файлов и созданию документов." %}</div>
-        </div>
       </div>
     </div>
   </div>

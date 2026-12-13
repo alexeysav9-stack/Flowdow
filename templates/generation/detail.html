@@ -83,50 +83,48 @@
         <span>{{ batch_outcome.zip_button_label }}</span>
       </a>
     {% endif %}
-    {% if user_permissions.can_generate_documents %}
-      {% if is_terminal and has_data_source %}
+    {% if user_permissions.can_generate_documents and is_terminal and has_data_source and data_source_ready and batch.total_records > 0 %}
+      {% if not recovery or recovery.all_restorable_ids or recovery.remaining_restorable_ids or recovery.failed_restorable_ids %}
         <form method="post" action="{% url 'generation:restore' batch.pk %}" class="d-inline-flex flex-wrap gap-2">
           {% csrf_token %}
-          <button
-            type="submit"
-            name="mode"
-            value="all"
-            class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-            {% if not data_source_ready or batch.total_records == 0 or recovery and not recovery.all_restorable_ids %}disabled{% endif %}
-          >
-            <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
-            <span>{% trans "Выбрать те же строки" %}</span>
-          </button>
-          {% if batch.config_snapshot and batch.unprocessed_records > 0 %}
+          {% if not recovery or recovery.all_restorable_ids %}
             <button
               type="submit"
               name="mode"
-              value="remaining"
+              value="all"
               class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-              {% if not data_source_ready or recovery and not recovery.remaining_restorable_ids %}disabled{% endif %}
             >
-              <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
-              <span>{% trans "Повторить оставшиеся" %}</span>
+              <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+              <span>{% trans "Выбрать те же строки" %}</span>
             </button>
+          {% endif %}
+          {% if batch.config_snapshot and batch.unprocessed_records > 0 %}
+            {% if not recovery or recovery.remaining_restorable_ids %}
+              <button
+                type="submit"
+                name="mode"
+                value="remaining"
+                class="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+              >
+                <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+                <span>{% trans "Повторить оставшиеся" %}</span>
+              </button>
+            {% endif %}
           {% endif %}
           {% if batch.failed_records > 0 %}
-            <button
-              type="submit"
-              name="mode"
-              value="failed"
-              class="btn btn-outline-warning text-dark d-inline-flex align-items-center gap-2"
-              {% if not data_source_ready or recovery and not recovery.failed_restorable_ids %}disabled{% endif %}
-            >
-              <i class="bi bi-exclamation-diamond" aria-hidden="true"></i>
-              <span>{% trans "Выбрать строки с ошибками" %}</span>
-            </button>
+            {% if not recovery or recovery.failed_restorable_ids %}
+              <button
+                type="submit"
+                name="mode"
+                value="failed"
+                class="btn btn-outline-warning text-dark d-inline-flex align-items-center gap-2"
+              >
+                <i class="bi bi-exclamation-diamond" aria-hidden="true"></i>
+                <span>{% trans "Выбрать строки с ошибками" %}</span>
+              </button>
+            {% endif %}
           {% endif %}
         </form>
-      {% else %}
-        <a href="{% url 'generation:wizard' %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
-          <i class="bi bi-plus-circle" aria-hidden="true"></i>
-          <span>{% trans "Новая генерация" %}</span>
-        </a>
       {% endif %}
     {% endif %}
   </div>

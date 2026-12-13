@@ -142,20 +142,6 @@
           <span class="text-muted">{% trans "Роли (Адм / Мен / Опер / Набл)" %}</span>
           <span class="font-monospace text-dark fd-num">{{ user_summary.admins }} / {{ user_summary.managers }} / {{ user_summary.operators }} / {{ user_summary.viewers }}</span>
         </div>
-
-        <div class="d-grid gap-2 mt-3 pt-2 border-top">
-          <a href="{% url 'accounts:user_list' %}" class="btn btn-sm btn-outline-primary">
-            <i class="bi bi-people me-1" aria-hidden="true"></i>{% trans "Управление пользователями" %}
-          </a>
-          <a href="{% url 'audit:list' %}" class="btn btn-sm btn-outline-secondary">
-            <i class="bi bi-shield-check me-1" aria-hidden="true"></i>{% trans "Открыть журнал аудита" %}
-          </a>
-          {% if user.is_superuser %}
-            <a href="{% url 'admin:index' %}" class="btn btn-sm btn-outline-dark">
-              <i class="bi bi-terminal me-1" aria-hidden="true"></i>Django Admin
-            </a>
-          {% endif %}
-        </div>
       </div>
     </div>
 

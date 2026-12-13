@@ -30,7 +30,7 @@ class DocumentListView(LoginRequiredMixin, View):
             "documents/list.html",
             {
                 "title": _("Типы документов"),
-                "active_nav": "documents",
+                "active_nav": "templates",
                 "document_types": page_obj,
                 "page_obj": page_obj,
                 "search_query": search,
@@ -48,7 +48,7 @@ class DocumentTypeCreateView(LoginRequiredMixin, DocumentManagementPermissionMix
             "documents/create.html",
             {
                 "title": _("Новый тип документа"),
-                "active_nav": "documents",
+                "active_nav": "templates",
                 "form": form,
             },
         )
@@ -76,7 +76,7 @@ class DocumentTypeCreateView(LoginRequiredMixin, DocumentManagementPermissionMix
             "documents/create.html",
             {
                 "title": _("Новый тип документа"),
-                "active_nav": "documents",
+                "active_nav": "templates",
                 "form": form,
             },
         )
@@ -107,7 +107,7 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
             "documents/detail.html",
             {
                 "title": doc_type.name,
-                "active_nav": "documents",
+                "active_nav": "templates",
                 "doc_type": doc_type,
                 "active_template": active_template,
                 "total_templates": page_obj.paginator.count,

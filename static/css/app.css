@@ -589,9 +589,9 @@ body {
 .fd-check-step {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 0.6rem;
-  padding: 0.9rem 1rem;
+  justify-content: flex-start;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
   border: 1px solid var(--fd-card-border);
   border-radius: 8px;
   background-color: #f8fafc;

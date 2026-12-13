@@ -6,7 +6,7 @@
 {% block content %}
 <nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'documents:list' %}" class="text-decoration-none">{% trans "Типы документов" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'templates_manager:list' %}" class="text-decoration-none">{% trans "Шаблоны DOCX" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{{ doc_type.name }}</li>
   </ol>
 </nav>
@@ -193,10 +193,6 @@
                     <a href="{% url 'templates_manager:activate' tpl.pk %}?next={{ request.get_full_path|urlencode }}" class="btn btn-sm btn-outline-success text-nowrap" title="{% trans 'Сделать активным' %}">
                       <i class="bi bi-check-lg" aria-hidden="true"></i> {% trans "Активировать" %}
                     </a>
-                  {% elif user_permissions.can_manage_mappings %}
-                    <a href="{% url 'mapping:create' %}?template_id={{ tpl.pk }}" class="btn btn-sm btn-outline-primary text-nowrap" title="{% trans 'Связать поля' %}">
-                      <i class="bi bi-diagram-3" aria-hidden="true"></i> {% trans "Связать поля" %}
-                    </a>
                   {% endif %}
                   {% if tpl.status != "archived" %}
                     <button
@@ -223,12 +219,7 @@
           <tr>
             <td colspan="6" class="text-center py-5 text-muted">
               <i class="bi bi-file-earmark-plus d-block fs-1 mb-2 text-secondary" aria-hidden="true"></i>
-              <p class="mb-2">{% trans "Для этого типа документа ещё не загружено ни одного шаблона." %}</p>
-              {% if user_permissions.can_manage_documents %}
-                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
-                  <i class="bi bi-cloud-arrow-up me-1" aria-hidden="true"></i> {% trans "Загрузить первый DOCX шаблон" %}
-                </button>
-              {% endif %}
+              <p class="mb-0">{% trans "Для этого типа документа ещё не загружено ни одного шаблона." %}</p>
             </td>
           </tr>
         {% endfor %}

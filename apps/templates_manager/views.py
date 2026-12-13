@@ -96,7 +96,9 @@ class GlobalTemplateUploadView(LoginRequiredMixin, DocumentManagementPermissionM
         )
 
     def get(self, request: HttpRequest) -> HttpResponse:
-        return self._render_upload(request, GlobalTemplateUploadForm())
+        raw_doc_type = (request.GET.get("doc_type") or "").strip()
+        initial = {"document_type": int(raw_doc_type)} if raw_doc_type.isdigit() else None
+        return self._render_upload(request, GlobalTemplateUploadForm(initial=initial))
 
     def post(self, request: HttpRequest) -> HttpResponse:
         form = GlobalTemplateUploadForm(request.POST, request.FILES)

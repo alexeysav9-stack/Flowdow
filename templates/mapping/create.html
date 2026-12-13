@@ -100,23 +100,17 @@
         <div class="px-3 py-2">
           <div class="row g-2 mb-2">
             <div class="col-md-6">
-              <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-1 mb-1">
-                <label for="{{ form.template.id_for_label }}" class="form-label small fw-semibold mb-0">
-                  {{ form.template.label }} <span class="text-danger">*</span>
-                </label>
-                <a href="{% url 'templates_manager:list' %}" class="fd-text-xs text-decoration-none">{% trans "Открыть шаблоны" %}</a>
-              </div>
+              <label for="{{ form.template.id_for_label }}" class="form-label small fw-semibold mb-1">
+                {{ form.template.label }} <span class="text-danger">*</span>
+              </label>
               {{ form.template }}
               {% field_errors form.template %}
             </div>
 
             <div class="col-md-6">
-              <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-1 mb-1">
-                <label for="{{ form.data_source.id_for_label }}" class="form-label small fw-semibold mb-0">
-                  {{ form.data_source.label }} <span class="text-danger">*</span>
-                </label>
-                <a href="{% url 'data_sources:upload' %}" class="fd-text-xs text-decoration-none">{% trans "Загрузить CSV/XLSX" %}</a>
-              </div>
+              <label for="{{ form.data_source.id_for_label }}" class="form-label small fw-semibold mb-1">
+                {{ form.data_source.label }} <span class="text-danger">*</span>
+              </label>
               {{ form.data_source }}
               {% field_errors form.data_source %}
             </div>
@@ -279,9 +273,6 @@
     <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
       <i class="bi bi-check2-circle" aria-hidden="true"></i>
       <span>{% if is_edit %}{% trans "Сохранить изменения" %}{% else %}{% trans "Сохранить правила заполнения" %}{% endif %}</span>
-    </button>
-    <button type="button" id="refreshVariablesBtn" class="btn btn-outline-secondary">
-      <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>{% trans "Обновить переменные" %}
     </button>
     <a href="{% if is_edit and mapping_config %}{% url 'mapping:detail' mapping_config.pk %}{% else %}{% url 'mapping:list' %}{% endif %}" class="btn btn-outline-secondary">
       {% trans "Отмена" %}
