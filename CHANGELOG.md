@@ -9,6 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.4.0] - 2026-12-13
+
+### Changed
+
+- Simplified the dashboard and sidebar, and brought document types and templates together in the Templates section.
+- Removed duplicate actions across data sources, mappings, user management, and generation. Generation pages show actions based on batch status and user permissions.
+- Resolved the displayed application version from project metadata or the installed bundle manifest.
+
+### Fixed
+
+- Background generation uses the language selected when the batch was queued.
+
+---
+
 ## [0.2.0] - 2026-12-06
 
 ### Windows Desktop & LAN Installer Release

@@ -2,7 +2,7 @@
 ; Non-admin per-user install by default (PrivilegesRequired=lowest); never wipes FLOWDOW_DATA_DIR.
 
 #ifndef MyAppVersion
-  #define MyAppVersion "0.3.0"
+  #define MyAppVersion "0.4.0"
 #endif
 
 #ifndef BundleDir

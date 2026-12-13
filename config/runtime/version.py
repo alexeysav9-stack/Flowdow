@@ -8,7 +8,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as dist_version
 from pathlib import Path
 
-DEFAULT_APP_VERSION = "0.3.0"
+DEFAULT_APP_VERSION = "0.4.0"
 
 
 def read_bundle_manifest_version(project_root: Path) -> str | None:
