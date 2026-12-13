@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from config.runtime.version import DEFAULT_APP_VERSION, read_pyproject_version
 from packaging.assets import generate_flowdow_ico
 from packaging.embed_python import (
     DEFAULT_PYTHON_EMBED_VERSION,
@@ -55,6 +56,9 @@ EXCLUDED_FILE_NAMES: frozenset[str] = frozenset(
         ".env.example",
         ".env.local",
         ".env.production.example",
+        ".flowdow_setup_token",
+        ".setup_token",
+        ".secret_key",
         ".dockerignore",
         ".directory",
         ".DS_Store",
@@ -123,8 +127,7 @@ class BundleResult:
 
 def read_project_version(project_root: Path) -> str:
     """Reads version from pyproject.toml."""
-    data = tomllib.loads((Path(project_root) / "pyproject.toml").read_text(encoding="utf-8"))
-    return str(data.get("project", {}).get("version") or "0.1.0")
+    return read_pyproject_version(Path(project_root)) or DEFAULT_APP_VERSION
 
 
 def resolve_bundle_requirements(
@@ -380,9 +383,6 @@ def build_portable_bundle(cfg: BundleConfig) -> BundleResult:
         encoding="ascii",
     )
 
-    if cfg.verify_imports and cfg.install_deps and bundle_py.is_file():
-        verify_bundle_runtime_imports(python_exe=bundle_py, app_dir=app_dir)
-
     manifest_path = output_dir / "bundle_manifest.json"
     manifest: dict[str, Any] = {
         "name": "Flowdow",
@@ -394,6 +394,9 @@ def build_portable_bundle(cfg: BundleConfig) -> BundleResult:
         "has_nssm": (app_dir / "tools" / "nssm.exe").is_file(),
     }
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    if cfg.verify_imports and cfg.install_deps and bundle_py.is_file():
+        verify_bundle_runtime_imports(python_exe=bundle_py, app_dir=app_dir)
 
     return BundleResult(
         bundle_dir=output_dir,

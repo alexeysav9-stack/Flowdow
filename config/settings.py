@@ -11,6 +11,7 @@ from config.runtime import (
     load_profile_dotenv,
     parse_env_bool,
     parse_env_port,
+    resolve_app_version,
     resolve_data_dir,
     resolve_hosts_and_csrf,
     resolve_lan_remote_setup_mode,
@@ -21,6 +22,7 @@ from config.runtime import (
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+APP_VERSION = resolve_app_version(BASE_DIR)
 
 FLOWDOW_RUNTIME_PROFILE = resolve_runtime_profile()
 FLOWDOW_DATA_DIR = resolve_data_dir(FLOWDOW_RUNTIME_PROFILE, BASE_DIR)

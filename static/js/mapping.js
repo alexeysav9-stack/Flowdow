@@ -60,7 +60,7 @@ document.addEventListener("DOMContentLoaded", function () {
       "Автоподбор: совпадений — {matched}; требуют решения — {pending}.",
     automatchNone:
       form.dataset.labelAutomatchNone ||
-      "Автоподбор: новых совпадений не найдено; требуют решения — {pending}.",
+      "Автоподбор: совпадений не найдено, задайте колонки вручную (требуют решения — {pending}).",
     resetDone:
       form.dataset.labelResetDone ||
       "Привязки столбцов сброшены ({count}). Значения по умолчанию и обязательность сохранены — можно отменить до сохранения.",
@@ -106,13 +106,17 @@ document.addEventListener("DOMContentLoaded", function () {
     }
   }
 
-  function showActionStatus(text) {
+  function showActionStatus(text, tone) {
     if (!actionStatus) return;
     if (!text) {
       actionStatus.classList.add("d-none");
+      actionStatus.classList.remove("alert-warning");
+      actionStatus.classList.add("alert-info");
       actionStatus.textContent = "";
       return;
     }
+    actionStatus.classList.remove("alert-info", "alert-warning");
+    actionStatus.classList.add(tone === "warning" ? "alert-warning" : "alert-info");
     actionStatus.textContent = text;
     actionStatus.classList.remove("d-none");
   }
@@ -603,7 +607,8 @@ document.addEventListener("DOMContentLoaded", function () {
       showActionStatus(
         matchedCount > 0
           ? formatLabel(labels.automatchDone, { matched: matchedCount, pending: pendingCount })
-          : formatLabel(labels.automatchNone, { pending: pendingCount })
+          : formatLabel(labels.automatchNone, { pending: pendingCount }),
+        matchedCount > 0 ? "info" : "warning"
       );
       updateReadinessSummary();
     });

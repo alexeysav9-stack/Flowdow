@@ -3871,8 +3871,8 @@ msgstr "Auto-match: matched — {matched}; need decision — {pending}."
 
 #: templates/mapping/create.html:61
 #, python-brace-format
-msgid "Автоподбор: новых совпадений не найдено; требуют решения — {pending}."
-msgstr "Auto-match: no new matches found; need decision — {pending}."
+msgid "Автоподбор: совпадений не найдено, задайте колонки вручную (требуют решения — {pending})."
+msgstr "Auto-match: no matches found, select columns manually (need decision — {pending})."
 
 #: templates/mapping/create.html:62
 #, python-brace-format

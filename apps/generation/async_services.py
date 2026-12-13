@@ -9,6 +9,7 @@ import os
 import threading
 from collections.abc import Iterable
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import AbstractContextManager, nullcontext
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -17,6 +18,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core import signing
 from django.db import IntegrityError, connections, transaction
+from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 
 from apps.generation.heartbeat import heartbeat
@@ -48,6 +50,10 @@ _ACTIVE_FUTURES: dict[int, Future[Any]]
 _initialize_executor()
 if hasattr(os, "register_at_fork"):
     os.register_at_fork(after_in_child=_initialize_executor)
+
+
+def _language_context(language: str) -> AbstractContextManager[Any]:
+    return translation.override(language) if language else nullcontext()
 
 
 @dataclass(frozen=True)
@@ -191,6 +197,7 @@ class BatchLaunchService:
     @classmethod
     def _execute(cls, queued: Lease, *, background: bool) -> None:
         lease = queued
+        batch_language = ""
         try:
             lease = queued.acquire()
             if background or not transaction.get_connection().in_atomic_block:
@@ -206,14 +213,16 @@ class BatchLaunchService:
             )
             if batch is None:
                 raise LostLease
-            run_pipeline(
-                DocumentGenerationService,
-                batch,
-                verified_members(batch),
-                verified_template(batch),
-                lease,
-                chunk_size=min(20, DocumentGenerationService.GENERATED_DOCS_BULK_CHUNK_SIZE),
-            )
+            batch_language = str((batch.config_snapshot or {}).get("language") or "").strip()
+            with _language_context(batch_language):
+                run_pipeline(
+                    DocumentGenerationService,
+                    batch,
+                    verified_members(batch),
+                    verified_template(batch),
+                    lease,
+                    chunk_size=min(20, DocumentGenerationService.GENERATED_DOCS_BULK_CHUNK_SIZE),
+                )
         except LostLease:
             logger.info("Generation lease lost for batch #%s", lease.batch_id)
         except (GenerationError, GenerationValidationError) as err:
@@ -221,7 +230,8 @@ class BatchLaunchService:
             lease.fail(str(err))
         except Exception:
             logger.exception("Unexpected error in worker for batch #%s", lease.batch_id)
-            lease.fail(str(_("Внутренняя ошибка при фоновой обработке пакета генерации.")))
+            with _language_context(batch_language):
+                lease.fail(str(_("Внутренняя ошибка при фоновой обработке пакета генерации.")))
         finally:
             heartbeat.forget(lease)
 

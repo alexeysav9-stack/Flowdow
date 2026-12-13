@@ -18,6 +18,7 @@ from dotenv import dotenv_values
 
 from config.runtime.env import ensure_data_dir_layout
 from config.runtime.storage import assert_local_sqlite_storage
+from config.runtime.version import resolve_app_version
 from launcher.backup_security import (
     BACKUP_FORMAT_VERSION,
     DB_ARCHIVE_ENTRY,
@@ -98,9 +99,10 @@ class BackupService:
         *,
         backup_dir: Path | None = None,
         profile: str = "desktop",
-        app_version: str = "0.1.0",
+        app_version: str | None = None,
     ) -> BackupInfo:
         """Creates an atomic ZIP backup using sqlite3.Connection.backup() plus media files."""
+        resolved_app_version = (app_version or "").strip() or resolve_app_version()
         resolved_data_dir = Path(data_dir)
         db_path = _assert_sqlite_backup_supported(resolved_data_dir)
         if not db_path.is_file():
@@ -147,7 +149,7 @@ class BackupService:
                 manifest = BackupManifest(
                     format_version=BACKUP_FORMAT_VERSION,
                     app_name="Flowdow",
-                    app_version=app_version,
+                    app_version=resolved_app_version,
                     created_at=datetime.now(UTC).isoformat(),
                     runtime_profile=profile,
                     db_engine="sqlite3",

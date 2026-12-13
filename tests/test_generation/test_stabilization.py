@@ -17,11 +17,15 @@ from django.test import Client
 from django.urls import reverse
 from docx import Document
 
+from apps.data_sources.services import DataSourceService
+from apps.documents.models import DocumentType
 from apps.generation.async_services import BatchLaunchService
-from apps.generation.models import BatchStatus, GenerationBatch
+from apps.generation.models import BatchStatus, GenerationBatch, GenerationDocumentStatus
 from apps.generation.services import GenerationValidationError
 from apps.mapping.models import MappingConfig
 from apps.mapping.services import MappingService
+from apps.templates_manager.services import TemplateService
+from tests.conftest import make_uploaded_csv, make_uploaded_docx
 from tests.test_generation.test_wizard_selection import create_mapping, post_selection
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -238,3 +242,63 @@ def test_retry_restores_both_selected_rows_after_a_failure_before_first_result(
     ]
     assert restored.context["selected_ids"] == record_ids
     assert restored.context["selected_count"] == 2
+
+
+def test_background_worker_uses_launch_session_language(client, admin_user):
+    """Background worker error messages follow the launch session language (EN vs RU)."""
+    doc_type = DocumentType.objects.create(name="Worker Lang Cert")
+    template = TemplateService.create_template_version(
+        doc_type,
+        make_uploaded_docx("lang_cert.docx", ["{{ full_name }} — {{ salary }}"]),
+        user=admin_user,
+    )
+    source = DataSourceService.create_data_source(
+        name="Worker Lang CSV",
+        uploaded_file=make_uploaded_csv(
+            "lang.csv",
+            rows=[
+                ["ФИО", "Оклад"],
+                ["Иванов", "100000"],
+                ["Петрова", ""],
+            ],
+        ),
+        user=admin_user,
+    )
+    mapping = MappingService.create_or_update_mapping_config(
+        name="Worker Lang Mapping",
+        template=template,
+        data_source=source,
+        rules_data=[
+            {"template_variable": "full_name", "source_column": "ФИО", "required": True},
+            {"template_variable": "salary", "source_column": "Оклад", "required": True},
+        ],
+        user=admin_user,
+    )
+
+    client.force_login(admin_user)
+    client.cookies["django_language"] = "en"
+
+    page = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    record_ids = set(source.records.values_list("pk", flat=True))
+    selected = post_selection(client, page, action="save", checked_rows=record_ids)
+    assert selected.context["preflight"].invalid_count == 1
+
+    response = post_selection(
+        client,
+        selected,
+        action="launch",
+        confirm_partial="1",
+        intent_token=selected.context["intent_token"],
+        follow=False,
+    )
+    assert response.status_code == 302
+    batch = GenerationBatch.objects.latest("pk")
+    BatchLaunchService.wait_for_batch(batch.pk, timeout=15.0)
+    batch.refresh_from_db()
+
+    assert batch.config_snapshot["language"] == "en"
+    assert batch.status == BatchStatus.COMPLETED
+    assert batch.failed_records == 1
+    assert "Some documents failed to generate: 1 of 2." in batch.error_message
+    failed_doc = batch.documents.get(status=GenerationDocumentStatus.FAILED)
+    assert "Row 2: required field 'salary' (column 'Оклад') is empty." in failed_doc.error_message

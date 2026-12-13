@@ -160,6 +160,7 @@ def test_build_portable_bundle_end_to_end_collectstatic_and_exclusions(tmp_path:
         ".github",
         ".venv",
         ".env",
+        ".flowdow_setup_token",
         "flowdow.sqlite3",
         "scripts",
         "docker",

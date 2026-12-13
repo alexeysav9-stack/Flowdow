@@ -30,6 +30,9 @@ ENV/
 .env
 .env.local
 *.local
+.flowdow_setup_token
+.setup_token
+.secret_key
 
 # Database & SQLite
 *.sqlite3

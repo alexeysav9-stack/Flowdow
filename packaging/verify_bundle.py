@@ -175,6 +175,16 @@ def verify_portable_bundle(
             if setup_code != 200 or b"csrfmiddlewaretoken" not in setup_body:
                 raise RuntimeError(f"Unexpected bundled /setup/ HTTP {setup_code}")
 
+            manifest_file = bundle / "bundle_manifest.json"
+            if manifest_file.is_file():
+                expected_ver = str(
+                    json.loads(manifest_file.read_text(encoding="utf-8")).get("version") or ""
+                ).strip()
+                if expected_ver and f"v{expected_ver}".encode() not in setup_body:
+                    raise RuntimeError(
+                        f"Bundled /setup/ page does not display expected version v{expected_ver}"
+                    )
+
             css_code, css_body = _http_get(port, "/static/css/app.css", timeout=5.0)
             if css_code != 200 or len(css_body) < 50:
                 raise RuntimeError(f"Unexpected bundled /static/css/app.css HTTP {css_code}")

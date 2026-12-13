@@ -25,8 +25,15 @@ from config.runtime.storage import (
     assert_local_sqlite_storage,
     resolve_sqlite_db_name,
 )
+from config.runtime.version import (
+    DEFAULT_APP_VERSION,
+    read_bundle_manifest_version,
+    read_pyproject_version,
+    resolve_app_version,
+)
 
 __all__ = [
+    "DEFAULT_APP_VERSION",
     "RuntimeProfile",
     "_detect_linux_mount_fstype",
     "_format_http_origin",
@@ -40,6 +47,9 @@ __all__ = [
     "load_profile_dotenv",
     "parse_env_bool",
     "parse_env_port",
+    "read_bundle_manifest_version",
+    "read_pyproject_version",
+    "resolve_app_version",
     "resolve_data_dir",
     "resolve_hosts_and_csrf",
     "resolve_lan_remote_setup_mode",

@@ -124,13 +124,16 @@ def test_mapping_create_ux09_distinct_labels_ux16_controls_and_ux18_collapsible_
     assert "autoMatchBtn" in parser_ready.controls
     assert "Сбросить привязки столбцов" in html_ready
     assert "Отменить сброс" in html_ready
+    assert "Автоподбор: совпадений не найдено, задайте колонки вручную" in html_ready
 
     # EN locale also renders distinct accessible labels for all 3 controls
     client.cookies["django_language"] = "en"
     res_en = client.get(f"{create_url}?template_id={template.pk}&data_source_id={ds.pk}")
     assert res_en.status_code == 200
+    html_en = res_en.content.decode("utf-8")
+    assert "Auto-match: no matches found, select columns manually" in html_en
     parser_en = _MappingCreateParser()
-    parser_en.feed(res_en.content.decode("utf-8"))
+    parser_en.feed(html_en)
     en_names = {
         parser_en.labels["col_full_name"],
         parser_en.labels["def_full_name"],

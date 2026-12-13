@@ -3894,7 +3894,7 @@ msgstr ""
 
 #: templates/mapping/create.html:61
 #, python-brace-format
-msgid "Автоподбор: новых совпадений не найдено; требуют решения — {pending}."
+msgid "Автоподбор: совпадений не найдено, задайте колонки вручную (требуют решения — {pending})."
 msgstr ""
 
 #: templates/mapping/create.html:62

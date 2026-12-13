@@ -903,3 +903,34 @@ def test_waitress_desktop_e2e_setup_whitenoise_and_restart_persistence(tmp_path:
     finally:
         proc2.terminate()
         proc2.wait(timeout=10)
+
+
+@pytest.mark.django_db
+def test_app_version_resolved_from_pyproject_and_bundle_manifest(client, tmp_path: Path, settings):
+    """Footer/context APP_VERSION reads pyproject.toml and prefers bundle_manifest.json."""
+    import json
+
+    from apps.core.context_processors import global_context
+    from config.runtime import read_pyproject_version, resolve_app_version
+
+    expected_repo_version = read_pyproject_version(settings.BASE_DIR)
+    assert expected_repo_version == "0.3.0"
+    assert resolve_app_version(settings.BASE_DIR) == expected_repo_version
+    assert settings.APP_VERSION == expected_repo_version
+
+    # Portable/installed bundle prefers bundle_manifest.json over pyproject.toml
+    bundle_dir = tmp_path / "bundle"
+    app_dir = bundle_dir / "app"
+    app_dir.mkdir(parents=True)
+    (app_dir / "pyproject.toml").write_text('[project]\nversion = "0.2.0"\n', encoding="utf-8")
+    (bundle_dir / "bundle_manifest.json").write_text(
+        json.dumps({"version": "0.3.99"}), encoding="utf-8"
+    )
+    assert resolve_app_version(app_dir) == "0.3.99"
+
+    # Rendered login page displays APP_VERSION from settings/context processor
+    login_html = client.get(reverse("accounts:login")).content.decode("utf-8")
+    assert f"v{expected_repo_version}" in login_html
+    assert global_context(client.get(reverse("accounts:login")).wsgi_request)["APP_VERSION"] == (
+        expected_repo_version
+    )

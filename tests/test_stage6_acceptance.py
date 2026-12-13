@@ -261,6 +261,7 @@ def test_bundle_upgrade_v1_to_v2_preserves_data_media_and_secret_key(tmp_path: P
             password="UpgradeSafe!Pass2026",
         )
         assert "ООО Вектор" in dash1
+        assert "v0.1.0" in dash1
 
         saved_secret = (data_dir / ".secret_key").read_text(encoding="utf-8")
         persisted_template = data_dir / "media" / "templates" / "contract_v1.docx"
@@ -329,6 +330,7 @@ def test_bundle_upgrade_v1_to_v2_preserves_data_media_and_secret_key(tmp_path: P
             password="UpgradeSafe!Pass2026",
         )
         assert "ООО Вектор" in dash2
+        assert "v0.2.0" in dash2
     finally:
         mgr2.stop()
 

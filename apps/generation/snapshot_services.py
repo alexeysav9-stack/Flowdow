@@ -10,6 +10,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Prefetch, QuerySet
+from django.utils import translation
 from django.utils.translation import gettext as _
 
 from apps.core.permissions import (
@@ -192,6 +193,9 @@ def accept_launch(
         if not valid:
             raise GenerationValidationError("; ".join(map(str, errors)))
         snapshot["user_id"] = getattr(user, "pk", None)
+        snapshot["language"] = (
+            translation.get_language() or settings.LANGUAGE_CODE or "ru"
+        ).strip()
         rows = _selected_rows(records, mapping.data_source_id, direct=direct)
         batch = GenerationBatch(
             template=mapping.template,

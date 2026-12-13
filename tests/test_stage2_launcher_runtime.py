@@ -15,6 +15,7 @@ from unittest.mock import patch
 
 import pytest
 
+from config.runtime import resolve_app_version
 from launcher import (
     BackupService,
     BackupUnsupportedDatabaseError,
@@ -364,6 +365,7 @@ def test_backup_create_while_running_and_restore_cycle(tmp_path: Path):
 
         assert not writer_errors
         assert backup_info.archive_path.is_file()
+        assert backup_info.manifest.app_version == resolve_app_version()
         assert backup_info.manifest.media_files.get("templates/contract.docx")
         with zipfile.ZipFile(backup_info.archive_path, "r") as zf:
             names = set(zf.namelist())

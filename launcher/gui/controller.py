@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from config.runtime.version import resolve_app_version
 from launcher.backup import BackupInfo, BackupService
 from launcher.db_config import check_database_connection, load_database_config
 from launcher.diagnostics import collect_diagnostics
@@ -298,7 +299,10 @@ class LauncherController:
         with self._lock:
             try:
                 info: BackupInfo = BackupService.create_backup(
-                    self.manager.data_dir, output_path=output_path, profile=self.prefs.profile
+                    self.manager.data_dir,
+                    output_path=output_path,
+                    profile=self.prefs.profile,
+                    app_version=resolve_app_version(self.project_root),
                 )
                 return ActionResult(
                     ok=True,
