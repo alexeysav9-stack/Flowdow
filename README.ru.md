@@ -4,8 +4,6 @@
 
 # ⚡ Flowdow
 
-### Платформа автоматической подготовки документов из `.docx`-шаблонов и таблиц Excel / CSV — полностью на вашем ПК или сервере
-
 [![CI](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/ci.yml/badge.svg)](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/ci.yml)
 [![Windows Installer Build](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/release-windows.yml/badge.svg)](https://github.com/alexeysav9-stack/Flowdow/actions/workflows/release-windows.yml)
 [![Latest Release](https://img.shields.io/github/v/release/alexeysav9-stack/Flowdow?label=Release&color=2563eb)](https://github.com/alexeysav9-stack/Flowdow/releases/latest)
@@ -14,201 +12,131 @@
 [![Django](https://img.shields.io/badge/Django-5.1-092e20.svg)](https://www.djangoproject.com/)
 [![Code style: ruff](https://img.shields.io/badge/code%20style-ruff-000000.svg)](https://github.com/astral-sh/ruff)
 
-**Формируйте договоры, справки, акты, приказы и пакеты персональных документов из шаблонов Word (`.docx`) и таблиц `.xlsx`/`.csv` — без облачных сервисов и без написания кода.**
+**Flowdow заполняет шаблон Word данными из Excel или CSV и создаёт отдельный DOCX для каждой выбранной строки.**
 
----
+Формируйте справки, договоры и приказы на своём компьютере или сервере организации. Готовые документы можно скачать по одному или в ZIP-архиве. Веб-интерфейс и панель управления Windows доступны на русском и английском языках.
 
-### ⬇️ Скачать для Windows — без установки Python и Docker
-
-[**📥 Скачать `Flowdow-Setup.exe` (Последний релиз)**](https://github.com/alexeysav9-stack/Flowdow/releases/latest)
-
-*Откройте страницу **[GitHub Releases](https://github.com/alexeysav9-stack/Flowdow/releases/latest)** ➔ блок **Assets** внизу описания релиза ➔ скачайте и запустите **`Flowdow-Setup.exe`**.*
+[**Скачать для Windows**](https://github.com/alexeysav9-stack/Flowdow/releases/latest) · [Пример с пятью справками](examples/README.ru.md) · [Запуск из исходников](#source) · [Изменения в 0.4.0](CHANGELOG.ru.md)
 
 </div>
 
-> [!TIP]
-> **Что даёт установщик `Flowdow-Setup.exe`:**
-> - **Установка один раз без прав администратора** (`PrivilegesRequired=lowest` → ставится в `%LOCALAPPDATA%\Programs\Flowdow`).
-> - **Ярлыки в меню «Пуск» и на Рабочем столе (`Flowdow`)** — открывает графический **Центр управления Flowdow** со значком в трее и **без чёрного окна консоли**.
-> - **Работает полностью автономно (без интернета)** — внутри уже упакован Python 3.12, Tcl/Tk, `waitress`, `whitenoise` и все библиотеки.
-> - **На этой же странице Releases также доступны:** портативный архив `Flowdow-0.2.0-win64-portable.zip` (распакуйте и запустите `Flowdow.bat`) и файл контрольных сумм `SHA256SUMS.txt`.
-> - *Подсказка про Windows SmartScreen:* поскольку это open-source релиз без платного сертификата подписи кода, при первом запуске может появиться предупреждение «Windows защитила ваш компьютер» — нажмите **«Подробнее»** ➔ **«Выполнить в любом случае»**.
+![Пакет из пяти справок с кнопками скачивания DOCX и ZIP](docs/screenshots/ru/generation-batch.png)
 
-<br>
+## Установка на Windows x64
 
-![Панель управления Flowdow](docs/screenshots/dashboard.png)
+1. Откройте [последний релиз](https://github.com/alexeysav9-stack/Flowdow/releases/latest). В разделе **Assets** скачайте и запустите **`Flowdow-Setup.exe`**. Установка для текущего пользователя доступна без прав администратора. Python и Docker устанавливать отдельно не нужно.
+2. Откройте **Flowdow** из меню «Пуск» и выберите режим работы.
+3. Нажмите **Открыть Flowdow**. При первом запуске в мастере `/setup/` укажите название организации и создайте учётную запись администратора.
 
----
+| Режим | Доступ и хранение данных |
+|---|---|
+| **Только на этом ПК** (`desktop`) | Доступ через `127.0.0.1`. По умолчанию база SQLite и файлы хранятся в `%LOCALAPPDATA%\Flowdow`. |
+| **Сервер для организации (по сети)** (`lan`) | Сотрудники открывают в браузере ссылку из панели управления. При первичной настройке с другого ПК по умолчанию нужен одноразовый токен из этой панели. Можно использовать локальную SQLite или внешний PostgreSQL. |
 
-## 🎯 Зачем нужен Flowdow
+Для установки службы Windows `FlowdowServer` и настройки брандмауэра нужны права администратора. В панели управления можно создать резервную копию SQLite вместе с файлами и восстановить её. Для PostgreSQL сохраняйте дамп базы и каталог `media/` отдельно. [Развёртывание и резервное копирование](DEPLOYMENT.md).
 
-| Ручное копирование в Word | Облачные генераторы (SaaS) | ⚡ Flowdow |
-|---|---|---|
-| Часы ручной подстановки ФИО, дат и сумм | Персональные данные и договоры уходят на чужие серверы | **100% на вашем ПК или в закрытой сети** (включая локальные Bootstrap-ассеты — ноль запросов в интернет) |
-| Поломка шрифтов и стилей документа | Подписки за каждого сотрудника и лимиты | **Полное сохранение дизайна `.docx`** через AST-анализ `docxtpl` / Jinja2 |
-| Опечатки и пропуски уходят в печать | Нет контроля над БД и бэкапами | **Предпроверка сопоставлений + изоляция ошибок по строкам + журнал аудита** |
+Для запуска без установки распакуйте `Flowdow-<версия>-win64-portable.zip` и откройте `Flowdow.bat`. Контрольные суммы обоих файлов приведены в `SHA256SUMS.txt` в том же релизе.
 
----
+## Первые пять документов
 
-## 🖥️ Два режима работы на Windows (переключаются в любой момент)
+На панели управления блок **Быстрый старт** подсказывает следующий шаг. Для примера возьмите файлы из [пошаговой инструкции](examples/README.ru.md).
 
-При первом запуске **Flowdow** из меню «Пуск» или с Рабочего стола мастер предложит выбрать режим:
+1. **Шаблоны DOCX** → **Загрузить шаблон**. Выберите [шаблон справки](examples/sample_certificate_ru.docx). В этой же форме создайте тип документа «Справка с места работы» и оставьте статус **Активен**.
+2. В разделе **Таблицы** импортируйте список сотрудников в формате [XLSX](examples/sample_employees_ru.xlsx) или [CSV](examples/sample_employees_ru.csv).
+3. В разделе **Правила заполнения** нажмите **Связать поля**. Укажите шаблон и таблицу. Сопоставьте переменные со столбцами, например `{{ full_name }}` → «ФИО» и `{{ salary }}` → «Оклад». Оставьте `{{ current_date }}` без привязки, чтобы Flowdow подставил текущую дату. Сохраните правила.
+4. Нажмите **Перейти к выбору строк** → **Выбрать весь набор**. Проверьте, что готовы все пять строк, и нажмите **Создать 5 документов**. Скачайте ZIP из карточки пакета.
 
-| Параметр | 🖥️ **Только на этом ПК (`desktop`)** | 🏢 **Сервер организации по сети (`lan`)** |
-|---|---|---|
-| **Для чего** | Личная работа, тестирование, 1 рабочее место | Общий доступ для команды в локальной сети офиса |
-| **Сетевой доступ** | Только локально `127.0.0.1` | `0.0.0.0:<порт>` + готовая ссылка вида `http://<LAN-IP>:<порт>` |
-| **Права администратора** | **Не нужны** | Один UAC-запрос для автозапуска **службы Windows** (`FlowdowServer`) и правила **брандмауэра** (`Private, Domain`) |
-| **Защита первой настройки** | Сразу открывает `/setup/` локально | С другого ПК `/setup/` закрыт (`403`) без одноразового токена `.setup_token` из лаунчера |
-| **База данных** | Изолированная локальная SQLite WAL (`%LOCALAPPDATA%\Flowdow`) | SQLite WAL на локальном диске (`%PROGRAMDATA%\Flowdow`) **или** внешний **PostgreSQL** (`Служба и БД...`) |
-| **Резервные копии** | ZIP-бэкап и безопасное восстановление с откатом в 1 клик | ZIP-бэкап (SQLite) или `pg_dump` / `pg_restore` (PostgreSQL) |
+Для следующего выпуска нажмите **Создать документы** в боковом меню и выберите сохранённые правила. Поиск и переход между страницами сохраняют отмеченные строки.
 
----
+## Проверка и повторный выпуск
 
-## ⚡ Демо за 60 секунд
+- Перед запуском мастер показывает пропуски в обязательных полях. Если часть строк готова, можно исключить строки с ошибками или подтвердить частичный выпуск с отчётом об ошибках.
+- При подтверждении Flowdow фиксирует версию шаблона, правила заполнения и состав пакета. Выпуск идёт в фоне на выбранном языке интерфейса. За ходом работы можно следить в **Истории генераций**.
+- В карточке пакета можно снова выбрать те же строки, только строки с ошибками или все оставшиеся, включая необработанные. Доступные действия зависят от результата и прав пользователя. Проверьте восстановленный выбор и актуальные правила. После подтверждения появится новый пакет, а исходный архив сохранится.
 
-В папке [`examples/`](examples/) уже подготовлены русские и английские примеры шаблонов и таблиц ([🇷🇺 Пошаговый гайд](examples/README.ru.md) · [🇬🇧 English](examples/README.md)):
+## Подготовка файлов и права доступа
 
-1. **Создайте тип документа** (например `Справка с места работы`) и загрузите [`examples/sample_certificate_ru.docx`](examples/sample_certificate_ru.docx) (или [`sample_certificate_eng.docx`](examples/sample_certificate_eng.docx)) — переменные `{{ full_name }}`, `{{ position }}`, `{{ department }}`, `{{ salary }}`, `{{ current_date }}` распознаются автоматически.
-2. **Загрузите таблицу** [`examples/sample_employees_ru.csv`](examples/sample_employees_ru.csv) / `.xlsx` (или [`sample_employees_eng.csv`](examples/sample_employees_eng.csv) / `.xlsx`).
-3. **Настройте сопоставление (маппинг)** в визуальной матрице (`full_name` ➔ `ФИО`, `current_date` ➔ `_system:current_date`).
-4. **Сформируйте документы** — один конкретный или сразу пакет на всех сотрудников в едином ZIP-архиве!
-
----
-
-## ✨ Ключевые возможности
-
-- **Контроль версий шаблонов и защита от RCE:** статусы `Черновик` → `Активный` → `Архив` (`v1`, `v2`, …), уникальные пути хранения без перезаписи. AST-инспекция Jinja2 (`find_undeclared_variables`) корректно склеивает разорванные Word XML-теги и блокирует выполнение произвольного кода, XXE и ZIP-бомбы.
-- **Умный импорт CSV и XLSX:** автоопределение разделителя (`,`, `;`, `\t`, `|`) и кодировок (UTF-8, UTF-8 BOM, Windows-1251 из 1С) для CSV; потоковое чтение `openpyxl` (`read_only=True`, `data_only=True`) и выбор листов для Excel.
-- **Динамические колонки без миграций БД:** любые пользовательские столбцы (`ФИО`, `Оклад`, `Номер договора` и т.д.) хранятся в JSON-структуре `DataRecord.data`.
-- **Предпроверка и отказоустойчивая генерация:** проверка обязательных полей и значений по умолчанию до старта генерации; ошибка в одной строке не прерывает остальные документы пакета.
-- **Роли доступа и журнал аудита:** встроенное управление пользователями (`/accounts/users/`) с ролями `ADMIN`, `MANAGER`, `OPERATOR`, `VIEWER`, журнал событий (`/audit/`) и безопасный экспорт в CSV.
-- **Двуязычный интерфейс (RU / EN) и работа без интернета:** переключение языка в веб-интерфейсе и в GUI-лаунчере; все скрипты и стили встроены локально.
-
----
-
-## 📸 Скриншоты
-
-<details open>
-<summary><strong>1. Контроль версий шаблонов и извлечение переменных</strong></summary>
-
-![Контроль версий шаблонов и извлечение переменных](docs/screenshots/template-detail.png)
-
-</details>
+| Ресурс | Что важно учесть |
+|---|---|
+| Шаблон Word | Файл `.docx` до 10 МБ. Переменные можно размещать в тексте и таблицах. Для каждого типа документа ведётся история версий. При смене активной версии можно перенести правила заполнения. |
+| Таблица | Файл `.csv` или `.xlsx` до 20 МБ, до 50 000 строк данных и 200 столбцов. В первой непустой строке нужны уникальные непустые заголовки. Для Excel можно выбрать лист. CSV поддерживает UTF-8 с BOM или без него и Windows-1251. |
+| Доступ | Администратор управляет пользователями и настройками. Менеджер и администратор видят данные организации и могут выгружать журнал аудита в CSV. Оператор работает со своими таблицами, правилами и пакетами. Наблюдатель просматривает каталог шаблонов. |
 
 <details>
-<summary><strong>2. Импорт табличных данных (CSV / XLSX)</strong></summary>
+<summary><strong>Скриншоты интерфейса</strong></summary>
 
-![Просмотр источника данных](docs/screenshots/data-source.png)
+![Панель управления и быстрый запуск](docs/screenshots/ru/dashboard.png)
 
-</details>
+![Переменные и история версий шаблона](docs/screenshots/ru/template-detail.png)
 
-<details>
-<summary><strong>3. Визуальный маппинг полей и предпроверка</strong></summary>
+![Столбцы и строки таблицы сотрудников](docs/screenshots/ru/data-source.png)
 
-![Настройка сопоставления полей](docs/screenshots/mapping-detail.png)
+![Проверенные правила заполнения](docs/screenshots/ru/mapping-detail.png)
 
-</details>
-
-<details>
-<summary><strong>4. Пакетная генерация и выгрузка ZIP</strong></summary>
-
-![Результаты пакетной генерации](docs/screenshots/generation-batch.png)
+![Фильтры и экспорт журнала аудита](docs/screenshots/ru/audit-log.png)
 
 </details>
 
-<details>
-<summary><strong>5. Журнал аудита и экспорт CSV</strong></summary>
+<a id="source"></a>
 
-![Журнал аудита](docs/screenshots/audit-log.png)
-
-</details>
-
-### Поддерживаемый синтаксис в `.docx`
-
-```jinja2
-{{ full_name }}
-{{ position }}
-{{ department }}
-{{ salary }}
-{{ current_date }}
-```
-
----
-
-## 🚀 Другие способы запуска
-
-### Вариант А — Из клона репозитория на Windows (`Flowdow-GUI.bat`)
-Дважды кликните по **[`Flowdow-GUI.bat`](Flowdow-GUI.bat)** — при первом запуске скрипт сам создаст `.venv`, установит Python 3.12 (при отсутствии, через `winget`) и GUI-зависимости, а затем откроет **Центр управления Flowdow** без консольного окна.
-
-*(Также в репозитории сохранены скрипты Docker/локального запуска [`start_windows.bat`](start_windows.bat) и [`stop_windows.bat`](stop_windows.bat).)*
-
-### Вариант Б — Docker Compose (Linux / macOS / dev-окружение)
+## Запуск из исходников
 
 ```bash
 git clone https://github.com/alexeysav9-stack/Flowdow.git
 cd Flowdow
-cp .env.example .env
+```
+
+На Windows откройте [`Flowdow-GUI.bat`](Flowdow-GUI.bat), чтобы запустить панель управления. Скрипт создаст `.venv` и установит зависимости. Если Python 3.12+ отсутствует, скрипт попробует установить его через `winget`. Для запуска и остановки из консоли есть [`start_windows.bat`](start_windows.bat) и [`stop_windows.bat`](stop_windows.bat).
+
+Ниже приведены два варианта для разработки. Команды рассчитаны на Bash или Zsh в корне репозитория. Для нового окружения используйте [`.env.example`](.env.example). Если `.env` уже существует, проверьте настройки подключения к БД.
+
+### Docker Compose и PostgreSQL
+
+```bash
+test -f .env || cp .env.example .env
 docker compose up -d --build
+```
+
+Сервис `web` применит миграции при запуске. Когда [проверка состояния](http://localhost:8000/health/) вернёт `"status": "healthy"`, создайте администратора для новой базы.
+
+```bash
 docker compose exec web python manage.py createsuperuser
 ```
-Откройте **http://localhost:8000** (`http://localhost:8000/health/` вернёт `{"status": "healthy"}`).
 
-> **Боевое серверное развёртывание и закрытый контур (Air-Gapped):** используйте [`Dockerfile.prod`](Dockerfile.prod), [`docker-compose.prod.yml`](docker-compose.prod.yml), [`.env.production.example`](.env.production.example) и инструкцию **[DEPLOYMENT.md](DEPLOYMENT.md)** ([🇬🇧 DEPLOYMENT.en.md](DEPLOYMENT.en.md)).
-
-### Вариант В — Локальная разработка на Python (без Docker)
+### Python 3.12+ и SQLite
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate        # Windows PowerShell: .\.venv\Scripts\Activate.ps1
-pip install -e ".[dev,desktop]"
-cp .env.example .env
-
-# Быстрый старт на SQLite (без установки PostgreSQL)
-DB_ENGINE=django.db.backends.sqlite3 python manage.py migrate
-DB_ENGINE=django.db.backends.sqlite3 python manage.py createsuperuser
-DB_ENGINE=django.db.backends.sqlite3 python manage.py runserver
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+test -f .env || cp .env.example .env
+export DB_ENGINE=django.db.backends.sqlite3
+python manage.py migrate
+python manage.py createsuperuser
+python manage.py runserver
 ```
 
-Запуск тестов и линтера:
+Команда `export` действует только в текущем терминале. Чтобы при следующих запусках использовать SQLite, задайте `DB_ENGINE=django.db.backends.sqlite3` в локальном `.env`. Для Docker Compose оставьте в `.env` настройки PostgreSQL.
+
+### Вход и развёртывание
+
+В обоих вариантах откройте [localhost:8000](http://localhost:8000/) и войдите под созданной учётной записью. Мастер настройки `/setup/` по умолчанию включён только в профилях `desktop` и `lan`.
+
+Для рабочего сервера используйте [руководство по развёртыванию](DEPLOYMENT.md), [`docker-compose.prod.yml`](docker-compose.prod.yml) и [`.env.production.example`](.env.production.example).
+
+### Проверки
+
+Выполните команды в активированном виртуальном окружении. На SQLite тесты, которым нужен PostgreSQL, пропускаются. Если используете HTTP-прокси, добавьте `localhost`, `127.0.0.1` и адрес тестового компьютера в локальной сети в `NO_PROXY`, чтобы интеграционные тесты могли обращаться к локальным серверам напрямую.
 
 ```bash
-DB_ENGINE=django.db.backends.sqlite3 pytest
+export DB_ENGINE=django.db.backends.sqlite3
+python manage.py check
+pytest
 ruff check .
 ruff format --check .
 ```
 
-*(Специфичные тесты конкурентности PostgreSQL в `tests/test_modules/test_audit_concurrency.py` автоматически пропускаются при работе на SQLite и выполняются на PostgreSQL.)*
-
----
-
-## 🗂️ Структура проекта
-
-```text
-Flowdow/
-├── Flowdow-GUI.bat            # Быстрый запуск GUI-лаунчера из репозитория на Windows
-├── start_windows.bat          # Скрипт развёртывания на Windows (Docker или локальный Python+SQLite)
-├── stop_windows.bat           # Остановка серверов Windows-скрипта
-├── launcher/                  # Движок Desktop/LAN, Waitress, ZIP-бэкапы, GUI, системный трей и служба Win32
-├── packaging/                 # Сборщик автономного бандла Python 3.12 Embeddable, smoke-тесты и Inno Setup
-├── scripts/                   # Вспомогательные PowerShell-модули и initial admin bootstrap
-├── config/                    # Настройки Django, профили runtime/network/storage, URL, WSGI/ASGI
-├── apps/                      # Модульный монолит (core, accounts, organizations, documents,
-│                              # templates_manager, data_sources, mapping, generation, audit)
-├── examples/                  # Демо-шаблоны и таблицы (RU / EN)
-├── docs/                      # Скриншоты и чек-лист приёмки Windows (RU / EN)
-├── locale/                    # Каталоги локализации Gettext (RU / EN)
-├── static/                    # Встроенные Bootstrap 5.3, Bootstrap Icons, CSS и JS (без CDN)
-├── templates/                 # HTML-шаблоны Bootstrap 5
-├── tests/                     # Набор тестов pytest / pytest-django (320+ тестов)
-├── docker/                    # Entrypoint и healthcheck контейнера
-├── .github/workflows/         # CI-проверки и автосборка Flowdow-Setup.exe в GitHub Releases
-├── Dockerfile / Dockerfile.prod
-├── docker-compose.yml / docker-compose.prod.yml
-└── pyproject.toml
-```
-
----
+Код модулей Django находится в [`apps/`](apps/), настройки и профили запуска в [`config/`](config/), интерфейс в [`templates/`](templates/) и [`static/`](static/). За запуск на Windows отвечает [`launcher/`](launcher/), за сборку дистрибутива — [`packaging/`](packaging/).
 
 ## 📚 Документация (Русский / English)
 
@@ -221,7 +149,7 @@ Flowdow/
 | **Дорожная карта (Roadmap)** | [ROADMAP.ru.md](ROADMAP.ru.md) | [ROADMAP.md](ROADMAP.md) |
 | **История версий (Changelog)** | [CHANGELOG.ru.md](CHANGELOG.ru.md) | [CHANGELOG.md](CHANGELOG.md) |
 | **Руководство контрибьютора** | [CONTRIBUTING.ru.md](CONTRIBUTING.ru.md) | [CONTRIBUTING.md](CONTRIBUTING.md) |
-| **Демо за 60 секунд** | [examples/README.ru.md](examples/README.ru.md) | [examples/README.md](examples/README.md) |
+| **Примеры файлов и пошаговая инструкция** | [examples/README.ru.md](examples/README.ru.md) | [examples/README.md](examples/README.md) |
 | **Архитектурные решения и правила** | — | [DECISIONS.md](DECISIONS.md) · [PRD.md](PRD.md) · [AGENTS.md](AGENTS.md) |
 
 ---
