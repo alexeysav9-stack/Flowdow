@@ -1,0 +1,72 @@
+.scene {
+  position: relative; width: 106%; aspect-ratio: 600 / 540;
+  transform: translateX(-3%); pointer-events: none;
+}
+.scene::before {
+  content: ""; position: absolute; width: 66%; left: 18%; bottom: -1%; height: 12%;
+  background: radial-gradient(50% 50%, #225ed942, transparent); filter: blur(13px);
+}
+.trails { position: absolute; width: 100%; height: 100%; overflow: visible }
+.trails path {
+  stroke: #ffffffdd; stroke-width: 2; stroke-dasharray: 6 8;
+  animation: trace 14s linear infinite;
+}
+.trails path:last-child { stroke: #83b4ff }
+.float {
+  position: absolute; translate: calc(var(--x, 0px) * var(--depth, 1)) calc(var(--y, 0px) * var(--depth, 1));
+  transition: translate .8s cubic-bezier(.15,.55,.3,1);
+  animation: hover 6s ease-in-out infinite;
+}
+.float img { width: 100% }
+.folder { top: 10%; left: 13%; width: 76%; --depth: -.65; filter: drop-shadow(0 26px 18px #164ad126) }
+.float .stamp {
+  position: absolute; left: 29%; top: 58%; color: #fff;
+  font-weight: 720; font-size: min(4.05vw,58px); letter-spacing: -.05em;
+  transform: rotate(-13deg) skewX(-19deg) scaleY(.95);
+}
+.excel, .word { width: 18%; filter: drop-shadow(0 13px 10px #093f8e32) }
+.excel { top: 7%; left: 2%; rotate: -16deg; animation-delay: -1.5s }
+.word { top: 20%; right: -2.5%; rotate: 14deg; --depth: 1.4; animation-delay: -3.2s }
+.verified {
+  width: 14%; right: 10%; bottom: 10%; rotate: 14deg; --depth: 1.4;
+  animation-delay: -4.5s; animation-duration: 5s;
+}
+.verified span {
+  display: grid; place-items: center; aspect-ratio: 1; border-radius: 50%;
+  color: white; transform: perspective(350px) rotateY(-16deg);
+  background: linear-gradient(135deg,#82faca,#18d497 52%,#0ba77b);
+  box-shadow: inset 1px 2px 3px #ffffffed, inset -2px -2px 5px #037e7061, 1px 4px 0 #069272,
+    3px 8px 13px #0352b338, 6px 17px 26px #13529d40;
+}
+.verified svg { width: 84%; height: 84%; stroke-width: 3.2; filter: drop-shadow(1px 2px 1px #02885b80) }
+.glint {
+  position: absolute; width: 5%; aspect-ratio: .86; background: white;
+  clip-path: polygon(50% 0,56% 24%,64% 36%,77% 44%,100% 50%,76% 56%,64% 64%,56% 76%,50% 100%,44% 76%,36% 64%,24% 56%,0% 50%,24% 44%,36% 36%,44% 24%);
+  animation: twinkle 4s infinite ease-in-out;
+}
+.glint:nth-of-type(1) { left: 36%; top: 7%; width: 4% }
+.glint:nth-of-type(2) { right: 1%; top: 52%; animation-delay: -1s }
+.glint:nth-of-type(3) { left: 6%; bottom: 24%; background: #368bff; animation-delay: -2.7s }
+.glint:nth-of-type(4) { left: 12%; bottom: 32%; width: 2.8%; animation-delay: -1.4s }
+@keyframes trace { to { stroke-dashoffset: -252 } }
+@keyframes hover { 0%,100% { transform: translateY(1.5%) } 50% { transform: translateY(-2%) rotate(2deg) } }
+@keyframes twinkle { 0%,100% { scale: .65; opacity: .6 } 45% { scale: 1.1; opacity: 1; rotate: 15deg } }
+@keyframes appear { from { opacity: 0; transform: translateY(13px) } }
+.pitch > * { animation: appear .7s both cubic-bezier(.2,.7,.25,1) }
+.pitch h1 { animation-delay: .06s }
+.pitch p { animation-delay: .12s }
+.pitch .actions { animation-delay: .18s }
+.pitch .note { animation-delay: .24s }
+.scene { animation: arrive 1s both cubic-bezier(.2,.7,.25,1) }
+@keyframes arrive { from { opacity: 0; scale: .88; rotate: 5deg } }
+@media (max-width: 800px) {
+  .scene { width: min(94%, 465px); margin-top: 20px; transform: none }
+  .float .stamp { font-size: min(7.5vw,41px) }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important; animation: none !important;
+    transition: none !important;
+  }
+  .float { translate: none }
+}
