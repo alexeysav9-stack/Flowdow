@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Flowdow">
+  <defs>
+    <linearGradient id="tile" x1=".16" y1="0" x2=".8" y2="1">
+      <stop stop-color="#51e8ff"/><stop offset=".38" stop-color="#009aff"/>
+      <stop offset=".8" stop-color="#0060ff"/><stop offset="1" stop-color="#108eff"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="125" fill="url(#tile)"/>
+  <g fill="#fff" transform="translate(48 131) scale(1.035)">
+    <path d="M156 0H240Q245 0 243 5L222 55Q219 62 212 62H157Q136 62 129 80L124 94Q123 96 126 96H233Q239 96 236 102L231 113Q221 136 198 136H103Q99 136 97 141L64 234Q62 242 54 242H6Q-1 242 1 235L62 68Q83 0 156 0Z"/>
+    <path d="M290 0H294C357 0 402 46 402 108C402 180 344 242 267 242H125Q119 242 122 235L142 184Q145 176 154 176H265C300 176 331 147 331 113C331 84 310 63 280 63H262Q255 63 258 57L279 7Q282 0 290 0Z"/>
+  </g>
+</svg>

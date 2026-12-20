@@ -20,8 +20,8 @@
 .float img { width: 100% }
 .folder { top: 10%; left: 13%; width: 76%; --depth: -.65; filter: drop-shadow(0 26px 18px #164ad126) }
 .float .stamp {
-  position: absolute; left: 29%; top: 58%; color: #fff;
-  font-weight: 720; font-size: min(4.05vw,58px); letter-spacing: -.05em;
+  position: absolute; left: 37%; top: 55.5%; width: 35%;
+  filter: brightness(0) invert(1) drop-shadow(0 2px 3px #00319740);
   transform: rotate(-13deg) skewX(-19deg) scaleY(.95);
 }
 .excel, .word { width: 18%; filter: drop-shadow(0 13px 10px #093f8e32) }
@@ -61,7 +61,6 @@
 @keyframes arrive { from { opacity: 0; scale: .88; rotate: 5deg } }
 @media (max-width: 800px) {
   .scene { width: min(94%, 465px); margin-top: 20px; transform: none }
-  .float .stamp { font-size: min(7.5vw,41px) }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
