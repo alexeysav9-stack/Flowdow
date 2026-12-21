@@ -21,7 +21,7 @@
 .folder { top: 10%; left: 13%; width: 76%; --depth: -.65; filter: drop-shadow(0 26px 18px #164ad126) }
 .float .stamp {
   position: absolute; left: 37%; top: 55.5%; width: 35%;
-  filter: brightness(0) invert(1) drop-shadow(0 2px 3px #00319740);
+  filter: drop-shadow(0 2px 3px #00188754);
   transform: rotate(-13deg) skewX(-19deg) scaleY(.95);
 }
 .excel, .word { width: 18%; filter: drop-shadow(0 13px 10px #093f8e32) }

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 402 242" role="img" aria-label="Flowdow">
+  <defs>
+    <clipPath id="stamp">
+    <path d="M156 0H257Q262 0 260 5L239 55Q236 62 229 62H157Q136 62 129 80L124 94Q123 96 126 96H243Q249 96 246 102L235 128Q225 151 202 151H109Q105 151 103 156L75 234Q73 242 65 242H6Q-1 242 1 235L62 68Q83 0 156 0Z"/>
+    <path d="M290 0H294C357 0 402 46 402 108C402 180 344 242 267 242H124Q118 242 121 235L141 184Q144 176 153 176H265C300 176 331 147 331 113C331 84 310 63 280 63H262Q255 63 258 57L279 7Q282 0 290 0Z"/>
+    </clipPath>
+    <linearGradient id="frost" gradientUnits="userSpaceOnUse" x1="128" y1="4" x2="198" y2="244">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".23" stop-color="#dcfaff"/>
+      <stop offset=".41" stop-color="#ffffff"/>
+      <stop offset=".59" stop-color="#ecf8ff"/>
+      <stop offset=".75" stop-color="#c8dcff"/>
+      <stop offset=".86" stop-color="#f6ffff"/>
+      <stop offset="1" stop-color="#e5f6ff"/>
+    </linearGradient>
+    <radialGradient id="ice" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(61 189) rotate(-48) scale(170 56)">
+      <stop offset="0" stop-color="#92d6ff"/>
+      <stop offset=".52" stop-color="#acdeff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#defbff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pearl" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(328 211) rotate(-24) scale(139 55)">
+      <stop offset="0" stop-color="#c7bcff"/>
+      <stop offset=".5" stop-color="#a8e1ff" stop-opacity=".75"/>
+      <stop offset="1" stop-color="#c6dfff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gloss" gradientUnits="userSpaceOnUse" x1="178" y1="12" x2="250" y2="240">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset=".47" stop-color="#ffffff" stop-opacity=".48"/>
+      <stop offset=".92" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#c4ddff" stop-opacity=".41"/>
+    </linearGradient>
+  </defs>
+  <g clip-path="url(#stamp)">
+    <rect width="402" height="242" fill="url(#frost)"/>
+    <path d="M12 249C148 37 186 156 282 -15H-4V250Z" fill="url(#ice)"/>
+    <path d="M119 280C190 173 351 266 423 67V281Z" fill="url(#pearl)"/>
+    <path d="M238 -9C399 56 343 184 425 186V-10Z" fill="url(#gloss)"/>
+    <g fill="none" stroke="url(#gloss)" stroke-width="4.6" stroke-linejoin="round">
+      <path d="M156 0H257Q262 0 260 5L239 55Q236 62 229 62H157Q136 62 129 80L124 94Q123 96 126 96H243Q249 96 246 102L235 128Q225 151 202 151H109Q105 151 103 156L75 234Q73 242 65 242H6Q-1 242 1 235L62 68Q83 0 156 0Z"/>
+      <path d="M290 0H294C357 0 402 46 402 108C402 180 344 242 267 242H124Q118 242 121 235L141 184Q144 176 153 176H265C300 176 331 147 331 113C331 84 310 63 280 63H262Q255 63 258 57L279 7Q282 0 290 0Z"/>
+    </g>
+  </g>
+</svg>
