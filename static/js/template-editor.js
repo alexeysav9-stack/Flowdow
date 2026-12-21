@@ -40,7 +40,10 @@
   function insert(button) {
     if (!ready) return;
     try {
-      editor.insert(button.dataset.token);
+      if (!editor.insert(button.dataset.token)) {
+        feedback(labels.insertError);
+        return;
+      }
       dirty = true;
       byId("announcer").textContent = labels.inserted + " " + button.dataset.token;
       feedback();
@@ -66,9 +69,19 @@
         const button = document.createElement("button");
         button.className = "field-row";
         button.type = "button";
-        button.draggable = ready;
         button.disabled = !ready;
         button.dataset.token = "{{ " + name + " }}";
+        const row = document.createElement("div");
+        row.className = "field-drag";
+        row.draggable = ready;
+        row.ondragstart = event => {
+          event.dataTransfer.setData("text/plain", button.dataset.token);
+          event.dataTransfer.effectAllowed = "copy";
+          button.classList.add("is-dragging");
+        };
+        row.ondragend = () => {
+          button.classList.remove("is-dragging");
+        };
         const title = document.createElement("span");
         title.textContent = label;
         if (label !== name) {
@@ -82,15 +95,8 @@
         plus.className = "bi bi-plus";
         button.append(grip, title, plus);
         button.onclick = () => insert(button);
-        button.ondragstart = event => {
-          event.dataTransfer.setData("text/plain", button.dataset.token);
-          event.dataTransfer.effectAllowed = "copy";
-          button.classList.add("is-dragging");
-        };
-        button.ondragend = () => {
-          button.classList.remove("is-dragging");
-        };
-        section.append(button);
+        row.append(button);
+        section.append(row);
         ++count;
       }
       section.hidden = count === 0;
@@ -101,11 +107,35 @@
   }
   search.oninput = renderFields;
   search.onkeydown = event => {
-    if (event.key === "Enter") byId("field-list").querySelector(".field-row")?.click();
+    if (event.key === "Enter") {
+      event.preventDefault();
+      byId("field-list").querySelector(".field-row:not(:disabled)")?.click();
+    }
   };
 
   let importing = false;
   let pending;
+  async function parseJsonResponse(response) {
+    if (response.type === "opaqueredirect" || response.status === 401) {
+      return {ok: false, error: labels.sessionExpired};
+    }
+    if (response.status === 403) {
+      return {ok: false, error: labels.csrfError};
+    }
+    if (response.status === 413) {
+      return {ok: false, error: labels.tooLarge};
+    }
+    const contentType = response.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      return {ok: false, error: labels.failed};
+    }
+    const payload = await response.json();
+    if (!response.ok) {
+      return {ok: false, error: payload.error || labels.failed};
+    }
+    return {ok: true, payload};
+  }
+
   async function selectTable() {
     pending?.abort();
     pending = new AbortController();
@@ -114,9 +144,17 @@
     renderFields();
     if (!source.value) return;
     try {
-      const response = await fetch(source.selectedOptions[0].dataset.url, {signal: pending.signal});
-      if (!response.ok) throw new Error();
-      groups.columns = new Map(Object.entries(await response.json()));
+      const response = await fetch(source.selectedOptions[0].dataset.url, {
+        signal: pending.signal,
+        redirect: "error",
+        cache: "no-store",
+      });
+      const result = await parseJsonResponse(response);
+      if (!result.ok) {
+        feedback(result.error === labels.failed ? labels.unavailable : result.error);
+        return;
+      }
+      groups.columns = new Map(Object.entries(result.payload));
       renderFields();
     } catch (error) {
       if (error.name !== "AbortError") feedback(labels.unavailable);
@@ -127,21 +165,31 @@
 
   // Keep the open document intact when a table is uploaded in a separate tab.
   const upload = byId("import");
-  upload.onclick = () => { importing = true; };
+  let importStartedAt = 0;
+  upload.onclick = () => { importing = true; importStartedAt = Date.now(); };
   if ("BroadcastChannel" in window) {
     const uploads = new BroadcastChannel("flowdow-table-import");
-    uploads.onmessage = refreshTables;
+    uploads.onmessage = () => refreshTables(true);
   }
-  window.addEventListener("focus", refreshTables);
-  async function refreshTables() {
+  window.addEventListener("focus", () => refreshTables(false));
+  async function refreshTables(fromBroadcast) {
     if (!importing) return;
+    if (!fromBroadcast && Date.now() - importStartedAt > 10 * 60 * 1000) {
+      importing = false;
+      return;
+    }
     try {
-      const response = await fetch(upload.dataset.url, {redirect: "error"});
-      if (!response.ok) throw new Error();
-      const {tables} = await response.json();
+      const response = await fetch(upload.dataset.url, {redirect: "error", cache: "no-store"});
+      const parsed = await parseJsonResponse(response);
+      if (!parsed.ok) {
+        feedback(parsed.error === labels.failed ? labels.unavailable : parsed.error);
+        return;
+      }
+      const {tables} = parsed.payload;
       const current = new Set([...source.options].map(option => option.value));
       const fresh = tables.filter(table => !current.has(String(table.pk)));
       if (!fresh.length || !importing) return;
+      if (!fromBroadcast && fresh.length > 1) return;
       importing = false;
       for (const table of fresh) {
         const option = new Option(table.name, table.pk);
@@ -162,27 +210,37 @@
   }
 
   async function post(target, data) {
-    const response = await fetch(target.action, {method: "POST", body: data, redirect: "error"});
-    const payload = await response.json();
-    if (!response.ok) {
-      showError(target, payload.error || labels.failed);
+    let response;
+    try {
+      response = await fetch(target.action, {method: "POST", body: data, redirect: "error"});
+    } catch {
+      showError(target, labels.failedOrSession);
       return null;
     }
-    return payload;
+    const parsed = await parseJsonResponse(response);
+    if (!parsed.ok) {
+      showError(target, parsed.error);
+      return null;
+    }
+    return parsed.payload;
   }
 
   document.querySelectorAll("[data-cancel]").forEach(button => {
     button.onclick = () => button.closest("dialog").close();
   });
+  let addingField = false;
   byId("add-field").onclick = () => {
     showError(byId("field-form"));
-    byId("field-label").value = search.value;
+    byId("field-label").value = search.value.slice(0, 150);
     byId("new-field").showModal();
   };
   byId("field-form").onsubmit = async event => {
     event.preventDefault();
+    if (addingField) return;
     const target = event.currentTarget;
     const data = new FormData(target);
+    addingField = true;
+    for (const control of target.elements) control.disabled = true;
     try {
       const payload = await post(target, data);
       if (!payload) return;
@@ -197,12 +255,28 @@
       button?.focus();
     } catch {
       showError(target, labels.failed);
+    } finally {
+      addingField = false;
+      for (const control of target.elements) control.disabled = false;
     }
   };
+
+  function syncNameLimit() {
+    const nameInput = byId("name");
+    const docTypeSelect = byId("doc-type");
+    const createsType = !docTypeSelect || !docTypeSelect.value;
+    nameInput.maxLength = createsType ? 120 : 200;
+    const hint = byId("name-limit-hint");
+    if (hint) hint.hidden = !(createsType && nameInput.value.length > 120);
+  }
+  byId("doc-type")?.addEventListener("change", syncNameLimit);
+  byId("name").addEventListener("input", syncNameLimit);
+  syncNameLimit();
 
   function openSave() {
     if (!ready || document.querySelector("dialog[open]")) return;
     showError(form);
+    syncNameLimit();
     saveDialog.showModal();
     byId("name").select();
   }
@@ -219,17 +293,20 @@
     for (const control of form.elements) control.disabled = true;
     byId("confirm-save").textContent = labels.saving;
     try {
-      data.set("file", await editor.exportDocx(), "template.docx");
+      const file = await editor.exportDocx();
+      data.set("file", file, "template.docx");
       const result = await post(form, data);
       if (result) {
         saving = false;
         dirty = false;
-        editor.destroy();
         location.assign(result.next);
         return;
       }
-    } catch {
-      showError(form, labels.failed);
+    } catch (error) {
+      const msg = error?.code === "export" || error?.code === "export_timeout"
+        ? labels.exportFailed
+        : labels.failed;
+      showError(form, msg);
     }
     saving = false;
     for (const control of form.elements) control.disabled = false;
@@ -242,13 +319,26 @@
     }
   });
   function shortcut(event) {
-    if ((event.ctrlKey || event.metaKey) && event.code === "KeyS") {
+    if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey && event.code === "KeyS") {
       event.preventDefault();
       event.stopImmediatePropagation();
       openSave();
     }
   }
   document.addEventListener("keydown", shortcut, true);
+  function showUnavailable(error) {
+    const title = byId("unavailable-title");
+    const detail = byId("unavailable-detail");
+    const code = error?.code;
+    if (code === "missing") {
+      title.textContent = labels.missingTitle;
+      detail.textContent = labels.missingDetail;
+    } else if (code === "load" || code === "auth") {
+      title.textContent = labels.loadTitle;
+      detail.textContent = labels.loadDetail;
+    }
+    byId("unavailable").hidden = false;
+  }
   async function start() {
     const canvas = byId("canvas");
     try {
@@ -261,10 +351,11 @@
       ready = true;
       saveButton.disabled = false;
       renderFields();
-    } catch {
-      byId("unavailable").hidden = false;
-    } finally {
       byId("loading").hidden = true;
+      editor.focus();
+    } catch (error) {
+      byId("loading").hidden = true;
+      showUnavailable(error);
     }
   }
   start();

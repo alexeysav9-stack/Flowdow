@@ -90,6 +90,8 @@ docker compose -f docker-compose.prod.yml --env-file .env.production ps
 
 All frontend dependencies (`Bootstrap 5.3.3`, `Bootstrap Icons 1.11.3`, fonts, CSS, JS) live locally in `static/vendor/` and are pre-collected into the container image — zero external CDN requests happen at runtime.
 
+> **Embedded ONLYOFFICE editor:** `static/vendor/onlyoffice/` is excluded from Git. To enable the editor inside the Docker image, run `python scripts/install_onlyoffice.py` **before** `docker compose build`. When configuring a reverse proxy (nginx/Caddy/Traefik), do **not** apply global `X-Frame-Options: DENY` or `Content-Security-Policy: frame-ancestors 'none'` headers to `/static/vendor/onlyoffice/` (they block the editor iframe), and serve `.wasm` files with MIME type `application/wasm`.
+
 **Step 1. On an online build machine matching target architecture (`linux/amd64`):**
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.production.example build

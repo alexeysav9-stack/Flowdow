@@ -65,7 +65,7 @@
   display: flex;
   flex-direction: column;
   border-left: 1px solid var(--fd-card-border);
-  background: white;
+  background: var(--fd-surface);
 }
 .field-top { padding: 1.25rem 1.1rem .95rem; border-bottom: 1px solid var(--fd-card-border); }
 .fd-editor h2 { font-size: 1.19rem; }
@@ -84,13 +84,13 @@
 #field-list { padding: .2rem 1.1rem 1.5rem; overflow: auto; overscroll-behavior: contain; }
 #fields h3 { display: flex; align-items: center; gap: .4rem; margin-top: 1.05rem; }
 #fields h3::after { content: attr(data-count); font-weight: 450; }
+.field-drag { margin: .4rem 0; }
 .field-row {
   width: 100%; text-align: left;
-  margin: .4rem 0;
   border: 1px solid var(--fd-card-border);
   border-radius: .63rem;
   color: inherit;
-  background: white;
+  background: var(--fd-surface);
   padding: .58rem .6rem;
   font: inherit;
   font-size: .87rem;
@@ -106,8 +106,11 @@
 .fd-editor dialog {
   padding: 1.55rem;
   max-width: min(440px, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
   width: 100%;
   color: inherit;
+  background: var(--fd-surface);
   border: 1px solid var(--fd-card-border);
   border-radius: var(--fd-radius);
   box-shadow: 0 16px 60px #13234126;

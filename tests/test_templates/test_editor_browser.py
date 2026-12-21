@@ -75,6 +75,12 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
         page.mouse.click(x, y + 38)
         page.fill("#search", "груп")
         page.locator("#columns button").first.click()
+        # Typing immediately after click-inserting a variable must still go into the editor.
+        page.keyboard.insert_text(" конец")
+        page.keyboard.press("Control+s")
+        page.fill("#name", "Справка")
+        # Cancelling the save dialog must not break reopening it.
+        page.keyboard.press("Escape")
         page.keyboard.press("Control+s")
         page.fill("#name", "Справка")
         page.click("#confirm-save")
@@ -86,5 +92,5 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
     with template.file.open() as file:
         assert [paragraph.text for paragraph in Document(file).paragraphs] == [
             "Справка выдана {{ ФИО }}",
-            "Группа {{ Группа }}",
+            "Группа {{ Группа }} конец",
         ]

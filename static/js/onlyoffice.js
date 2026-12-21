@@ -4,22 +4,62 @@
   "use strict";
   const mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
 
+  const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
+  let exporting = null;
+  let activeErrorHandler = null;
+
+  function isZipBlob(blob) {
+    if (!blob || blob.size < 4) return Promise.resolve(false);
+    return blob.slice(0, 4).arrayBuffer().then(buffer => {
+      const bytes = new Uint8Array(buffer);
+      return ZIP_MAGIC.every((byte, idx) => bytes[idx] === byte);
+    });
+  }
+
+  function createError(code, message) {
+    const error = new Error(message);
+    error.code = code;
+    return error;
+  }
+
   function exportDocx(instance, frame) {
+    if (exporting) return exporting;
     const common = frame.AscCommon;
-    const original = common.DownloadFileFromBytes;
+    const original = common?.DownloadFileFromBytes;
+    if (typeof original !== "function") {
+      return Promise.reject(createError("export", "DOCX export unavailable"));
+    }
     // In this build downloadAs delivers bytes through this sink instead of onDownloadAs.
     // Capture a single export directly, without accepting postMessage file uploads.
-    return new Promise((resolve, reject) => {
-      const timer = setTimeout(() => finish(), 60000);
-      function finish(file) {
+    exporting = new Promise((resolve, reject) => {
+      let settled = false;
+      let captured = false;
+      const timer = setTimeout(() => finish(null, "export_timeout"), 60000);
+      const cleanup = () => {
         clearTimeout(timer);
         common.DownloadFileFromBytes = original;
+        if (activeErrorHandler === onExportError) activeErrorHandler = null;
+        exporting = null;
+      };
+      function finish(file, errorCode = "export") {
+        if (settled) return;
+        settled = true;
+        cleanup();
         if (file?.size) resolve(file);
-        else reject(new Error("DOCX export failed"));
+        else reject(createError(errorCode, "DOCX export failed"));
       }
+      function onExportError() {
+        if (!captured) finish(null, "export");
+      }
+      activeErrorHandler = onExportError;
       common.DownloadFileFromBytes = (bytes, name) => {
+        if (captured) return;
+        captured = true;
+        common.DownloadFileFromBytes = original;
         if (!name?.toLowerCase().endsWith(".docx")) return finish();
-        finish(new Blob([bytes], {type: mime}));
+        const blob = new Blob([bytes], {type: mime});
+        // Reject raw editor binary blobs returned when x2t is not yet loaded.
+        isZipBlob(blob).then(valid => finish(valid ? blob : null, "export"), () => finish());
       };
       try {
         instance.downloadAs("docx");
@@ -27,14 +67,57 @@
         finish();
       }
     });
+    return exporting;
+  }
+
+  function isEditable(api, frame) {
+    const inputCtx = frame.AscCommon?.g_inputContext;
+    if (!inputCtx) return false;
+    if (typeof api.canEdit === "function" && !api.canEdit()) return false;
+    if (api.isViewMode || api.isPdfEditor?.()) return false;
+    return true;
+  }
+
+  function focusEditor(api, frame) {
+    const iframeEl = document.querySelector("#canvas iframe");
+    const inputCtx = frame.AscCommon?.g_inputContext;
+    const target = api.getFocusElement?.() || inputCtx?.HtmlArea;
+    const hadFocus = frame.document.hasFocus();
+    try {
+      iframeEl?.focus?.({preventScroll: true});
+    } catch {
+      iframeEl?.focus?.();
+    }
+    frame.focus();
+    if (inputCtx) {
+      inputCtx.InterfaceEnableKeyEvents = true;
+      inputCtx.isGlobalDisableFocus = false;
+    }
+    if ("isBlurEditor" in api) api.isBlurEditor = false;
+    if (target) {
+      // Work around setInterfaceEnableKeyEvents() returning early when
+      // frame.document.activeElement is already #area_id after the iframe lost focus.
+      if (frame.document.activeElement === target && !hadFocus) {
+        target.blur();
+      }
+      try {
+        target.focus({preventScroll: true});
+      } catch {
+        target.focus();
+      }
+    }
+    api.asc_enableKeyEvents(true);
   }
 
   function connect(instance, options) {
-    const frame = document.querySelector("#canvas iframe").contentWindow;
-    const api = frame.Asc.editor || frame.editor;
+    const frameEl = document.querySelector("#canvas iframe");
+    if (!frameEl?.contentWindow) throw createError("engine", "Missing editor frame");
+    const frame = frameEl.contentWindow;
+    const api = frame.Asc?.editor || frame.editor;
+    if (!api) throw createError("engine", "Missing editor API");
     const doc = frame.document;
     doc.addEventListener("keydown", options.shortcut, true);
-    // The native drop handler tracks the caret and inserts our text/plain token.
+    // Track document dirtiness from both SDK callback and DocEditor event.
     api.asc_registerCallback("asc_onDocumentCanSaveChanged", changed => {
       if (changed) options.onEdit();
     });
@@ -45,11 +128,17 @@
       options.onSave();
       return true;
     };
+    const restoreFocus = () => focusEditor(api, frame);
     return {
+      focus: restoreFocus,
       insert(text) {
-        frame.focus();
-        api.asc_enableKeyEvents(true);
+        if (!isEditable(api, frame)) return false;
+        restoreFocus();
+        if (!isEditable(api, frame)) return false;
         api.pluginMethod_InputText(text);
+        restoreFocus();
+        frame.requestAnimationFrame?.(restoreFocus);
+        return true;
       },
       resize: () => frame.dispatchEvent(new frame.Event("resize")),
       exportDocx: () => exportDocx(instance, frame),
@@ -58,14 +147,38 @@
   }
 
   window.openTemplateEditor = async options => {
-    if (!window.DocsAPI) throw new Error("Missing ONLYOFFICE assets");
-    const response = await fetch(options.url, {redirect: "error", cache: "no-store"});
-    if (!response.ok) throw new Error("Cannot load template");
+    if (!window.DocsAPI) throw createError("assets", "Missing ONLYOFFICE assets");
+    let response;
+    try {
+      response = await fetch(options.url, {redirect: "error", cache: "no-store"});
+    } catch {
+      throw createError("load", "Cannot load template");
+    }
+    if (response.status === 401 || response.status === 403 || response.type === "opaqueredirect") {
+      throw createError("auth", "Authentication required");
+    }
+    if (response.status === 404) {
+      throw createError("missing", "Template file not found");
+    }
+    if (!response.ok) throw createError("load", "Cannot load template");
     const url = URL.createObjectURL(await response.blob());
+    let instance;
     try {
       return await new Promise((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error("ONLYOFFICE timeout")), 90000);
-        const instance = new DocsAPI.DocEditor("office", {
+        let settled = false;
+        const fail = (code, message) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          try {
+            instance?.destroyEditor?.();
+          } catch {
+            // Ignore teardown errors on failed startup.
+          }
+          reject(createError(code, message));
+        };
+        const timer = setTimeout(() => fail("timeout", "ONLYOFFICE timeout"), 90000);
+        instance = new DocsAPI.DocEditor("office", {
           width: "100%", height: "100%", documentType: "word", type: "desktop",
           document: {
             title: "Flowdow.docx", url, fileType: "docx", key: "flowdow-" + Date.now(),
@@ -76,16 +189,37 @@
             user: {id: "flowdow", name: "Flowdow"},
             customization: {
               autosave: false, macros: false, plugins: false, help: false,
+              about: false, comments: false,
+              feedback: {visible: false},
+              logo: {visible: false},
               hideRightMenu: true, compactHeader: true, compactToolbar: false,
+              layout: {
+                header: {save: false, users: false},
+                toolbar: {save: false, file: {save: false}},
+              },
               features: {featuresTips: false, spellcheck: {mode: false, change: false}},
             },
           },
           events: {
             onDocumentStateChange: event => { if (event.data) options.onEdit(); },
-            onError: () => { clearTimeout(timer); reject(new Error("ONLYOFFICE error")); },
+            onError: () => {
+              if (!settled) fail("engine", "ONLYOFFICE error");
+              else if (activeErrorHandler) activeErrorHandler();
+            },
             onDocumentReady: () => {
+              if (settled) return;
+              settled = true;
               clearTimeout(timer);
-              try { resolve(connect(instance, options)); } catch (error) { reject(error); }
+              try {
+                resolve(connect(instance, options));
+              } catch (error) {
+                try {
+                  instance?.destroyEditor?.();
+                } catch {
+                  // Ignore teardown errors.
+                }
+                reject(error);
+              }
             },
           },
         });

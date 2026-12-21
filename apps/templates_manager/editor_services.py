@@ -30,9 +30,14 @@ def blank_document() -> bytes:
     section.top_margin = section.bottom_margin = Mm(20)
     normal = doc.styles["Normal"]
     normal.font.name, normal.font.size = "Times New Roman", Pt(14)
-    language = doc.styles.element.find(".//" + qn("w:lang"))
-    if language is not None:
-        language.set(qn("w:val"), "ru-RU" if get_language() == "ru" else "en-US")
+    lang_code = "ru-RU" if (get_language() or "").startswith("ru") else "en-US"
+    rpr = normal.element.get_or_add_rPr()
+    rfonts = rpr.find(qn("w:rFonts"))
+    if rfonts is not None:
+        rfonts.set(qn("w:cs"), "Times New Roman")
+    for language in doc.styles.element.findall(".//" + qn("w:lang")):
+        language.set(qn("w:val"), lang_code)
+        language.set(qn("w:bidi"), lang_code)
     doc.add_paragraph()
     output = BytesIO()
     doc.save(output)

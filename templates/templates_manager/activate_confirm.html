@@ -161,9 +161,18 @@
 
 {% if is_activated_view %}
   <div class="d-flex flex-wrap gap-2">
-    <a href="{{ next_url }}" class="btn btn-outline-primary">
-      <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{% trans "Вернуться к типу документа" %}
-    </a>
+    {% if next_is_mapping %}
+      <a href="{{ next_url }}" class="btn btn-primary">
+        <i class="bi bi-diagram-3 me-1" aria-hidden="true"></i>{% trans "Перейти к настройке сопоставления" %}
+      </a>
+      <a href="{{ doc_type_url }}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{% trans "Вернуться к типу документа" %}
+      </a>
+    {% else %}
+      <a href="{{ next_url }}" class="btn btn-outline-primary">
+        <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>{% trans "Вернуться к типу документа" %}
+      </a>
+    {% endif %}
   </div>
 {% else %}
   <form method="post" action="{% url 'templates_manager:activate' template.pk|unlocalize %}" class="d-flex flex-wrap gap-2">

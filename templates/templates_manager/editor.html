@@ -21,7 +21,7 @@
     <div class="editor-title">
       <i class="bi bi-file-earmark-word text-primary" aria-hidden="true"></i>
       <h1>{{ original.name|default:_("Новый шаблон") }}</h1>
-      {% if original %}<span class="editor-version">{% blocktrans with version=original.version %}На основе v{{ version }}{% endblocktrans %}</span>{% endif %}
+      {% if original %}<span class="editor-version">{% blocktrans with version=original.version %}На основе v{{ version }}{% endblocktrans %}{% if original.status == "archived" %} · {% trans "В архиве" %}{% endif %}</span>{% endif %}
     </div>
     <button id="toggle-fields" class="btn btn-outline-secondary" aria-expanded="true" aria-controls="fields" aria-label="{% trans 'Переменные' %}">
       <i class="bi bi-braces" aria-hidden="true"></i> <span>{% trans "Переменные" %}</span>
@@ -38,8 +38,8 @@
         <span>{% trans "Открываем ONLYOFFICE…" %}</span>
       </div>
       <div id="unavailable" role="alert" hidden>
-        <h2>{% trans "Не удалось открыть ONLYOFFICE" %}</h2>
-        <p>{% trans "Обновите страницу или попросите администратора проверить установку редактора." %}</p>
+        <h2 id="unavailable-title">{% trans "Не удалось открыть ONLYOFFICE" %}</h2>
+        <p id="unavailable-detail">{% trans "Обновите страницу или попросите администратора проверить установку редактора." %}</p>
         <a href="{% url 'templates_manager:upload' %}" class="btn btn-outline-primary">{% trans "Загрузить шаблон" %}</a>
       </div>
     </div>
@@ -100,7 +100,8 @@
       {% csrf_token %}
       <h2>{% trans "Сохранить шаблон" %}</h2>
       <label for="name">{% trans "Название шаблона" %}</label>
-      <input class="form-control" name="name" id="name" value="{{ original.name }}" placeholder="{% trans 'Например, Справка с места работы' %}" required maxlength="200" autofocus>
+      <input class="form-control" name="name" id="name" value="{{ original.name }}" placeholder="{% trans 'Например, Справка с места работы' %}" required maxlength="120" autofocus>
+      <p id="name-limit-hint" class="text-danger" hidden>{% trans "Для нового типа сократите название до 120 символов." %}</p>
       {% if doc_types %}
         <label for="doc-type">{% trans "Тип документа" %}</label>
         <select class="form-select" name="document_type" id="doc-type">
@@ -123,6 +124,15 @@
   </dialog>
   <div id="labels" hidden
        data-failed="{% trans 'Не удалось сохранить. Проверьте подключение и повторите попытку.' %}"
+       data-failed-or-session="{% trans 'Не удалось сохранить. Возможно, сессия истекла или прервано соединение — сохраните копию документа и войдите заново.' %}"
+       data-session-expired="{% trans 'Сессия истекла. Войдите заново в новой вкладке и повторите сохранение.' %}"
+       data-csrf-error="{% trans 'Не удалось подтвердить запрос. Обновите страницу или войдите заново.' %}"
+       data-too-large="{% trans 'Размер документа превышает ограничение сервера.' %}"
+       data-export-failed="{% trans 'Не удалось сформировать DOCX в браузере. Повторите попытку или скачайте копию из меню «Файл».' %}"
+       data-missing-title="{% trans 'Файл шаблона не найден' %}"
+       data-missing-detail="{% trans 'Исходный DOCX-файл отсутствует на сервере. Загрузите новую версию шаблона.' %}"
+       data-load-title="{% trans 'Не удалось загрузить шаблон' %}"
+       data-load-detail="{% trans 'Обновите страницу или войдите заново, чтобы продолжить работу.' %}"
        data-unavailable="{% trans 'Не удалось получить поля таблицы. Выберите её ещё раз.' %}"
        data-inserted="{% trans 'Вставлено' %}"
        data-insert-error="{% trans 'Поставьте курсор в документ и нажмите на переменную.' %}"

@@ -229,6 +229,9 @@ class TemplateActivateView(LoginRequiredMixin, DocumentManagementPermissionMixin
         impact = TemplateService.build_activation_impact(
             template, user=request.user, previous_template=previous_template
         )
+        mapping_create_prefix = reverse("mapping:create") + "?"
+        doc_type_url = reverse("documents:detail", args=[template.document_type_id])
+        next_is_mapping = next_url.startswith(mapping_create_prefix)
         return render(
             request,
             "templates_manager/activate_confirm.html",
@@ -240,9 +243,9 @@ class TemplateActivateView(LoginRequiredMixin, DocumentManagementPermissionMixin
                 "template": template,
                 "impact": impact,
                 "next_url": next_url,
-                "cancel_url": reverse("documents:detail", args=[template.document_type_id])
-                if next_url.startswith(reverse("mapping:create") + "?")
-                else next_url,
+                "next_is_mapping": next_is_mapping,
+                "doc_type_url": doc_type_url,
+                "cancel_url": doc_type_url if next_is_mapping else next_url,
                 "is_activated_view": is_activated_view,
             },
         )

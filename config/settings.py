@@ -263,8 +263,17 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = _resolve_path_setting("STATIC_ROOT", "staticfiles")
 ONLYOFFICE_API = "vendor/onlyoffice/web-apps/apps/api/documents/api.js"
+ONLYOFFICE_REQUIRED_ASSETS = (
+    ONLYOFFICE_API,
+    "vendor/onlyoffice/sdkjs/word/sdk-all-min.js",
+    "vendor/onlyoffice/sdkjs/word/sdk-all.js",
+    "vendor/onlyoffice/sdkjs/common/wasm/x2t/x2t.wasm",
+    "vendor/onlyoffice/web-apps/apps/documenteditor/main/locale/ru.json",
+)
+_onlyoffice_static_roots = STATICFILES_DIRS if DEBUG else [STATIC_ROOT, *STATICFILES_DIRS]
 ONLYOFFICE_ENABLED = any(
-    (path / ONLYOFFICE_API).is_file() for path in [*STATICFILES_DIRS, STATIC_ROOT]
+    all((root / asset).is_file() for asset in ONLYOFFICE_REQUIRED_ASSETS)
+    for root in _onlyoffice_static_roots
 )
 
 # Media files (Uploaded templates, data sources, generated documents)

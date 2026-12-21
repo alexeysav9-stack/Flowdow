@@ -192,6 +192,12 @@ def _default_eager_generation(settings) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _disable_web_setup_by_default(settings) -> None:
+    """Prevents local .env FLOWDOW_WEB_SETUP=True from redirecting unrelated tests to /setup/."""
+    settings.FLOWDOW_ENABLE_WEB_SETUP = False
+
+
+@pytest.fixture(autouse=True)
 def _reset_active_language(settings):
     """Prevents LocaleMiddleware tests from leaking active translation across tests."""
     translation.activate(settings.LANGUAGE_CODE)

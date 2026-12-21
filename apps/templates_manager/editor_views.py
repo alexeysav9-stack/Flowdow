@@ -1,5 +1,7 @@
 """Authenticated template editing. The browser submits ordinary DOCX files."""
 
+import logging
+
 from django.contrib import messages
 from django.db import IntegrityError
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -24,6 +26,8 @@ from apps.templates_manager.forms import EditorSaveForm
 from apps.templates_manager.models import Template
 from apps.templates_manager.services import TemplateValidationError
 
+logger = logging.getLogger(__name__)
+
 
 @method_decorator(never_cache, name="dispatch")
 class EditorView(DocumentManagementPermissionMixin, View):
@@ -44,6 +48,8 @@ class EditorView(DocumentManagementPermissionMixin, View):
         return render(request, "templates_manager/editor.html", context)
 
     def post(self, request: HttpRequest, pk: int | None = None) -> JsonResponse:
+        if pk is not None:
+            get_object_or_404(Template, pk=pk)
         form = EditorSaveForm(request.POST, request.FILES, user=request.user)
         if not form.is_valid():
             return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
@@ -54,6 +60,12 @@ class EditorView(DocumentManagementPermissionMixin, View):
         except IntegrityError:
             return JsonResponse(
                 {"error": _("Название уже занято. Выберите тип из списка.")}, status=409
+            )
+        except Exception:
+            logger.exception("Unexpected error saving template from ONLYOFFICE editor")
+            return JsonResponse(
+                {"error": _("Произошла непредвиденная ошибка при сохранении шаблона.")},
+                status=500,
             )
         messages.success(
             request,
@@ -67,6 +79,7 @@ class EditorView(DocumentManagementPermissionMixin, View):
         return JsonResponse({"next": target})
 
 
+@method_decorator(never_cache, name="dispatch")
 class EditorBlankView(DocumentManagementPermissionMixin, View):
     def get(self, request: HttpRequest) -> HttpResponse:
         return HttpResponse(
@@ -102,5 +115,10 @@ class EditorFieldNameView(DocumentManagementPermissionMixin, View):
         if not label or len(label) > 150:
             return JsonResponse(
                 {"error": _("Введите название длиной до 150 символов.")}, status=400
+            )
+        if not any(ch.isalnum() for ch in label):
+            return JsonResponse(
+                {"error": _("Название должно содержать хотя бы одну букву или цифру.")},
+                status=400,
             )
         return JsonResponse({"name": field_name(label)})

@@ -7,6 +7,7 @@ from django.forms.utils import ErrorDict, ErrorList
 from django.utils.translation import gettext_lazy as _
 
 from apps.documents.models import DocumentType
+from apps.templates_manager.editor_services import ready_tables
 from apps.templates_manager.models import Template, TemplateStatus
 from apps.templates_manager.services import DocxSecurityValidator, TemplateValidationError
 
@@ -156,8 +157,6 @@ class EditorSaveForm(GlobalTemplateUploadForm):
     data_source = forms.ModelChoiceField(queryset=None, required=False)
 
     def __init__(self, *args, user, **kwargs):
-        from apps.templates_manager.editor_services import ready_tables
-
         super().__init__(*args, **kwargs)
         self.fields["name"].required = True
         self.fields["status"].choices = [

@@ -1,5 +1,6 @@
 """Integration tests for DOCX authoring, scoped headers, and versioning."""
 
+from html import escape
 from io import BytesIO
 from urllib.parse import parse_qs, urlsplit
 
@@ -165,3 +166,84 @@ def test_bad_files_and_drafts_use_the_upload_rules(operator):
     template = Template.objects.get()
     assert template.status == TemplateStatus.DRAFT
     assert response.json()["next"] == reverse("documents:detail", args=[template.document_type_id])
+
+
+def test_editor_hardening_edges(operator, monkeypatch):
+    # Blank document should never be cached (language-dependent w:lang).
+    blank_resp = operator.get(blank)
+    assert blank_resp.status_code == 200
+    assert "no-store" in blank_resp["Cache-Control"]
+    doc = Document(BytesIO(blank_resp.content))
+    normal_rfonts = doc.styles["Normal"].element.find(
+        ".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}rFonts"
+    )
+    assert (
+        normal_rfonts.attrib.get("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}cs")
+        == "Times New Roman"
+    )
+
+    # Punctuation-only labels must be rejected instead of silently turning into "field".
+    assert operator.post(custom, {"label": "!!!"}).status_code == 400
+    assert operator.post(custom, {"label": "123"}).json()["name"] == "field_123"
+
+    # POST to /templates/<nonexistent>/edit/ returns 404.
+    assert (
+        operator.post(reverse("templates_manager:edit", args=[999999]), payload()).status_code
+        == 404
+    )
+
+    # Unexpected save exceptions return clean JSON 500 without leaking internals.
+    def boom(*_args, **_kwargs):
+        raise RuntimeError("secret-internal-boom")
+
+    monkeypatch.setattr("apps.templates_manager.editor_views.save_edited_template", boom)
+    resp = operator.post(editor, payload())
+    assert resp.status_code == 500
+    assert "secret-internal-boom" not in resp.content.decode()
+    assert resp.json()["error"]
+
+
+def test_activate_confirm_distinguishes_mapping_next_and_doc_type_link(operator, standard_user):
+    source = create_table(standard_user)
+    assert operator.post(editor, payload()).status_code == 200
+    first = Template.objects.get()
+    MappingService.create_or_update_mapping_config(
+        name="Схема v1",
+        template=first,
+        data_source=source,
+        rules_data=[
+            {"template_variable": "ФИО", "source_column": "ФИО", "required": True},
+            {"template_variable": "Дата_приёма", "source_column": "Дата приёма", "required": True},
+        ],
+        user=standard_user,
+    )
+    edit_url = reverse("templates_manager:edit", args=[first.pk])
+    resp = operator.post(
+        edit_url,
+        payload(
+            document_type=first.document_type_id,
+            data_source=source.pk,
+            file=make_uploaded_docx(paragraphs=["{{ ФИО }} — {{ Дата_приёма }}"]),
+        ),
+    )
+    second = Template.objects.get(version=2)
+    activate_url = resp.json()["next"]
+    confirm_page = operator.get(activate_url)
+    assert confirm_page.context["next_is_mapping"] is True
+    assert confirm_page.context["doc_type_url"] == reverse(
+        "documents:detail", args=[first.document_type_id]
+    )
+    activated_resp = operator.post(
+        reverse("templates_manager:activate", args=[second.pk]),
+        {
+            "expected_active_id": str(first.pk),
+            "confirm_preview": "1",
+            "next": confirm_page.context["next_url"],
+        },
+        follow=True,
+    )
+    html = activated_resp.content.decode()
+    assert escape(confirm_page.context["next_url"]) in html
+    assert confirm_page.context["doc_type_url"] in html
+    assert "Перейти к настройке сопоставления" in html
+    assert "Вернуться к типу документа" in html

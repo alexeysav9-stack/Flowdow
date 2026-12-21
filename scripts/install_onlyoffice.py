@@ -112,12 +112,18 @@ def build(source: Path, destination: Path, locale: bytes) -> None:
     shutil.copy2(source / "public/LICENSE.txt", destination)
     shutil.copytree(ROOT / "scripts/onlyoffice", destination / "licenses")
     shutil.copy2(__file__, destination / "licenses/install_onlyoffice.py.txt")
-    # No dictionaries are distributed. Don't advertise languages to the spell worker.
+    # No dictionaries are distributed. Don't advertise languages to the spell/hyphenation workers.
     word = destination / "sdkjs/word/sdk-all-min.js"
     code = word.read_text(encoding="utf-8")
     languages = "this.languages = AscCommon.spellcheckGetLanguages();"
     assert code.count(languages) == 1
-    word.write_text(code.replace(languages, "this.languages = {};"), encoding="utf-8")
+    code = code.replace(languages, "this.languages = {};")
+    map_to_names = "this._mapToNames = AscCommon.spellcheckGetLanguages();"
+    assert code.count(map_to_names) == 2
+    code = code.replace(map_to_names, "this._mapToNames = {};")
+    word.write_text(code, encoding="utf-8")
+    sw_script = destination / "sdkjs/common/serviceworker/document_editor_service_worker.js"
+    sw_script.unlink(missing_ok=True)
     api = destination / "web-apps/apps/api/documents/api.js"
     api.write_text(
         api.read_text(encoding="utf-8").replace('iframe.setAttribute("onmousewheel","");', ""),
@@ -133,13 +139,17 @@ def build(source: Path, destination: Path, locale: bytes) -> None:
         "style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; "
         "object-src 'none'; base-uri 'none'; form-action 'none'"
     )
-    index = main / "index.html"
-    html = index.read_text(encoding="utf-8")
-    html = re.sub(r"^\+function registerServiceWorker.*$", "", html, flags=re.M)
-    html = html.replace(
-        "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">'
-    )
-    index.write_text(html, encoding="utf-8")
+    for page_name in ("index.html", "index_loader.html"):
+        page = main / page_name
+        if not page.is_file():
+            continue
+        html = page.read_text(encoding="utf-8")
+        html = re.sub(r"^\+function registerServiceWorker.*$", "", html, flags=re.M)
+        if "Content-Security-Policy" not in html:
+            html = html.replace(
+                "<head>", f'<head><meta http-equiv="Content-Security-Policy" content="{policy}">'
+            )
+        page.write_text(html, encoding="utf-8")
 
 
 def main() -> None:

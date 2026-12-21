@@ -4816,3 +4816,51 @@ msgstr "Enter a name of up to 150 characters."
 #: apps/templates_manager/forms.py
 msgid "Для нового типа сократите название до 120 символов."
 msgstr "For a new document type, shorten the name to 120 characters or fewer."
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось сохранить. Возможно, сессия истекла или прервано соединение — сохраните копию документа и войдите заново."
+msgstr "Could not save. Your session may have expired or the connection was interrupted — download a copy and sign in again."
+
+#: templates/templates_manager/editor.html
+msgid "Сессия истекла. Войдите заново в новой вкладке и повторите сохранение."
+msgstr "Your session has expired. Sign in again in a new tab and retry saving."
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось подтвердить запрос. Обновите страницу или войдите заново."
+msgstr "Could not verify the request. Refresh the page or sign in again."
+
+#: templates/templates_manager/editor.html
+msgid "Размер документа превышает ограничение сервера."
+msgstr "The document exceeds the server upload limit."
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось сформировать DOCX в браузере. Повторите попытку или скачайте копию из меню «Файл»."
+msgstr "Could not build the DOCX file in the browser. Try again or download a copy from the File menu."
+
+#: templates/templates_manager/editor.html
+msgid "Файл шаблона не найден"
+msgstr "Template file not found"
+
+#: templates/templates_manager/editor.html
+msgid "Исходный DOCX-файл отсутствует на сервере. Загрузите новую версию шаблона."
+msgstr "The source DOCX file is missing on the server. Upload a new template version."
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось загрузить шаблон"
+msgstr "Could not load template"
+
+#: templates/templates_manager/editor.html
+msgid "Обновите страницу или войдите заново, чтобы продолжить работу."
+msgstr "Refresh the page or sign in again to continue."
+
+#: templates/templates_manager/activate_confirm.html
+msgid "Перейти к настройке сопоставления"
+msgstr "Go to field mapping"
+
+#: apps/templates_manager/editor_views.py
+msgid "Произошла непредвиденная ошибка при сохранении шаблона."
+msgstr "An unexpected error occurred while saving the template."
+
+#: apps/templates_manager/editor_views.py
+msgid "Название должно содержать хотя бы одну букву или цифру."
+msgstr "The name must contain at least one letter or digit."
