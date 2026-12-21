@@ -63,7 +63,7 @@ python scripts/install_onlyoffice.py
 python manage.py collectstatic --noinput
 ```
 
-For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). To run the opt-in browser test, install Playwright and set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable before running pytest.
+For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). For the optional browser tests, install Playwright. Set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable path. For Firefox, run `playwright install firefox` and set `FLOWDOW_TEST_FIREFOX=1`. Run `pytest tests/test_templates/test_editor_browser.py` with either or both enabled.
 
 ## Validation and retries
 

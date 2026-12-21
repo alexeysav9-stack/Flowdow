@@ -78,35 +78,34 @@
     return true;
   }
 
-  function focusEditor(api, frame) {
-    const iframeEl = document.querySelector("#canvas iframe");
-    const inputCtx = frame.AscCommon?.g_inputContext;
-    const target = api.getFocusElement?.() || inputCtx?.HtmlArea;
-    const hadFocus = frame.document.hasFocus();
-    try {
-      iframeEl?.focus?.({preventScroll: true});
-    } catch {
-      iframeEl?.focus?.();
+  function bindEditorFocus(api, frame) {
+    const input = api.getFocusElement();
+    // The bundled UI refocuses the textarea synchronously from its delegated
+    // blur handler. In Firefox this can leave key events on the parent body
+    // while the iframe still reports the textarea as focused.
+    if (frame.AscCommon.AscBrowser.isMozilla) {
+      frame.addEventListener("blur", event => {
+        if (event.target === input && !event.relatedTarget) event.stopPropagation();
+      }, true);
+      // On startup and canvas clicks the SDK focuses its container, then
+      // waits for a timer in Firefox. Route keys before the next input event.
+      api.HtmlElement.addEventListener("focus", () => {
+        if (api.asc_IsFocus()) input.focus({preventScroll: true});
+      });
     }
-    frame.focus();
-    if (inputCtx) {
-      inputCtx.InterfaceEnableKeyEvents = true;
-      inputCtx.isGlobalDisableFocus = false;
+
+    function focus() {
+      // Chromium can keep the textarea active inside an unfocused iframe.
+      if (document.activeElement !== frame.frameElement) frame.focus();
+      api.asc_enableKeyEvents(true);
+      input.focus({preventScroll: true});
     }
-    if ("isBlurEditor" in api) api.isBlurEditor = false;
-    if (target) {
-      // Work around setInterfaceEnableKeyEvents() returning early when
-      // frame.document.activeElement is already #area_id after the iframe lost focus.
-      if (frame.document.activeElement === target && !hadFocus) {
-        target.blur();
-      }
-      try {
-        target.focus({preventScroll: true});
-      } catch {
-        target.focus();
-      }
-    }
-    api.asc_enableKeyEvents(true);
+
+    // Let the native drop handler position the caret and paste the token first.
+    api.HtmlElement.addEventListener("drop", event => {
+      if (event.defaultPrevented && event.dataTransfer.types.includes("text/plain")) focus();
+    });
+    return focus;
   }
 
   function connect(instance, options) {
@@ -128,7 +127,7 @@
       options.onSave();
       return true;
     };
-    const restoreFocus = () => focusEditor(api, frame);
+    const restoreFocus = bindEditorFocus(api, frame);
     return {
       focus: restoreFocus,
       insert(text) {
@@ -136,8 +135,6 @@
         restoreFocus();
         if (!isEditable(api, frame)) return false;
         api.pluginMethod_InputText(text);
-        restoreFocus();
-        frame.requestAnimationFrame?.(restoreFocus);
         return true;
       },
       resize: () => frame.dispatchEvent(new frame.Event("resize")),

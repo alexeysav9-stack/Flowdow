@@ -1,4 +1,4 @@
-"""Opt-in test of the installed offline engine in a real Chromium browser."""
+"""Opt-in offline editor tests with system Chromium and Playwright Firefox."""
 
 import os
 
@@ -10,11 +10,14 @@ from apps.templates_manager.models import Template
 from tests.conftest import make_csv_bytes
 
 
-@pytest.mark.skipif(
-    not os.getenv("FLOWDOW_TEST_CHROMIUM"), reason="Requires Chromium and Playwright"
-)
+@pytest.mark.parametrize("engine", ["chromium", "firefox"])
 @pytest.mark.django_db(transaction=True)
-def test_offline_docx_drag_click_and_save(live_server, client, standard_user, settings, tmp_path):
+def test_offline_docx_drag_click_and_save(
+    live_server, client, standard_user, settings, tmp_path, engine
+):
+    flag = f"FLOWDOW_TEST_{engine.upper()}"
+    if not os.getenv(flag):
+        pytest.skip(f"Set {flag} to run the {engine} editor test")
     from playwright.sync_api import sync_playwright
 
     settings.MEDIA_ROOT = tmp_path
@@ -31,9 +34,10 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
             route.abort()
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(
-            executable_path=os.environ["FLOWDOW_TEST_CHROMIUM"], chromium_sandbox=True
-        )
+        if engine == "chromium":
+            browser = p.chromium.launch(executable_path=os.environ[flag], chromium_sandbox=True)
+        else:
+            browser = p.firefox.launch()
         page = browser.new_page(viewport={"width": 1440, "height": 900}, locale="ru-RU")
         page.context.route("**/*", local_only)
         cookie = settings.SESSION_COOKIE_NAME
@@ -42,12 +46,27 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
         )
         page.goto(base + reverse("templates_manager:editor"))
         page.locator("#save:enabled").wait_for()
-        canvas = page.frame(name="frameEditor").locator("#id_main_view").bounding_box()
+        frame = page.frame(name="frameEditor")
+
+        # Firefox may report a focused textarea while keys go to the parent body.
+        def check_focus() -> None:
+            assert page.evaluate(
+                "document.activeElement === document.querySelector('#canvas iframe')"
+            )
+            assert frame.evaluate("document.activeElement.id === 'area_id'")
+
+        check_focus()
+        canvas = frame.locator("#id_main_view").bounding_box()
         x = canvas["x"] + canvas["width"] / 2
         y = canvas["y"] + 106
-        page.mouse.click(x, y)
         page.keyboard.insert_text("Справка выдана ")
         page.keyboard.press("Enter")
+        # Reproduce the delayed SDK focus during startup without a timing race.
+        if engine == "firefox":
+            assert frame.evaluate("""() => {
+                document.getElementById("editor_sdk").focus();
+                return document.activeElement.id === "area_id";
+            }""")
         page.keyboard.insert_text("Группа ")
         # Import a table in another tab without reloading or losing the two lines.
         with page.context.expect_page() as popup:
@@ -72,10 +91,19 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
         page.mouse.move(x + 30, y, steps=20)
         page.mouse.move(x, y, steps=6)
         page.mouse.up()
+        check_focus()
+        page.keyboard.press("1")
         page.mouse.click(x, y + 38)
+        page.locator("#columns button").last.click()
+        check_focus()
+        page.keyboard.press("2")
         page.fill("#search", "груп")
+        page.keyboard.press("Enter")
+        check_focus()
+        page.keyboard.press("3")
         page.locator("#columns button").first.click()
-        # Typing immediately after click-inserting a variable must still go into the editor.
+        check_focus()
+        page.keyboard.type(" end")
         page.keyboard.insert_text(" конец")
         page.keyboard.press("Control+s")
         page.fill("#name", "Справка")
@@ -91,6 +119,6 @@ def test_offline_docx_drag_click_and_save(live_server, client, standard_user, se
     template = Template.objects.get()
     with template.file.open() as file:
         assert [paragraph.text for paragraph in Document(file).paragraphs] == [
-            "Справка выдана {{ ФИО }}",
-            "Группа {{ Группа }} конец",
+            "Справка выдана {{ ФИО }}1",
+            "Группа {{ Группа }}2{{ Группа }}3{{ Группа }} end конец",
         ]
