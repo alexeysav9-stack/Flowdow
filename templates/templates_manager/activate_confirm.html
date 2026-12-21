@@ -175,7 +175,7 @@
       <i class="bi bi-check-circle me-1" aria-hidden="true"></i>
       {% blocktrans with ver=template.version %}Опубликовать версию v{{ ver }}{% endblocktrans %}
     </button>
-    <a href="{{ next_url }}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
+    <a href="{{ cancel_url }}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
   </form>
 {% endif %}
 {% endblock %}

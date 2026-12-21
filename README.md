@@ -48,6 +48,23 @@ The dashboard's quick start guide suggests the next step. The [sample walkthroug
 
 For the next batch, click **Create Documents** in the sidebar and choose your saved rules. Selected rows stay checked as you search and move between pages.
 
+## Create DOCX templates in Flowdow
+
+Open **DOCX templates → Create template**, use the pencil next to a version, or start from a table. Write in the document, then drag a column or a system field into the text. Click to insert at the cursor, press Enter to insert the first search result, or use **Add** for custom fields. A table imported in a separate tab becomes available when you return.
+
+Press **Ctrl+S** to name the template and save a new version. Choose **Keep as draft** to finish it later. Replacing an active template requires confirmation. When a table is selected, review the suggested mappings after saving an active template with variables.
+
+This integration uses a pinned [community offline build](https://github.com/sweetwisdom/onlyoffice-web-local/tree/075da64d993c6dc5d4920902410a71bf9782d308) of the ONLYOFFICE document editor. DOCX conversion runs in the browser without a Document Server or internet access. Co-editing, macros and spelling are disabled. Some fonts have open substitutes, so review pagination before issuing documents.
+
+When building from source, run these commands once with Git and access to GitHub, then restart Flowdow.
+
+```sh
+python scripts/install_onlyoffice.py
+python manage.py collectstatic --noinput
+```
+
+For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). To run the opt-in browser test, install Playwright and set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable before running pytest.
+
 ## Validation and retries
 
 - Before generation, the wizard flags missing required values. If some rows are ready, you can exclude invalid rows or confirm a partial batch that lists errors in the report.

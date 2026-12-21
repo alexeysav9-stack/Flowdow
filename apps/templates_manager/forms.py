@@ -148,3 +148,28 @@ class GlobalTemplateUploadForm(TemplateUploadForm):
         state["data"]["document_type"] = str(self.data.get("document_type", ""))
         state["data"]["new_document_type_name"] = str(self.data.get("new_document_type_name", ""))
         return state
+
+
+class EditorSaveForm(GlobalTemplateUploadForm):
+    """An empty type selector creates a document type named after the template."""
+
+    data_source = forms.ModelChoiceField(queryset=None, required=False)
+
+    def __init__(self, *args, user, **kwargs):
+        from apps.templates_manager.editor_services import ready_tables
+
+        super().__init__(*args, **kwargs)
+        self.fields["name"].required = True
+        self.fields["status"].choices = [
+            (TemplateStatus.ACTIVE, _("Активен")),
+            (TemplateStatus.DRAFT, _("Черновик")),
+        ]
+        self.fields["data_source"].queryset = ready_tables(user)
+
+    def clean(self) -> dict[str, Any]:
+        if not self.cleaned_data.get("document_type"):
+            name = self.cleaned_data.get("name", "")
+            if len(name) > DocumentType._meta.get_field("name").max_length:
+                self.add_error("name", _("Для нового типа сократите название до 120 символов."))
+            self.cleaned_data["new_document_type_name"] = name
+        return super().clean()

@@ -27,6 +27,7 @@ from apps.core.permissions import (
 )
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig, MappingRule
+from apps.mapping.variables import column_fields
 from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template, TemplateStatus
 
@@ -723,11 +724,14 @@ class MappingService:
         sample_values = cls.get_column_samples(data_source)
         existing_rules = existing_config.get_rules_dict() if existing_config else {}
 
+        fields = column_fields(data_columns, set(system_vars))
         variable_rows = []
         for var in template_variables:
             is_sys = var in system_vars
             saved_rule = existing_rules.get(var)
-            suggested_col = cls._find_suggested_column(var, data_columns, is_system=is_sys)
+            suggested_col = fields.get(var) or cls._find_suggested_column(
+                var, data_columns, is_system=is_sys
+            )
             if saved_rule:
                 chosen_col = (
                     saved_rule.get("source_column", "")

@@ -262,6 +262,10 @@ USE_TZ = True
 STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = _resolve_path_setting("STATIC_ROOT", "staticfiles")
+ONLYOFFICE_API = "vendor/onlyoffice/web-apps/apps/api/documents/api.js"
+ONLYOFFICE_ENABLED = any(
+    (path / ONLYOFFICE_API).is_file() for path in [*STATICFILES_DIRS, STATIC_ROOT]
+)
 
 # Media files (Uploaded templates, data sources, generated documents)
 MEDIA_URL = "/media/"

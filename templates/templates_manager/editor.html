@@ -1,0 +1,138 @@
+{% load i18n static %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:'ru' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% trans "Редактор шаблона" %} — Flowdow</title>
+  <link rel="icon" href="{% static 'img/favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap/css/bootstrap.min.css' %}">
+  <link rel="stylesheet" href="{% static 'vendor/bootstrap-icons/bootstrap-icons.min.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/controls.css' %}">
+  <link rel="stylesheet" href="{% static 'css/template-editor.css' %}">
+</head>
+<body class="fd-editor">
+  <header class="editor-bar">
+    <a class="editor-back" href="{% url 'templates_manager:list' %}" aria-label="{% trans 'К шаблонам' %}" title="{% trans 'К шаблонам' %}">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <img width="104" src="{% static 'img/flowdow.svg' %}" alt="Flowdow">
+    </a>
+    <div class="editor-title">
+      <i class="bi bi-file-earmark-word text-primary" aria-hidden="true"></i>
+      <h1>{{ original.name|default:_("Новый шаблон") }}</h1>
+      {% if original %}<span class="editor-version">{% blocktrans with version=original.version %}На основе v{{ version }}{% endblocktrans %}</span>{% endif %}
+    </div>
+    <button id="toggle-fields" class="btn btn-outline-secondary" aria-expanded="true" aria-controls="fields" aria-label="{% trans 'Переменные' %}">
+      <i class="bi bi-braces" aria-hidden="true"></i> <span>{% trans "Переменные" %}</span>
+    </button>
+    <button class="btn btn-primary" id="save" title="{% trans 'Сохранить шаблон' %} (Ctrl+S)" disabled>
+      <i class="bi bi-floppy" aria-hidden="true"></i> {% trans "Сохранить" %}
+    </button>
+  </header>
+  <main class="editor-workspace">
+    <div class="editor-canvas" id="canvas" data-document="{% if original %}{% url 'templates_manager:download' original.pk %}{% else %}{% url 'templates_manager:blank' %}{% endif %}">
+      <div id="office"></div>
+      <div id="loading" role="status">
+        <span class="spinner-border text-primary" aria-hidden="true"></span>
+        <span>{% trans "Открываем ONLYOFFICE…" %}</span>
+      </div>
+      <div id="unavailable" role="alert" hidden>
+        <h2>{% trans "Не удалось открыть ONLYOFFICE" %}</h2>
+        <p>{% trans "Обновите страницу или попросите администратора проверить установку редактора." %}</p>
+        <a href="{% url 'templates_manager:upload' %}" class="btn btn-outline-primary">{% trans "Загрузить шаблон" %}</a>
+      </div>
+    </div>
+    <aside id="fields" aria-labelledby="fields-title">
+      <div class="field-top">
+        <div class="d-flex align-items-center justify-content-between gap-2">
+          <h2 id="fields-title">{% trans "Переменные" %}</h2>
+          <button type="button" id="add-field" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-plus-lg" aria-hidden="true"></i> {% trans "Добавить" %}
+          </button>
+        </div>
+        <p>{% trans "Перетащите поле в текст или нажмите, чтобы вставить его в позицию курсора." %}</p>
+        <div class="field-heading d-flex align-items-center justify-content-between">
+          <label for="source">{% trans "Таблица" %}</label>
+          <a id="import" href="{% url 'data_sources:upload' %}" data-url="{% url 'templates_manager:tables' %}" target="_blank" rel="noopener">{% trans "Загрузить таблицу" %} ↗</a>
+        </div>
+        <select id="source" name="data_source" form="save-form" class="form-select">
+          {% for table in tables %}
+            <option value="{{ table.pk }}" data-url="{% url 'templates_manager:fields' table.pk %}" {% if table_id == table.pk|stringformat:"s" %}selected{% endif %}>{{ table.name }}</option>
+          {% endfor %}
+          <option value="">{% trans "Без таблицы" %}</option>
+        </select>
+        <div class="field-search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input id="search" type="search" class="form-control" placeholder="{% trans 'Поиск переменной' %}" aria-label="{% trans 'Поиск переменной' %}">
+        </div>
+        <p role="status" id="feedback" class="text-danger" hidden></p>
+      </div>
+      <div id="field-list">
+        <section id="custom" hidden><h3>{% trans "Мои переменные" %}</h3></section>
+        <section id="columns" hidden><h3>{% trans "Столбцы таблицы" %}</h3></section>
+        <section id="existing" hidden><h3>{% trans "В шаблоне" %}</h3></section>
+        <section id="system" hidden><h3>{% trans "Системные" %}</h3></section>
+        <p id="empty" hidden>{% trans "Совпадений нет. Можно добавить свою переменную." %}</p>
+      </div>
+      {% if onlyoffice_enabled %}
+        <a class="editor-credits" href="{% get_static_prefix %}vendor/onlyoffice/licenses/NOTICE.txt" target="_blank" rel="noopener">{% trans "ONLYOFFICE · Лицензии и исходный код" %}</a>
+      {% endif %}
+      <div class="visually-hidden" id="announcer" aria-live="polite"></div>
+    </aside>
+  </main>
+  <dialog id="new-field">
+    <form id="field-form" action="{% url 'templates_manager:field_name' %}">
+      {% csrf_token %}
+      <h2>{% trans "Новая переменная" %}</h2>
+      <label for="field-label">{% trans "Название поля" %}</label>
+      <input class="form-control" id="field-label" name="label" required maxlength="150" placeholder="{% trans 'Например, Номер договора' %}" autofocus>
+      <p>{% trans "Flowdow заменит пробелы на подчёркивания. Столбец можно будет выбрать при настройке заполнения." %}</p>
+      <p role="alert" class="text-danger" hidden></p>
+      <footer>
+        <button class="btn btn-outline-secondary" type="button" data-cancel>{% trans "Отмена" %}</button>
+        <button class="btn btn-primary">{% trans "Добавить" %}</button>
+      </footer>
+    </form>
+  </dialog>
+  <dialog id="save-dialog">
+    <form id="save-form" method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <h2>{% trans "Сохранить шаблон" %}</h2>
+      <label for="name">{% trans "Название шаблона" %}</label>
+      <input class="form-control" name="name" id="name" value="{{ original.name }}" placeholder="{% trans 'Например, Справка с места работы' %}" required maxlength="200" autofocus>
+      {% if doc_types %}
+        <label for="doc-type">{% trans "Тип документа" %}</label>
+        <select class="form-select" name="document_type" id="doc-type">
+          <option value="">{% trans "Создать по названию шаблона" %}</option>
+          {% for item in doc_types %}
+            <option value="{{ item.pk }}" {% if item.pk|stringformat:"s" == doc_type_id %}selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      {% endif %}
+      <p>{% trans "Изменения сохранятся в новой версии. Перед заменой активной версии Flowdow запросит подтверждение." %}</p>
+      <label class="form-check d-flex align-items-center gap-2">
+        <input class="form-check-input mt-0" type="checkbox" id="draft"> {% trans "Оставить в черновиках" %}
+      </label>
+      <p role="alert" class="text-danger" hidden></p>
+      <footer>
+        <button class="btn btn-outline-secondary" type="button" data-cancel>{% trans "Отмена" %}</button>
+        <button class="btn btn-primary" id="confirm-save">{% trans "Сохранить" %}</button>
+      </footer>
+    </form>
+  </dialog>
+  <div id="labels" hidden
+       data-failed="{% trans 'Не удалось сохранить. Проверьте подключение и повторите попытку.' %}"
+       data-unavailable="{% trans 'Не удалось получить поля таблицы. Выберите её ещё раз.' %}"
+       data-inserted="{% trans 'Вставлено' %}"
+       data-insert-error="{% trans 'Поставьте курсор в документ и нажмите на переменную.' %}"
+       data-duplicate="{% trans 'Такая переменная уже есть в списке.' %}"
+       data-saving="{% trans 'Сохраняем…' %}"
+       data-save="{% trans 'Сохранить' %}"></div>
+  {{ system_fields|json_script:"system-fields" }}
+  {{ template_fields|json_script:"template-fields" }}
+  {% if onlyoffice_enabled %}<script src="{% static onlyoffice_api %}" defer></script>{% endif %}
+  <script src="{% static 'js/onlyoffice.js' %}" defer></script>
+  <script src="{% static 'js/template-editor.js' %}" defer></script>
+</body>
+</html>

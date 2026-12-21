@@ -240,6 +240,9 @@ class TemplateActivateView(LoginRequiredMixin, DocumentManagementPermissionMixin
                 "template": template,
                 "impact": impact,
                 "next_url": next_url,
+                "cancel_url": reverse("documents:detail", args=[template.document_type_id])
+                if next_url.startswith(reverse("mapping:create") + "?")
+                else next_url,
                 "is_activated_view": is_activated_view,
             },
         )

@@ -37,6 +37,12 @@
       {% endif %}
     {% endif %}
     {% if user_permissions.can_manage_documents %}
+      {% if onlyoffice_enabled %}
+        <a href="{% url 'templates_manager:editor' %}?doc_type={{ doc_type.pk }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+          <i class="bi bi-file-earmark-plus" aria-hidden="true"></i>
+          <span>{% trans "Создать шаблон" %}</span>
+        </a>
+      {% endif %}
       <button type="button" class="btn {% if active_template %}btn-outline-secondary{% else %}btn-primary{% endif %} d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
         <i class="bi bi-upload" aria-hidden="true"></i>
         <span>{% trans "Загрузить новый шаблон" %}</span>
@@ -147,6 +153,7 @@
             <td class="text-muted small text-nowrap">{{ tpl.created_at|date:"d.m.Y H:i" }}</td>
             <td class="text-end">
               <div class="fd-actions-row">
+                {% include "templates_manager/edit_link.html" with item=tpl %}
                 {% if user_permissions.can_download_templates %}
                   <a href="{% url 'templates_manager:download' tpl.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Скачать DOCX' %}" aria-label="{% trans 'Скачать DOCX' %} v{{ tpl.version }}">
                     <i class="bi bi-download" aria-hidden="true"></i>

@@ -4630,3 +4630,189 @@ msgstr "Table rows"
 
 msgid "Поиск и фильтры"
 msgstr "Search and filters"
+
+#: templates/templates_manager/editor.html
+msgid "Редактор шаблона"
+msgstr "Template editor"
+
+#: templates/templates_manager/editor.html
+msgid "К шаблонам"
+msgstr "Back to templates"
+
+#: templates/templates_manager/editor.html
+msgid "Новый шаблон"
+msgstr "New template"
+
+#: templates/templates_manager/editor.html
+msgid "Переменные"
+msgstr "Variables"
+
+#: templates/templates_manager/editor.html
+msgid "Сохранить шаблон"
+msgstr "Save template"
+
+#: templates/templates_manager/editor.html
+msgid "Сохранить"
+msgstr "Save"
+
+#: templates/templates_manager/editor.html
+msgid "Открываем ONLYOFFICE…"
+msgstr "Opening ONLYOFFICE…"
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось открыть ONLYOFFICE"
+msgstr "Could not open ONLYOFFICE"
+
+#: templates/templates_manager/editor.html
+msgid "Обновите страницу или попросите администратора проверить установку редактора."
+msgstr "Refresh the page or ask your administrator to check the editor installation."
+
+#: templates/templates_manager/editor.html
+msgid "Добавить"
+msgstr "Add"
+
+#: templates/templates_manager/editor.html
+msgid "Перетащите поле в текст или нажмите, чтобы вставить его в позицию курсора."
+msgstr "Drag a field into the document or click to insert it at the cursor."
+
+#: templates/templates_manager/editor.html
+msgid "Без таблицы"
+msgstr "No table"
+
+#: templates/templates_manager/editor.html
+msgid "Поиск переменной"
+msgstr "Search variables"
+
+#: templates/templates_manager/editor.html
+msgid "Мои переменные"
+msgstr "My variables"
+
+#: templates/templates_manager/editor.html
+msgid "Столбцы таблицы"
+msgstr "Table columns"
+
+#: templates/templates_manager/editor.html
+msgid "В шаблоне"
+msgstr "In this template"
+
+#: templates/templates_manager/editor.html
+msgid "Системные"
+msgstr "System"
+
+#: templates/templates_manager/editor.html
+msgid "Совпадений нет. Можно добавить свою переменную."
+msgstr "No matches. You can add your own variable."
+
+#: templates/templates_manager/editor.html
+msgid "ONLYOFFICE · Лицензии и исходный код"
+msgstr "ONLYOFFICE · Licenses and source code"
+
+#: templates/templates_manager/editor.html
+msgid "Новая переменная"
+msgstr "New variable"
+
+#: templates/templates_manager/editor.html
+msgid "Название поля"
+msgstr "Field name"
+
+#: templates/templates_manager/editor.html
+msgid "Например, Номер договора"
+msgstr "For example, Contract number"
+
+#: templates/templates_manager/editor.html
+msgid "Flowdow заменит пробелы на подчёркивания. Столбец можно будет выбрать при настройке заполнения."
+msgstr "Flowdow replaces spaces with underscores. You can choose a column when you set up field mapping."
+
+#: templates/templates_manager/editor.html
+msgid "Например, Справка с места работы"
+msgstr "For example, Employment certificate"
+
+#: templates/templates_manager/editor.html
+msgid "Создать по названию шаблона"
+msgstr "Create from template name"
+
+#: templates/templates_manager/editor.html
+msgid "Изменения сохранятся в новой версии. Перед заменой активной версии Flowdow запросит подтверждение."
+msgstr "Your changes will be saved as a new version. Flowdow will ask before replacing the active version."
+
+#: templates/templates_manager/editor.html
+msgid "Оставить в черновиках"
+msgstr "Keep as draft"
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось сохранить. Проверьте подключение и повторите попытку."
+msgstr "Could not save. Check your connection and try again."
+
+#: templates/templates_manager/editor.html
+msgid "Не удалось получить поля таблицы. Выберите её ещё раз."
+msgstr "Could not load the columns. Select the table again."
+
+#: templates/templates_manager/editor.html
+msgid "Вставлено"
+msgstr "Inserted"
+
+#: templates/templates_manager/editor.html
+msgid "Поставьте курсор в документ и нажмите на переменную."
+msgstr "Place the cursor in the document and click a variable."
+
+#: templates/templates_manager/editor.html
+msgid "Такая переменная уже есть в списке."
+msgstr "This variable is already in the list."
+
+#: templates/templates_manager/editor.html
+msgid "Сохраняем…"
+msgstr "Saving…"
+
+#: templates/templates_manager/editor.html
+msgid "Создать шаблон"
+msgstr "Create template"
+
+#: templates/templates_manager/editor.html
+#, python-format
+msgid "На основе v%(version)s"
+msgstr "Based on v%(version)s"
+
+#: templates/templates_manager/edit_link.html
+msgid "Изменить в ONLYOFFICE"
+msgstr "Edit in ONLYOFFICE"
+
+#: apps/templates_manager/editor_services.py
+msgid "Дата документа"
+msgstr "Document date"
+
+#: apps/templates_manager/editor_services.py
+msgid "Дата в формате ISO"
+msgstr "ISO date"
+
+#: apps/templates_manager/editor_services.py
+msgid "Дата и время в формате ISO"
+msgstr "ISO date and time"
+
+#: apps/templates_manager/editor_services.py
+msgid "Месяц"
+msgstr "Month"
+
+#: apps/templates_manager/editor_services.py
+msgid "День месяца"
+msgstr "Day of month"
+
+#: apps/templates_manager/editor_services.py
+msgid "Название приложения"
+msgstr "Application name"
+
+#: apps/templates_manager/editor_views.py
+msgid "Название уже занято. Выберите тип из списка."
+msgstr "This name is taken. Select a document type from the list."
+
+#: apps/templates_manager/editor_views.py
+#, python-format
+msgid "Сохранён шаблон «%(name)s» v%(version)s. Найдено переменных: %(count)s."
+msgstr "Saved “%(name)s” v%(version)s. Variables found: %(count)s."
+
+#: apps/templates_manager/editor_views.py
+msgid "Введите название длиной до 150 символов."
+msgstr "Enter a name of up to 150 characters."
+
+#: apps/templates_manager/forms.py
+msgid "Для нового типа сократите название до 120 символов."
+msgstr "For a new document type, shorten the name to 120 characters or fewer."
