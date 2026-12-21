@@ -7,7 +7,12 @@
 <div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">{% trans "Пользователи и роли" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Управление учётными записями сотрудников и уровнем доступа в организации." %}</p>
+    <div class="fd-info-line fd-user-summary mt-2">
+      <span>{% trans "Всего пользователей" %}<strong>{{ summary.total }}</strong></span>
+      <span>{% trans "Активных" %}<strong>{{ summary.active }}</strong></span>
+      <span>{% trans "Администраторов" %}<strong>{{ summary.admins }}</strong></span>
+      <span>{% trans "Заблокированных" %}<strong>{{ summary.inactive }}</strong></span>
+    </div>
   </div>
   <div class="fd-page-actions">
     <a href="{% url 'accounts:user_create' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
@@ -17,62 +22,15 @@
   </div>
 </div>
 
-<div class="row g-3 mb-4">
-  <div class="col-12 col-sm-6 col-xl-3">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-primary-subtle text-primary-emphasis">
-        <i class="bi bi-people" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">{{ summary.total }}</div>
-        <div class="fd-stat-label">{% trans "Всего пользователей" %}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-sm-6 col-xl-3">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-success-subtle text-success-emphasis">
-        <i class="bi bi-person-check" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">{{ summary.active }}</div>
-        <div class="fd-stat-label">{% trans "Активных" %}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-sm-6 col-xl-3">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
-        <i class="bi bi-shield-lock" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">{{ summary.admins }}</div>
-        <div class="fd-stat-label">{% trans "Администраторов" %}</div>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-sm-6 col-xl-3">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-secondary-subtle text-secondary-emphasis">
-        <i class="bi bi-person-slash" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">{{ summary.inactive }}</div>
-        <div class="fd-stat-label">{% trans "Заблокированных" %}</div>
-      </div>
-    </div>
-  </div>
-</div>
-
-<div class="fd-card mb-4">
-  <div class="p-3">
+<div class="fd-card fd-catalog">
+  <div class="fd-filters">
     <search>
       <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-5">
+        <div class="col-sm-12 col-xl-4">
           <label for="userSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск" %}</label>
           <input id="userSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Логин, ФИО, email или должность...' %}">
         </div>
-        <div class="col-md-3">
+        <div class="col-12 col-sm-6 col-xl-3">
           <label for="userFilterRole" class="form-label small fw-semibold text-muted mb-1">{% trans "Роль" %}</label>
           <select id="userFilterRole" name="role" class="form-select form-select-sm">
             <option value="">{% trans "Все роли" %}</option>
@@ -81,7 +39,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-12 col-sm-6 col-xl-3">
           <label for="userFilterStatus" class="form-label small fw-semibold text-muted mb-1">{% trans "Статус" %}</label>
           <select id="userFilterStatus" name="status" class="form-select form-select-sm">
             <option value="">{% trans "Все" %}</option>
@@ -89,8 +47,8 @@
             <option value="inactive" {% if selected_status == 'inactive' %}selected{% endif %}>{% trans "Заблокированные" %}</option>
           </select>
         </div>
-        <div class="col-md-2 d-flex gap-2">
-          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+        <div class="col-12 col-xl-2 d-flex gap-2">
+          <button type="submit" class="btn btn-outline-secondary btn-sm flex-grow-1">
             <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
           </button>
           {% if search_query or selected_role or selected_status %}
@@ -102,18 +60,16 @@
       </form>
     </search>
   </div>
-</div>
-
-<div class="fd-card">
-  <div class="fd-card-header">
-    <h2 class="fd-card-title">
-      <i class="bi bi-people text-primary" aria-hidden="true"></i>
-      <span>{% trans "Учётные записи сотрудников" %}</span>
-    </h2>
-    <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
-  </div>
-
-  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Учётные записи сотрудников' %}">
+  {% if search_query or selected_role or selected_status %}
+    <div class="fd-card-header">
+      <h2 class="fd-card-title">
+        <i class="bi bi-people text-primary" aria-hidden="true"></i>
+        <span>{% trans "Учётные записи сотрудников" %}</span>
+      </h2>
+      <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
+    </div>
+  {% endif %}
+  <div class="fd-table-scroll" data-responsive-table tabindex="0" role="region" aria-label="{% trans 'Учётные записи сотрудников' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>

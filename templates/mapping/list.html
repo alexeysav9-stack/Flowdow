@@ -7,7 +7,6 @@
 <div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">{% trans "Правила заполнения" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Связывание переменных DOCX-шаблонов с колонками таблиц и значениями по умолчанию." %}</p>
   </div>
   {% if user_permissions.can_manage_mappings %}
     <div class="fd-page-actions">
@@ -19,10 +18,10 @@
   {% endif %}
 </div>
 
-<div class="fd-card mb-3">
-  <div class="p-3">
+<div class="fd-card fd-catalog">
+  <div class="fd-filters">
     <search>
-      <form method="get" class="row g-2 align-items-end">
+      <form method="get" class="fd-search-bar">
         <div class="col-md-6">
           <label for="mappingSearchQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск правил" %}</label>
           <input id="mappingSearchQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название правил, шаблон или таблица...' %}">
@@ -36,7 +35,7 @@
           </select>
         </div>
         <div class="col-md-3 d-flex gap-2">
-          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+          <button type="submit" class="btn btn-outline-secondary btn-sm flex-grow-1">
             <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
           </button>
           {% if search_query or selected_status %}
@@ -48,9 +47,6 @@
       </form>
     </search>
   </div>
-</div>
-
-<div class="fd-card">
   <div class="fd-card-header">
     <h2 class="fd-card-title">
       <i class="bi bi-diagram-3 text-primary" aria-hidden="true"></i>
@@ -59,7 +55,7 @@
     <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
   </div>
 
-  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Схемы сопоставления полей' %}">
+  <div class="fd-table-scroll" data-responsive-table tabindex="0" role="region" aria-label="{% trans 'Схемы сопоставления полей' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>

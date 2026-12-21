@@ -6,7 +6,7 @@
 {% block content %}
 <nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
   <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'templates_manager:list' %}" class="text-decoration-none">{% trans "DOCX Шаблоны" %}</a></li>
+    <li class="breadcrumb-item"><a href="{% url 'templates_manager:list' %}" class="text-decoration-none">{% trans "Шаблоны DOCX" %}</a></li>
     <li class="breadcrumb-item active" aria-current="page">{% trans "Загрузить шаблон" %}</li>
   </ol>
 </nav>
@@ -18,15 +18,9 @@
   </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-lg-8">
+<div class="row g-4 fd-upload-layout">
+  <div class="col-xl-8">
     <div class="fd-card">
-      <div class="fd-card-header">
-        <h2 class="fd-card-title">
-          <i class="bi bi-cloud-arrow-up text-primary" aria-hidden="true"></i>
-          <span>{% trans "Загрузить DOCX-шаблон" %}</span>
-        </h2>
-      </div>
       <div class="p-4">
         <form method="post" enctype="multipart/form-data" novalidate>
           {% csrf_token %}
@@ -49,7 +43,7 @@
                 <span>{% trans "Перетащите .docx сюда или выберите с компьютера (до 10 МБ)" %}</span>
               </div>
               {{ form.file }}
-              <div class="fd-dropzone-meta d-none"></div>
+              <div class="fd-dropzone-meta d-none" role="status"></div>
             </div>
             {% if form.file.errors %}
               <div class="text-danger small mt-1">{{ form.file.errors|first }}</div>
@@ -57,25 +51,32 @@
           </div>
 
           <div class="row g-3 mb-3">
-            <div class="col-md-6">
-              <label for="{{ form.document_type.id_for_label }}" class="form-label fw-semibold">
-                {{ form.document_type.label }}
-              </label>
-              {{ form.document_type }}
-              {% if form.document_type.errors %}
-                <div class="text-danger small mt-1">{{ form.document_type.errors|first }}</div>
+            {% with has_types=form.document_type.field.queryset.exists %}
+              {% if has_types or form.document_type.errors %}
+                <div class="col-md-6">
+                  <label for="{{ form.document_type.id_for_label }}" class="form-label fw-semibold">
+                    {{ form.document_type.label }}
+                  </label>
+                  {{ form.document_type }}
+                  {% if form.document_type.errors %}
+                    <div class="text-danger small mt-1">{{ form.document_type.errors|first }}</div>
+                  {% endif %}
+                </div>
               {% endif %}
-            </div>
-            <div class="col-md-6">
-              <label for="{{ form.new_document_type_name.id_for_label }}" class="form-label fw-semibold">
-                {{ form.new_document_type_name.label }}
-              </label>
-              {{ form.new_document_type_name }}
-              {% if form.new_document_type_name.errors %}
-                <div class="text-danger small mt-1">{{ form.new_document_type_name.errors|first }}</div>
-              {% endif %}
-              <div class="form-text text-muted small">{% trans "Заполните это поле, если нужного типа документа ещё нет в списке выше." %}</div>
-            </div>
+              <div class="col">
+                <label for="{{ form.new_document_type_name.id_for_label }}" class="form-label fw-semibold">
+                  {% if has_types or form.document_type.errors %}
+                    {{ form.new_document_type_name.label }}
+                  {% else %}
+                    {{ form.document_type.label }} <span class="text-danger">*</span>
+                  {% endif %}
+                </label>
+                {{ form.new_document_type_name }}
+                {% if form.new_document_type_name.errors %}
+                  <div class="text-danger small mt-1">{{ form.new_document_type_name.errors|first }}</div>
+                {% endif %}
+              </div>
+            {% endwith %}
           </div>
 
           <div class="row g-3 mb-3">
@@ -93,15 +94,20 @@
                 {% trans "Статус" %}
               </label>
               {{ form.status }}
+              {% for error in form.status.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
             </div>
           </div>
 
-          <div class="mb-4">
-            <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold">
+          <details class="mb-4 fd-optional"{% if form.description.value or form.description.errors %} open{% endif %}>
+            <summary>
+              {% trans "Комментарий к версии" %}
+            </summary>
+            <label for="{{ form.description.id_for_label }}" class="visually-hidden">
               {% trans "Комментарий к версии" %}
             </label>
             {{ form.description }}
-          </div>
+            {% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </details>
 
           <div class="d-flex flex-wrap gap-2 pt-3 border-top">
             <button type="submit" class="btn btn-primary px-4">
@@ -114,8 +120,8 @@
     </div>
   </div>
 
-  <div class="col-lg-4">
-    <div class="fd-card p-4 bg-light bg-opacity-50">
+  <div class="col-xl-4">
+    <div class="fd-card p-4">
       <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
         <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
         <span>{% trans "Поддерживаемый синтаксис" %}</span>

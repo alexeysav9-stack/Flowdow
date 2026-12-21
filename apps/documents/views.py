@@ -10,7 +10,6 @@ from django.views import View
 
 from apps.core.pagination import paginate_queryset
 from apps.documents.forms import DocumentTypeForm
-from apps.documents.models import DocumentType
 from apps.documents.services import DocumentManagementPermissionMixin, DocumentTypeService
 from apps.templates_manager.forms import TemplateUploadForm
 
@@ -86,7 +85,7 @@ class DocumentTypeDetailView(LoginRequiredMixin, View):
     """Detailed view of a DocumentType with its versioned templates history."""
 
     def get(self, request: HttpRequest, pk: int) -> HttpResponse:
-        doc_type = get_object_or_404(DocumentType, pk=pk)
+        doc_type = get_object_or_404(DocumentTypeService.detail_queryset(request.user), pk=pk)
         templates_qs = doc_type.templates.all().order_by("-version")
         page_obj = paginate_queryset(
             templates_qs,

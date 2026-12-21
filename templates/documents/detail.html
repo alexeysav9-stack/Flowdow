@@ -24,60 +24,24 @@
   </div>
   <div class="fd-page-actions">
     {% if active_template and user_permissions.can_manage_mappings %}
-      <a href="{% url 'mapping:create' %}?template_id={{ active_template.pk }}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
+      {% if not doc_type.has_ready_table and user_permissions.can_manage_data_sources %}
+      <a href="{% url 'data_sources:upload' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
+        <i class="bi bi-table" aria-hidden="true"></i>
+        <span>{% trans "Загрузить таблицу" %}</span>
+      </a>
+      {% else %}
+      <a href="{% url 'mapping:create' %}?template_id={{ active_template.pk }}" class="btn btn-primary d-inline-flex align-items-center gap-2">
         <i class="bi bi-diagram-3" aria-hidden="true"></i>
         <span>{% trans "Связать поля" %}</span>
       </a>
+      {% endif %}
     {% endif %}
     {% if user_permissions.can_manage_documents %}
-      <button type="button" class="btn btn-primary d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
-        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+      <button type="button" class="btn {% if active_template %}btn-outline-secondary{% else %}btn-primary{% endif %} d-inline-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#uploadTemplateModal">
+        <i class="bi bi-upload" aria-hidden="true"></i>
         <span>{% trans "Загрузить новый шаблон" %}</span>
       </button>
     {% endif %}
-  </div>
-</div>
-
-<!-- Summary Metrics Cards -->
-<div class="row g-3 mb-4">
-  <div class="col-sm-6 col-md-4">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-success-subtle text-success-emphasis">
-        <i class="bi bi-check-circle" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">
-          {% if active_template %}v{{ active_template.version }}{% else %}—{% endif %}
-        </div>
-        <div class="fd-stat-label">{% trans "Активная версия" %}</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-6 col-md-4">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-primary-subtle text-primary-emphasis">
-        <i class="bi bi-layers" aria-hidden="true"></i>
-      </div>
-      <div>
-        <div class="fd-stat-number">{{ total_templates }}</div>
-        <div class="fd-stat-label">{% trans "Всего версий" %}</div>
-      </div>
-    </div>
-  </div>
-
-  <div class="col-sm-12 col-md-4">
-    <div class="fd-stat-card d-flex align-items-center gap-3">
-      <div class="fd-stat-icon bg-info-subtle text-info-emphasis">
-        <i class="bi bi-code-slash" aria-hidden="true"></i>
-      </div>
-      <div class="overflow-hidden">
-        <div class="fd-stat-number">
-          {% if active_template %}{{ active_template.detected_variables|length }}{% else %}0{% endif %}
-        </div>
-        <div class="fd-stat-label">{% trans "Переменных в активном шаблоне" %}</div>
-      </div>
-    </div>
   </div>
 </div>
 
@@ -121,7 +85,7 @@
     <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ total_templates }}</span>
   </div>
 
-  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'История версий шаблона' %}">
+  <div class="fd-table-scroll" data-responsive-table tabindex="0" role="region" aria-label="{% trans 'История версий шаблона' %}">
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
@@ -238,7 +202,7 @@
       <div class="modal-content border-0 shadow">
         <div class="modal-header">
           <h2 class="modal-title h5 fw-bold" id="uploadTemplateModalLabel">
-            <i class="bi bi-cloud-arrow-up text-primary me-2" aria-hidden="true"></i>{% trans "Загрузка нового DOCX-шаблона" %}
+            <i class="bi bi-upload text-primary me-2" aria-hidden="true"></i>{% trans "Загрузка нового DOCX-шаблона" %}
           </h2>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'Закрыть' %}"></button>
         </div>

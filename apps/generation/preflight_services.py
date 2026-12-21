@@ -154,6 +154,11 @@ def format_record_identifier_display(
 ) -> tuple[str, bool]:
     """Normalizes fallback 'Row #N' into a single localized row number without duplication."""
     raw = (raw_identifier or "").strip()
+    # The table already shows a localized row badge next to the first cell.
+    if row_number is not None:
+        named = re.fullmatch(rf"Row #{row_number} \((.+)\)", raw, re.DOTALL)
+        if named and named.group(1).strip():
+            return named.group(1), True
     fallback_match = re.fullmatch(r"Row #(\d+)", raw)
     if not raw or fallback_match:
         effective_row = row_number or (int(fallback_match.group(1)) if fallback_match else 0)

@@ -7,7 +7,6 @@
 <div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">{% trans "Журнал аудита" %}</h1>
-    <p class="fd-page-subtitle">{% trans "История событий безопасности, изменений настроек, пользователей и операций с документами." %}</p>
   </div>
   <div class="fd-page-actions">
     <a href="{% url 'audit:export' %}{% if export_query %}?{{ export_query }}{% endif %}" class="btn btn-outline-primary d-inline-flex align-items-center gap-2">
@@ -17,15 +16,16 @@
   </div>
 </div>
 
-<div class="fd-card mb-4">
-  <div class="p-3">
+<details class="fd-card fd-optional mb-3 p-3"{% if filters.search or filters.action or filters.resource_type or filters.actor_id or filters.date_from or filters.date_to or filter_form.errors %} open{% endif %}>
+  <summary>{% trans "Поиск и фильтры" %}</summary>
+  <div>
     <search>
       <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-3">
+        <div class="col-md-6 col-xl-4">
           <label for="{{ filter_form.q.id_for_label }}" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск" %}</label>
           {{ filter_form.q }}
         </div>
-        <div class="col-md-2">
+        <div class="col-md-6 col-xl-4">
           <label for="auditFilterAction" class="form-label small fw-semibold text-muted mb-1">{% trans "Действие" %}</label>
           <select id="auditFilterAction" name="action" class="form-select form-select-sm">
             <option value="">{% trans "Все действия" %}</option>
@@ -34,7 +34,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-md-6 col-xl-4">
           <label for="auditFilterResource" class="form-label small fw-semibold text-muted mb-1">{% trans "Объект" %}</label>
           <select id="auditFilterResource" name="resource_type" class="form-select form-select-sm">
             <option value="">{% trans "Все объекты" %}</option>
@@ -43,7 +43,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-2">
+        <div class="col-md-6 col-xl-4">
           <label for="auditFilterActor" class="form-label small fw-semibold text-muted mb-1">{% trans "Участник" %}</label>
           <select id="auditFilterActor" name="actor" class="form-select form-select-sm">
             <option value="">{% trans "Все" %}</option>
@@ -55,7 +55,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-3">
+        <div class="col-md-8 col-xl-5">
           <div class="row g-2">
             <div class="col-12 col-sm-6">
               <label for="{{ filter_form.date_from.id_for_label }}" class="form-label small fw-semibold text-muted mb-1">{% trans "С даты" %}</label>
@@ -67,7 +67,7 @@
             </div>
           </div>
         </div>
-        <div class="col-12 d-flex justify-content-end gap-2 mt-2">
+        <div class="col-md-4 col-xl-3 d-flex flex-wrap justify-content-end gap-2 mt-2">
           {% if filters.search or filters.action or filters.resource_type or filters.actor_id or filters.date_from or filters.date_to %}
             <a href="{% url 'audit:list' %}" class="btn btn-outline-secondary btn-sm">
               <i class="bi bi-x-lg me-1" aria-hidden="true"></i>{% trans "Сбросить" %}
@@ -80,7 +80,7 @@
       </form>
     </search>
   </div>
-</div>
+</details>
 
 <div class="fd-card">
   <div class="fd-card-header">
@@ -91,7 +91,7 @@
     <span class="badge bg-light text-dark border fd-num">{{ page_obj.paginator.count }} {% trans "событий" %}</span>
   </div>
 
-  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Записи журнала аудита' %}">
+  <div class="fd-table-scroll" data-responsive-table tabindex="0" role="region" aria-label="{% trans 'Записи журнала аудита' %}">
     <table class="table table-hover align-middle mb-0 small">
       <thead>
         <tr>

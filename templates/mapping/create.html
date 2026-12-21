@@ -16,7 +16,7 @@
   </ol>
 </nav>
 
-<div class="fd-page-header mb-2">
+<div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">
       {% if is_edit %}{% trans "Редактирование правил заполнения" %}{% else %}{% trans "Связать поля шаблона с таблицей" %}{% endif %}
@@ -41,7 +41,7 @@
   data-label-variables="{% trans 'переменных' %}"
   data-label-system="{% trans 'Системная' %}"
   data-label-system-title="{% trans 'Системная переменная — вычисляется автоматически' %}"
-  data-label-unmapped="{% trans '— Не привязано (по умолчанию / системное) —' %}"
+  data-label-unmapped="{% trans 'Не привязано' %}"
   data-label-default-placeholder="{% trans 'По умолчанию...' %}"
   data-label-load-error="{% trans 'Не удалось обновить список переменных.' %}"
   data-label-sample-prefix="{% trans 'Пример:' %}"
@@ -87,41 +87,40 @@
     </div>
   {% endif %}
 
-  <div class="row g-3 mb-2 align-items-start">
+  <div class="row g-3 mb-3 align-items-start">
     <!-- Main Configuration Column -->
-    <div class="col-lg-8">
+    <div class="col-12">
       <div class="fd-card mb-0">
-        <div class="fd-card-header py-2">
-          <h2 class="fd-card-title">
-            <i class="bi bi-gear-fill text-primary" aria-hidden="true"></i>
-            <span>{% trans "Основные параметры конфигурации" %}</span>
-          </h2>
-        </div>
-        <div class="px-3 py-2">
-          <div class="row g-2 mb-2">
-            <div class="col-md-6">
+        <div class="p-3">
+          <div class="row g-3 mb-3">
+            <div class="col-md-6 col-xl-4">
               <label for="{{ form.template.id_for_label }}" class="form-label small fw-semibold mb-1">
                 {{ form.template.label }} <span class="text-danger">*</span>
               </label>
               {{ form.template }}
               {% field_errors form.template %}
+              {% if not form.template.field.queryset.exists and user_permissions.can_manage_documents %}
+                <a class="d-inline-block mt-2 small" href="{% url 'templates_manager:upload' %}">{% trans "Загрузить шаблон" %}</a>
+              {% endif %}
             </div>
 
-            <div class="col-md-6">
+            <div class="col-md-6 col-xl-4">
               <label for="{{ form.data_source.id_for_label }}" class="form-label small fw-semibold mb-1">
-                {{ form.data_source.label }} <span class="text-danger">*</span>
+                {% trans "Таблица" %} <span class="text-danger">*</span>
               </label>
               {{ form.data_source }}
               {% field_errors form.data_source %}
+              {% if not form.data_source.field.queryset.exists and user_permissions.can_manage_data_sources %}
+                <a class="d-inline-block mt-2 small" href="{% url 'data_sources:upload' %}">{% trans "Загрузить таблицу" %}</a>
+              {% endif %}
             </div>
-          </div>
-
-          <div class="mb-2">
+            <div class="col-xl-4">
             <label for="{{ form.name.id_for_label }}" class="form-label small fw-semibold mb-1">
-              {{ form.name.label }}
+              {% trans "Название правил" %}
             </label>
             {{ form.name }}
             {% field_errors form.name %}
+            </div>
           </div>
 
           <details id="mappingDescriptionDetails"{% if form.description.value or form.description.errors or not selected_template or not selected_data_source %} open{% endif %}>
@@ -139,9 +138,9 @@
     </div>
 
     <!-- Collapsible Contextual Help Column -->
-    <div class="col-lg-4">
+    <div class="col-12">
       <div class="fd-card mb-0">
-        <details id="mappingHelpDetails" class="px-3 py-2 small text-muted"{% if not selected_template or not selected_data_source %} open{% endif %}>
+        <details id="mappingHelpDetails" class="px-3 py-3 small text-muted fd-optional"{% if not selected_template or not selected_data_source %} open{% endif %}>
           <summary class="fw-semibold text-dark d-flex align-items-center gap-2">
             <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
             <span>{% trans "Правила валидации и системные переменные (8)" %}</span>
@@ -175,7 +174,7 @@
         <div class="fd-card-header flex-wrap gap-2 py-2">
           <h2 class="fd-card-title">
             <i class="bi bi-table text-success" aria-hidden="true"></i>
-            <span>{% trans "Правила сопоставления переменных" %}</span>
+            <span>{% trans "Правила заполнения" %}</span>
           </h2>
           <div class="d-flex flex-wrap align-items-center gap-2">
             <span id="mappingVariablesCount" class="badge bg-light text-dark border fd-num{% if not template_variables %} d-none{% endif %}">
@@ -200,9 +199,6 @@
 
           <div id="mappingRulesTableWrap"{% if not template_variables %} class="d-none"{% endif %}>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
-              <p class="text-muted small mb-0">
-                {% trans "Выберите колонку таблицы или задайте фиксированное значение. Ниже колонки сразу отображается пример реального значения." %}
-              </p>
               <div class="d-flex align-items-center gap-2 small fw-semibold text-dark" aria-live="polite">
                 <span id="mappingReadinessText"></span>
               </div>
@@ -210,7 +206,7 @@
             <progress id="mappingReadinessBar" class="fd-progress mb-2" max="1" value="0" aria-label="{% trans 'Прогресс настройки сопоставления' %}"></progress>
 
             <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Матрица правил сопоставления' %}">
-              <table class="table table-bordered table-hover align-middle mb-0 small">
+              <table class="table table-hover align-middle mb-0 small">
                 <thead class="table-light">
                   <tr>
                     <th scope="col" class="fd-col-min-140">{% trans "Переменная шаблона" %}</th>
@@ -236,7 +232,7 @@
                       <td>
                         <label for="col_{{ item.name }}" class="visually-hidden">{% blocktrans with var=item.name %}Столбец таблицы для {{ var }}{% endblocktrans %}</label>
                         <select name="col_{{ item.name }}" id="col_{{ item.name }}" class="form-select form-select-sm">
-                          <option value="">{% trans "— Не привязано (по умолчанию / системное) —" %}</option>
+                          <option value="">{% trans "Не привязано" %}</option>
                           {% for col in data_columns %}
                             <option value="{{ col }}" {% if col == item.source_column %}selected{% endif %}>
                               {{ col }}

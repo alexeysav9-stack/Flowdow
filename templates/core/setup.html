@@ -1,18 +1,18 @@
 {% extends "base.html" %}
-{% load i18n flowdow_forms %}
+{% load i18n flowdow_forms static %}
 
 {% block title %}{% trans "Первичная настройка" %}{% endblock %}
 
+{% block extra_js %}<script src="{% static 'js/password.js' %}"></script>{% endblock %}
+
 {% block auth_content %}
 <div class="fd-auth-card fd-auth-card-wide">
-  <div class="d-flex justify-content-end mb-2">
+  <div class="fd-auth-brand">
+    <img src="{% static 'img/flowdow.svg' %}" width="144" height="26" alt="Flowdow">
     {% include "components/lang_switcher.html" %}
   </div>
 
-  <div class="text-center mb-4">
-    <div class="fd-brand-badge fd-brand-badge-lg mx-auto mb-3">
-      <i class="bi bi-gear-wide-connected" aria-hidden="true"></i>
-    </div>
+  <div class="mb-4">
     <h1 class="h4 fw-bold mb-1">{% trans "Первичная настройка Flowdow" %}</h1>
     <p class="text-muted small mb-0">
       {% if token_required %}
@@ -71,27 +71,29 @@
         {% field_errors form.organization_name %}
       </div>
 
-      <div class="mb-3">
-        <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold text-muted">
-          {{ form.username.label }} *
-        </label>
-        {{ form.username }}
-        {% field_errors form.username %}
-      </div>
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <label for="{{ form.username.id_for_label }}" class="form-label small fw-semibold text-muted">
+            {{ form.username.label }} *
+          </label>
+          {{ form.username }}
+          {% field_errors form.username %}
+        </div>
 
-      <div class="mb-3">
-        <label for="{{ form.email.id_for_label }}" class="form-label small fw-semibold text-muted">
-          {{ form.email.label }}
-        </label>
-        {{ form.email }}
-        {% field_errors form.email %}
+        <div class="col-sm-6">
+          <label for="{{ form.email.id_for_label }}" class="form-label small fw-semibold text-muted">
+            {{ form.email.label }}
+          </label>
+          {{ form.email }}
+          {% field_errors form.email %}
+        </div>
       </div>
 
       <div class="mb-3">
         <label for="{{ form.password1.id_for_label }}" class="form-label small fw-semibold text-muted">
           {{ form.password1.label }} *
         </label>
-        {{ form.password1 }}
+        {% include "components/password_input.html" with field=form.password1 %}
         {% field_errors form.password1 %}
         {% if password_help_texts %}
           <ul class="form-text small text-muted mt-1 mb-0 ps-3">
@@ -106,7 +108,7 @@
         <label for="{{ form.password2.id_for_label }}" class="form-label small fw-semibold text-muted">
           {{ form.password2.label }} *
         </label>
-        {{ form.password2 }}
+        {% include "components/password_input.html" with field=form.password2 %}
         {% field_errors form.password2 %}
       </div>
 
@@ -116,21 +118,21 @@
       </button>
     </form>
 
-    <div class="alert alert-light border mt-3 mb-0 small text-muted">
-      <div class="fw-semibold text-dark mb-1">
+    <details class="mt-4 small text-muted">
+      <summary class="fw-semibold text-dark mb-2">
         <i class="bi bi-people me-1 text-primary" aria-hidden="true"></i>
         {% trans "Как дальше подключаются сотрудники" %}
-      </div>
+      </summary>
       <ul class="mb-0 ps-3">
         <li class="mb-1">{% trans "Первого администратора создаёт владелец или ответственный за установку на этом экране." %}</li>
         <li class="mb-1">{% trans "После входа добавьте сотрудников и назначьте им роли в разделе «Пользователи и роли»." %}</li>
         <li>{% blocktrans with host=request.get_host %}Для работы по локальной сети передайте коллегам адрес входа вида http://{{ host }}/accounts/login/ (если настройка идёт через 127.0.0.1, укажите IP или сетевое имя этого компьютера).{% endblocktrans %}</li>
       </ul>
-    </div>
+    </details>
   {% endif %}
 
-  <div class="text-center text-muted mt-4 small">
-    {% trans "Self-hosted платформа" %} &bull; v{{ APP_VERSION }}
+  <div class="fd-version">
+    Flowdow v{{ APP_VERSION }}
   </div>
 </div>
 {% endblock %}

@@ -138,6 +138,8 @@ ruff format --check .
 
 Django modules live in [`apps/`](apps/), settings and runtime profiles in [`config/`](config/), and the web interface in [`templates/`](templates/) and [`static/`](static/). See [`launcher/`](launcher/) for the Windows runtime and [`packaging/`](packaging/) for the installer build.
 
+The standalone Russian and English [landing page](landing/index.html) includes an interactive demo. Open the file locally or serve the contents of `landing/` on a static host. It runs independently of Django.
+
 ## 📚 Documentation (English / Русский)
 
 | Topic | 🇬🇧 English | 🇷🇺 Русский |

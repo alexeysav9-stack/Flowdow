@@ -4603,3 +4603,30 @@ msgstr "Restored %(restored)s of %(req)s remaining rows from batch #%(batch_id)s
 #: templates/generation/wizard.html:190
 msgid "Перед созданием документов проверьте восстановленный выбор и текущие правила заполнения."
 msgstr "Review the restored selection and the current mapping rules before creating documents."
+
+#: templates/components/password_input.html
+msgid "Показать пароль"
+msgstr "Show password"
+
+#: templates/core/dashboard.html
+msgid "Быстрый запуск"
+msgstr "Quick launch"
+
+#: templates/core/dashboard.html
+msgid "Пакеты"
+msgstr "Batches"
+
+#: templates/mapping/create.html
+msgid "Название правил"
+msgstr "Rule set name"
+
+#: templates/generation/wizard.html
+msgid "Сменить правила"
+msgstr "Change rules"
+
+#: templates/generation/record_selection.html
+msgid "Строки таблицы"
+msgstr "Table rows"
+
+msgid "Поиск и фильтры"
+msgstr "Search and filters"

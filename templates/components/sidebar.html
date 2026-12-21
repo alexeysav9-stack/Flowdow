@@ -1,16 +1,13 @@
-{% load i18n %}
+{% load i18n static %}
 <aside class="fd-sidebar offcanvas-md offcanvas-start" id="sidebar" tabindex="-1" aria-labelledby="sidebarBrandLabel">
   <div class="offcanvas-body fd-sidebar-body">
     <div class="fd-brand-row">
       <a href="{% url 'core:dashboard' %}" class="fd-brand flex-grow-1" id="sidebarBrandLabel">
-        <span class="fd-brand-badge">
-          <i class="bi bi-file-earmark-diff" aria-hidden="true"></i>
-        </span>
-        <span>Flowdow</span>
+        <img src="{% static 'img/flowdow.svg' %}" width="144" height="26" alt="Flowdow">
       </a>
       <button
         type="button"
-        class="btn-close btn-close-white d-md-none me-3"
+        class="btn-close d-md-none me-3"
         data-bs-dismiss="offcanvas"
         data-bs-target="#sidebar"
         aria-label="{% trans 'Закрыть' %}"
@@ -21,14 +18,15 @@
       {% if user_permissions.can_generate_documents %}
         <a
           href="{% url 'generation:wizard' %}"
-          class="fd-nav-cta {% if active_nav == 'generation_wizard' %}active{% endif %}"
+          class="fd-nav-cta {% if onboarding.show or active_nav == 'generation_wizard' %}is-secondary{% endif %} {% if active_nav == 'generation_wizard' %}active{% endif %}"
+          {% if active_nav == 'generation_wizard' %}aria-current="page"{% endif %}
         >
-          <i class="bi bi-magic" aria-hidden="true"></i>
+          <i class="bi bi-plus-lg" aria-hidden="true"></i>
           <span>{% trans "Создать документы" %}</span>
         </a>
       {% endif %}
 
-      <div class="text-uppercase small fw-bold px-3 mb-2 fd-sidebar-heading">
+      <div class="fd-sidebar-heading">
         {% trans "Работа" %}
       </div>
       <a href="{% url 'core:dashboard' %}" class="fd-nav-item {% if active_nav == 'dashboard' %}active{% endif %}"{% if active_nav == 'dashboard' %} aria-current="page"{% endif %}>
@@ -42,7 +40,7 @@
         </a>
       {% endif %}
 
-      <div class="text-uppercase small fw-bold px-3 mt-3 mb-2 fd-sidebar-heading">
+      <div class="fd-sidebar-heading">
         {% trans "Ресурсы" %}
       </div>
       <a href="{% url 'templates_manager:list' %}" class="fd-nav-item {% if active_nav == 'templates' %}active{% endif %}"{% if active_nav == 'templates' %} aria-current="page"{% endif %}>
@@ -63,7 +61,7 @@
       {% endif %}
 
       {% if user_permissions.can_manage_users or user_permissions.can_view_audit_logs or user_permissions.can_manage_settings %}
-        <div class="text-uppercase small fw-bold px-3 mt-3 mb-2 fd-sidebar-heading">
+        <div class="fd-sidebar-heading">
           {% trans "Администрирование" %}
         </div>
         {% if user_permissions.can_manage_users %}
@@ -86,5 +84,6 @@
         {% endif %}
       {% endif %}
     </nav>
+    <div class="fd-version">Flowdow <span>v{{ APP_VERSION }}</span></div>
   </div>
 </aside>

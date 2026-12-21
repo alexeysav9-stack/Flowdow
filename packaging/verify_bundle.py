@@ -185,9 +185,18 @@ def verify_portable_bundle(
                         f"Bundled /setup/ page does not display expected version v{expected_ver}"
                     )
 
-            css_code, css_body = _http_get(port, "/static/css/app.css", timeout=5.0)
-            if css_code != 200 or len(css_body) < 50:
-                raise RuntimeError(f"Unexpected bundled /static/css/app.css HTTP {css_code}")
+            # Check the assembled UI, including fonts and illustrations absent from HTML links.
+            for folder in ("css", "js", "img", "vendor/onest", "vendor/bootstrap-icons/fonts"):
+                assets = (app_dir / "static" / folder).glob("*")
+                for asset in assets:
+                    if asset.suffix not in {".css", ".js", ".svg", ".webp", ".woff2"}:
+                        continue
+                    path = f"/static/{folder}/{asset.name}"
+                    code, body = _http_get(port, path, timeout=5.0)
+                    if code != 200 or body != asset.read_bytes():
+                        raise RuntimeError(
+                            f"Missing or mismatched bundled asset: {path} (HTTP {code})"
+                        )
         finally:
             if srv.poll() is None:
                 srv.terminate()

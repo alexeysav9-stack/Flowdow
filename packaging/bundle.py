@@ -39,6 +39,7 @@ EXCLUDED_DIR_NAMES: frozenset[str] = frozenset(
         "build",
         "dist",
         "tests",
+        "landing",
         "media",
         "staticfiles",
         "postgres_data",

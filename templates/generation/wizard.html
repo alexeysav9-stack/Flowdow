@@ -1,21 +1,13 @@
 {% extends "base.html" %}
 {% load i18n static %}
 
-{% block title %}{% trans "Мастер генерации документов" %}{% endblock %}
+{% block title %}{% trans "Мастер пакетной генерации документов" %}{% endblock %}
+
+{% block extra_css %}<link rel="stylesheet" href="{% static 'css/generation.css' %}">{% endblock %}
 
 {% block content %}
-<nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
-  <ol class="breadcrumb small">
-    <li class="breadcrumb-item"><a href="{% url 'generation:list' %}" class="text-decoration-none">{% trans "История генераций" %}</a></li>
-    <li class="breadcrumb-item active" aria-current="page">{% trans "Новый пакет документов" %}</li>
-  </ol>
-</nav>
-
 <div class="fd-page-header">
-  <div>
-    <h1 class="fd-page-title">{% trans "Мастер пакетной генерации документов" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Выберите правила заполнения, проверьте подстановку полей, отметьте строки и создайте документы." %}</p>
-  </div>
+  <h1 class="fd-page-title">{% trans "Новый пакет документов" %}</h1>
 </div>
 
 <!-- 3-Step Visual Progress Tracker -->
@@ -36,18 +28,21 @@
   </ol>
 </nav>
 
-<!-- Step 1: Mapping Configuration Selection -->
-<div class="fd-card mb-4">
-  <div class="fd-card-header">
-    <h2 class="fd-card-title">
-      <i class="bi bi-diagram-3-fill text-primary" aria-hidden="true"></i>
-      <span>{% trans "Шаг 1: Выбор правил заполнения" %}</span>
-    </h2>
-  </div>
+<div class="fd-card fd-wizard-config">
+  {% if selected_mapping %}
+    <details class="fd-choose" {% if not is_valid %}open{% endif %}>
+      <summary>
+        <span class="min-w-0">
+          <strong class="fd-wrap-anywhere">{{ selected_mapping.name }}</strong>
+          <span class="d-block text-muted small fd-wrap-anywhere">{{ selected_mapping.template.name }} v{{ selected_mapping.template.version }} · {{ selected_mapping.data_source.name }}</span>
+        </span>
+        <span class="fd-change">{% trans "Сменить правила" %} <i class="bi bi-chevron-down ms-1" aria-hidden="true"></i></span>
+      </summary>
+  {% endif %}
   <div class="p-3">
     {% if mappings %}
-      <form method="get" class="row g-2 align-items-end">
-        <div class="col-md-9">
+      <form method="get" class="fd-choose-form">
+        <div>
           <label for="mappingSelect" class="form-label small fw-semibold text-muted mb-1">{% trans "Правила заполнения (Шаблон + Таблица)" %}</label>
           <select name="mapping_id" id="mappingSelect" class="form-select">
             <option value="">{% trans "— Выберите правила заполнения —" %}</option>
@@ -58,7 +53,7 @@
             {% endfor %}
           </select>
         </div>
-        <div class="col-md-3">
+        <div>
           <button type="submit" class="btn btn-primary w-100">
             <i class="bi bi-arrow-right-circle me-1" aria-hidden="true"></i>{% trans "Перейти к выбору строк" %}
           </button>
@@ -73,6 +68,7 @@
       </div>
     {% endif %}
   </div>
+  {% if selected_mapping %}</details>{% endif %}
 </div>
 
 {% if selected_mapping %}
@@ -103,40 +99,28 @@
         {% endfor %}
       </ul>
     </div>
-  {% else %}
-    <div class="alert alert-info d-flex align-items-start gap-2 mb-4" role="status">
-      <i class="bi bi-shield-check fs-5 mt-1 flex-shrink-0" aria-hidden="true"></i>
-      <div>
-        <strong>{% trans "Правила схемы проверены." %}</strong>
-        <span>
-          {% if sample_previews %}
-            {% blocktrans with shown=sample_previews|length total=selected_mapping.data_source.row_count ds_name=selected_mapping.data_source.name tpl_name=selected_mapping.template.name %}Шаблон «{{ tpl_name }}» активен. Ниже показаны примеры подстановки для первых {{ shown }} из {{ total }} строк таблицы «{{ ds_name }}»; значения выбранных вами строк проверяются перед запуском.{% endblocktrans %}
-          {% else %}
-            {% blocktrans with total=selected_mapping.data_source.row_count ds_name=selected_mapping.data_source.name tpl_name=selected_mapping.template.name %}Шаблон «{{ tpl_name }}» активен, таблица «{{ ds_name }}» ({{ total }} строк) готова. Значения выбранных строк проверяются перед запуском.{% endblocktrans %}
-          {% endif %}
-        </span>
-      </div>
-    </div>
   {% endif %}
 
   <!-- Pre-Flight Sample Substitution Preview -->
   {% if sample_previews %}
-    <div class="fd-card mb-4">
-      <details class="p-3" {% if sample_previews.0.errors %}open{% endif %}>
-        <summary class="fw-semibold small text-dark d-flex align-items-center justify-content-between gap-2">
+    <div class="fd-preview">
+      <details {% if sample_previews.0.errors %}open{% endif %}>
+        <summary class="small d-flex align-items-center justify-content-between gap-2 flex-wrap">
           <span class="d-flex align-items-center gap-2">
             <i class="bi bi-eye text-primary" aria-hidden="true"></i>
             <span>{% blocktrans with shown=sample_previews|length total=selected_mapping.data_source.row_count %}Примеры подстановки для первых {{ shown }} из {{ total }} строк таблицы{% endblocktrans %}</span>
           </span>
-          <span class="badge bg-light text-dark border fd-num">{% blocktrans with shown=sample_previews|length %}Первые {{ shown }} строк{% endblocktrans %}</span>
+          {% if is_valid %}<span class="text-success-emphasis">
+            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{% trans "Правила схемы проверены." %}
+          </span>{% endif %}
         </summary>
         <div class="fd-text-xs text-muted mt-2 mb-2">
           {% trans "Цепочка подстановки: Поле Word → столбец таблицы → значение" %}
         </div>
         <div class="row g-3">
           {% for preview in sample_previews %}
-            <div class="col-md-4">
-              <div class="border rounded p-3 h-100 bg-light-subtle small">
+            <div class="col-12 col-xl-4">
+              <div class="border rounded p-3 h-100 bg-white small">
                 <div class="d-flex align-items-center justify-content-between mb-2">
                   <span class="fw-bold text-dark">{% blocktrans with row=preview.row_number %}Строка {{ row }}{% endblocktrans %}</span>
                   {% if preview.errors %}
@@ -148,10 +132,10 @@
                 <dl class="mb-0 fd-text-xs">
                   {% for item in preview.items %}
                     <div class="d-flex justify-content-between gap-2 py-1 border-bottom">
-                      <dt class="text-muted fw-normal text-truncate">
+                      <dt class="text-muted fw-normal fd-wrap-anywhere">
                         <code>{{ item.variable }}</code> &rarr; {% if item.source_column %}{{ item.source_column }}{% else %}{% trans "по умолчанию" %}{% endif %}
                       </dt>
-                      <dd class="mb-0 fw-semibold text-dark text-truncate">&rarr; {% if item.value %}{{ item.value|truncatechars:48 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
+                      <dd class="mb-0 fw-semibold text-dark text-end fd-wrap-anywhere">&rarr; {% if item.value %}{{ item.value|truncatechars:48 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
                     </div>
                   {% endfor %}
                 </dl>

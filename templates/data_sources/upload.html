@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load i18n static %}
 
-{% block title %}{% trans "Загрузка источника данных" %}{% endblock %}
+{% block title %}{% trans "Загрузить таблицу" %}{% endblock %}
 
 {% block content %}
 <nav aria-label="{% trans 'Навигационная цепочка' %}" class="mb-3">
@@ -13,20 +13,14 @@
 
 <div class="fd-page-header">
   <div>
-    <h1 class="fd-page-title">{% trans "Загрузка источника данных" %}</h1>
+    <h1 class="fd-page-title">{% trans "Загрузить таблицу" %}</h1>
     <p class="fd-page-subtitle">{% trans "Импортируйте таблицу CSV или Excel, чтобы связать колонки с полями шаблона." %}</p>
   </div>
 </div>
 
-<div class="row g-4">
-  <div class="col-lg-8">
+<div class="row g-4 fd-upload-layout">
+  <div class="col-xl-8">
     <div class="fd-card">
-      <div class="fd-card-header">
-        <h2 class="fd-card-title">
-          <i class="bi bi-cloud-arrow-up text-primary" aria-hidden="true"></i>
-          <span>{% trans "Импорт таблицы CSV или Excel" %}</span>
-        </h2>
-      </div>
       <div class="p-4">
         <form
           method="post"
@@ -60,7 +54,7 @@
                 <span>{% trans "Перетащите .csv или .xlsx сюда или выберите файл с диска" %}</span>
               </div>
               {{ form.file }}
-              <div class="fd-dropzone-meta d-none"></div>
+              <div class="fd-dropzone-meta d-none" role="status"></div>
             </div>
             {% if form.file.help_text %}
               <div class="form-text text-muted">{{ form.file.help_text }}</div>
@@ -114,15 +108,16 @@
             {% endif %}
           </div>
 
-          <div class="mb-4">
-            <label for="{{ form.description.id_for_label }}" class="form-label fw-semibold">
+          <details class="mb-4 fd-optional"{% if form.description.value or form.description.errors %} open{% endif %}>
+            <summary>
+              {{ form.description.label }}
+            </summary>
+            <label for="{{ form.description.id_for_label }}" class="visually-hidden">
               {{ form.description.label }}
             </label>
             {{ form.description }}
-            {% if form.description.errors %}
-              <div class="text-danger small mt-1">{{ form.description.errors|first }}</div>
-            {% endif %}
-          </div>
+            {% for error in form.description.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+          </details>
 
           <div class="d-flex flex-wrap align-items-center gap-2">
             <button type="submit" class="btn btn-primary d-inline-flex align-items-center gap-2">
@@ -138,15 +133,13 @@
     </div>
   </div>
 
-  <div class="col-lg-4">
-    <div class="fd-card mb-3">
-      <div class="fd-card-header">
-        <h2 class="fd-card-title">
+  <div class="col-xl-4">
+    <details class="fd-card p-4 fd-optional">
+      <summary>
           <i class="bi bi-info-circle text-primary" aria-hidden="true"></i>
           <span>{% trans "Требования к таблицам" %}</span>
-        </h2>
-      </div>
-      <div class="p-3 small text-muted">
+      </summary>
+      <div class="mt-3 small text-muted">
         <h3 class="h6 fw-bold text-dark mb-2">{% trans "Форматы файлов" %}</h3>
         <ul class="ps-3 mb-3">
           <li><strong>CSV:</strong> {% trans "UTF-8, UTF-8 с BOM или Windows-1251. Разделители определяются автоматически." %}</li>
@@ -167,7 +160,7 @@
           <li>{% trans "Максимум строк: 50 000" %}</li>
         </ul>
       </div>
-    </div>
+    </details>
   </div>
 </div>
 {% endblock %}

@@ -1,6 +1,6 @@
 """Service layer for Document Types and Document Taxonomy."""
 
-from django.db.models import Count, Prefetch, Q, QuerySet
+from django.db.models import Count, Exists, Prefetch, Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
@@ -10,6 +10,8 @@ from apps.core.permissions import (
     can_manage_documents,
     require_permission,
 )
+from apps.data_sources.models import DataSourceStatus
+from apps.data_sources.services import DataSourceService
 from apps.documents.models import DocumentType
 from apps.templates_manager.models import Template, TemplateStatus
 
@@ -48,6 +50,12 @@ class DocumentTypeService:
         if cleaned:
             qs = qs.filter(Q(name__icontains=cleaned) | Q(description__icontains=cleaned))
         return qs
+
+    @staticmethod
+    def detail_queryset(user: User) -> QuerySet[DocumentType]:
+        """Include the next-step hint without an extra query or exposing other operators' data."""
+        tables = DataSourceService.list_for_user(user).filter(status=DataSourceStatus.READY)
+        return DocumentType.objects.annotate(has_ready_table=Exists(tables))
 
     @classmethod
     def get_by_id(cls, pk: int) -> DocumentType:

@@ -334,7 +334,8 @@ document.addEventListener("DOMContentLoaded", function () {
   document.querySelectorAll(".fd-dropzone").forEach(function (zone) {
     const input = zone.querySelector('input[type="file"]');
     const metaEl = zone.querySelector(".fd-dropzone-meta");
-    if (!input) return;
+    if (!input || !metaEl) return;
+    zone.classList.add("is-interactive");
 
     const updateMeta = function () {
       if (!metaEl) return;

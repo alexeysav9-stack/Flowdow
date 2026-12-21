@@ -1,0 +1,12 @@
+{% load i18n %}
+<li{% if done %} class="is-complete"{% elif current %} aria-current="step"{% endif %}>
+  <span class="fd-step-index">
+    {% if done %}
+      <i class="bi bi-check-lg" aria-hidden="true"></i>
+      <span class="visually-hidden">{% trans "Готово" %}</span>
+    {% else %}
+      {{ number }}
+    {% endif %}
+  </span>
+  {{ label }}
+</li>

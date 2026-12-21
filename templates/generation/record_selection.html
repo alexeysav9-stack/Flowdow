@@ -39,8 +39,11 @@
   <div class="fd-card mb-4" id="wizard-records">
     <div class="fd-card-header">
       <h2 class="fd-card-title">
-        <i class="bi bi-check2-square text-success" aria-hidden="true"></i>
-        <span>{% trans "Шаг 2: Выбор записей для формирования" %}</span>
+        <span>{% trans "Строки таблицы" %}</span>
+        <span class="badge bg-light text-dark fd-num">
+          <span class="visually-hidden">{% trans "Показано на странице" %}</span>
+          <strong id="wizardVisibleCount">{{ records|length }}</strong>
+        </span>
       </h2>
       {% if selected_mapping.data_source.headers|length > 5 %}
         <button
@@ -57,27 +60,29 @@
       {% endif %}
     </div>
 
-    <search class="p-3 border-bottom bg-light-subtle">
-      <label for="wizardRowSearch" class="form-label small fw-semibold mb-1">{% trans "Поиск по номеру строки или значению" %}</label>
-      <div class="d-flex flex-wrap gap-2">
-        <input type="search" name="search" id="wizardRowSearch" class="form-control form-control-sm w-auto flex-grow-1" value="{{ search_query }}" maxlength="{{ max_search_length|unlocalize }}">
-        <button type="submit" name="action" value="search" id="wizardSearchButton" class="btn btn-sm btn-outline-primary">{% trans "Найти" %}</button>
+    <div class="fd-record-tools">
+      <search>
+        <label for="wizardRowSearch" class="visually-hidden">{% trans "Поиск по номеру строки или значению" %}</label>
+        <div class="d-flex flex-wrap gap-2">
+          <input type="search" name="search" id="wizardRowSearch" class="form-control form-control-sm" placeholder="{% trans 'Поиск в строках...' %}" value="{{ search_query }}" maxlength="{{ max_search_length|unlocalize }}">
+          <button type="submit" name="action" value="search" id="wizardSearchButton" class="btn btn-sm btn-outline-primary">{% trans "Найти" %}</button>
+          {% if search_query %}
+            <button type="submit" name="action" value="reset_search" class="btn btn-sm btn-outline-secondary">{% trans "Сбросить фильтр" %}</button>
+          {% endif %}
+        </div>
         {% if search_query %}
-          <button type="submit" name="action" value="reset_search" class="btn btn-sm btn-outline-secondary">{% trans "Сбросить фильтр" %}</button>
+          <p class="small text-muted mt-2 mb-0">{% blocktrans with total=record_page.paginator.count %}Совпадений в источнике: {{ total }}{% endblocktrans %}</p>
         {% endif %}
-      </div>
-      {% if search_query %}
-        <p class="small text-muted mt-2 mb-0">{% blocktrans with total=record_page.paginator.count %}Совпадений в источнике: {{ total }}{% endblocktrans %}</p>
-      {% endif %}
-    </search>
+      </search>
 
-    <div class="d-flex flex-wrap gap-2 p-3 border-bottom">
-      {% if search_query %}
-        <button type="submit" name="action" value="select_matches" class="btn btn-sm btn-outline-primary"{% if not record_page.paginator.count %} disabled{% endif %}>{% trans "Выбрать только совпадения" %}</button>
-      {% endif %}
-      <button type="submit" name="action" value="select_all" class="btn btn-sm btn-outline-secondary">{% trans "Выбрать весь набор" %}</button>
-      <button type="submit" name="action" value="clear" id="wizardClearSelection" class="btn btn-sm btn-outline-secondary"{% if not selected_count %} disabled{% endif %}>{% trans "Очистить выбор" %}</button>
-      <noscript><button type="submit" name="action" value="save" class="btn btn-sm btn-outline-primary">{% trans "Сохранить выбор" %}</button></noscript>
+      <div class="d-flex flex-wrap gap-2">
+        {% if search_query %}
+          <button type="submit" name="action" value="select_matches" class="btn btn-sm btn-outline-primary"{% if not record_page.paginator.count %} disabled{% endif %}>{% trans "Выбрать только совпадения" %}</button>
+        {% endif %}
+        <button type="submit" name="action" value="select_all" class="btn btn-sm btn-outline-secondary">{% trans "Выбрать весь набор" %}</button>
+        <button type="submit" name="action" value="clear" id="wizardClearSelection" class="btn btn-sm btn-outline-secondary"{% if not selected_count %} disabled{% endif %}>{% trans "Очистить выбор" %}</button>
+        <noscript><button type="submit" name="action" value="save" class="btn btn-sm btn-outline-primary">{% trans "Сохранить выбор" %}</button></noscript>
+      </div>
     </div>
 
     <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Таблица выбора записей для генерации' %}">
@@ -134,81 +139,85 @@
     {% endif %}
   </div>
 
-  <div class="mb-3 d-flex flex-wrap gap-2" role="status" aria-atomic="true">
-    <span class="badge bg-light text-dark border fd-num">{% trans "Показано на странице" %} <strong id="wizardVisibleCount">{{ records|length }}</strong></span>
-    <span class="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle fd-num">{% trans "Выбрано всего" %} <strong id="wizardSelectedSummary">{{ selected_count }}</strong></span>
-    <span class="badge {% if hidden_by_filter_count %}bg-warning-subtle text-warning-emphasis border-warning-subtle{% else %}bg-light text-dark{% endif %} border fd-num">{% trans "Из выбранных скрыто фильтром" %} <strong id="wizardHiddenCount">{{ hidden_by_filter_count }}</strong></span>
-  </div>
-
-  <div
-    id="wizardPreflightPanel"
-    class="mb-3"
-    aria-live="polite"
-    data-valid-count="{% if preflight %}{{ preflight.valid_count|unlocalize }}{% else %}0{% endif %}"
-    data-invalid-count="{% if preflight %}{{ preflight.invalid_count|unlocalize }}{% else %}0{% endif %}"
-  >
-    {% if is_valid and preflight %}
-      {% if preflight.invalid_count == 0 %}
-        <div class="alert alert-success small mb-0" role="status">
-          <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
-          <strong>{% trans "Выбранные строки проверены:" %}</strong>
-          <span>{% blocktrans with valid=preflight.valid_count total=preflight.total_count %}{{ valid }} из {{ total }} документов готовы к формированию.{% endblocktrans %}</span>
-        </div>
-      {% else %}
-        <div class="alert alert-warning small mb-0" role="status">
-          <div class="fw-bold mb-2">
-            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
-            {% if preflight.valid_count == 0 %}
-              {% trans "Ни одна из выбранных строк не готова к формированию — исправьте правила или измените выбор." %}
-            {% else %}
-              {% blocktrans with valid=preflight.valid_count total=preflight.total_count invalid=preflight.invalid_count %}Обнаружены ошибки в выбранных строках: готовы {{ valid }} из {{ total }}, {{ invalid }} с ошибкой.{% endblocktrans %}
-            {% endif %}
-          </div>
-          <ul class="mb-2 ps-3">
-            {% for issue in preflight.issues %}
-              <li>
-                <strong>{{ issue.record_identifier }}</strong>
-                &middot; {% trans "переменная" %} <code>{{ issue.variable }}</code>
-                ({% trans "колонка" %} «{{ issue.source_column }}»)
-                — {{ issue.message }}
-              </li>
-            {% endfor %}
-          </ul>
-          {% if preflight.truncated %}
-            <div class="text-muted mb-2">{% blocktrans with invalid=preflight.invalid_count %}Показаны первые 20 проблемных строк из {{ invalid }}.{% endblocktrans %}</div>
-          {% endif %}
-          <div class="d-flex flex-wrap gap-2 mb-2">
-            <a href="#wizard-records" class="btn btn-sm btn-outline-secondary">{% trans "Вернуться к выбору" %}</a>
-            {% if user_permissions.can_manage_mappings %}
-              <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-outline-secondary">{% trans "Исправить правила" %}</a>
-            {% endif %}
-            {% if preflight.valid_count > 0 %}
-              <button type="submit" name="action" value="exclude_invalid" class="btn btn-sm btn-outline-primary">
-                {% blocktrans with valid=preflight.valid_count %}Исключить строки с ошибками (оставить {{ valid }}){% endblocktrans %}
-              </button>
-            {% endif %}
-          </div>
-          {% if preflight.valid_count > 0 %}
-            <div class="form-check mt-2 pt-2 border-top border-warning-subtle">
-              <input class="form-check-input" type="checkbox" id="wizardConfirmPartial" name="confirm_partial" value="1">
-              <label class="form-check-label fw-semibold" for="wizardConfirmPartial">
-                {% blocktrans with valid=preflight.valid_count invalid=preflight.invalid_count %}Подтверждаю: сформировать допустимую часть ({{ valid }}) и зафиксировать ошибки по оставшимся ({{ invalid }}) в отчёте пакета{% endblocktrans %}
-              </label>
+  <div class="fd-launch-bar">
+    <div class="fd-launch-info">
+      <div role="status" aria-atomic="true" class="fd-selection-stats">
+        <span class="fw-semibold fd-num">{% trans "Выбрано всего" %} <strong id="wizardSelectedSummary">{{ selected_count }}</strong></span>
+        {% if hidden_by_filter_count %}
+          <span class="badge bg-warning-subtle text-warning-emphasis fd-num">
+            {% trans "Из выбранных скрыто фильтром" %} <strong id="wizardHiddenCount">{{ hidden_by_filter_count }}</strong>
+          </span>
+        {% endif %}
+        <p id="wizardEmptySelection" class="small text-muted mb-0"{% if selected_count %} hidden{% endif %}>{% trans "Выберите хотя бы одну строку." %}</p>
+      </div>
+      <div
+        id="wizardPreflightPanel"
+        aria-live="polite"
+        data-valid-count="{% if preflight %}{{ preflight.valid_count|unlocalize }}{% else %}0{% endif %}"
+        data-invalid-count="{% if preflight %}{{ preflight.invalid_count|unlocalize }}{% else %}0{% endif %}"
+      >
+        {% if is_valid and preflight %}
+          {% if preflight.invalid_count == 0 %}
+            <div class="alert alert-success small mb-0" role="status">
+              <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>
+              <strong>{% trans "Выбранные строки проверены:" %}</strong>
+              <span>{% blocktrans with valid=preflight.valid_count total=preflight.total_count %}{{ valid }} из {{ total }} документов готовы к формированию.{% endblocktrans %}</span>
+            </div>
+          {% else %}
+            <div class="alert alert-warning small mb-0" role="status">
+              <div class="fw-bold mb-2">
+                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>
+                {% if preflight.valid_count == 0 %}
+                  {% trans "Ни одна из выбранных строк не готова к формированию — исправьте правила или измените выбор." %}
+                {% else %}
+                  {% blocktrans with valid=preflight.valid_count total=preflight.total_count invalid=preflight.invalid_count %}Обнаружены ошибки в выбранных строках: готовы {{ valid }} из {{ total }}, {{ invalid }} с ошибкой.{% endblocktrans %}
+                {% endif %}
+              </div>
+              <ul class="mb-2 ps-3">
+                {% for issue in preflight.issues %}
+                  <li>
+                    <strong>{{ issue.record_identifier }}</strong>
+                    &middot; {% trans "переменная" %} <code>{{ issue.variable }}</code>
+                    ({% trans "колонка" %} «{{ issue.source_column }}»)
+                    — {{ issue.message }}
+                  </li>
+                {% endfor %}
+              </ul>
+              {% if preflight.truncated %}
+                <div class="text-muted mb-2">{% blocktrans with invalid=preflight.invalid_count %}Показаны первые 20 проблемных строк из {{ invalid }}.{% endblocktrans %}</div>
+              {% endif %}
+              <div class="d-flex flex-wrap gap-2 mb-2">
+                <a href="#wizard-records" class="btn btn-sm btn-outline-secondary">{% trans "Вернуться к выбору" %}</a>
+                {% if user_permissions.can_manage_mappings %}
+                  <a href="{% url 'mapping:edit' selected_mapping.pk %}" class="btn btn-sm btn-outline-secondary">{% trans "Исправить правила" %}</a>
+                {% endif %}
+                {% if preflight.valid_count > 0 %}
+                  <button type="submit" name="action" value="exclude_invalid" class="btn btn-sm btn-outline-primary">
+                    {% blocktrans with valid=preflight.valid_count %}Исключить строки с ошибками (оставить {{ valid }}){% endblocktrans %}
+                  </button>
+                {% endif %}
+              </div>
+              {% if preflight.valid_count > 0 %}
+                <div class="form-check mt-2 pt-2 border-top border-warning-subtle">
+                  <input class="form-check-input" type="checkbox" id="wizardConfirmPartial" name="confirm_partial" value="1">
+                  <label class="form-check-label fw-semibold" for="wizardConfirmPartial">
+                    {% blocktrans with valid=preflight.valid_count invalid=preflight.invalid_count %}Подтверждаю: сформировать допустимую часть ({{ valid }}) и зафиксировать ошибки по оставшимся ({{ invalid }}) в отчёте пакета{% endblocktrans %}
+                  </label>
+                </div>
+              {% endif %}
             </div>
           {% endif %}
-        </div>
-      {% endif %}
-    {% endif %}
-  </div>
+        {% endif %}
+      </div>
 
-  <p id="wizardEmptySelection" class="small text-muted mb-2"{% if selected_count %} hidden{% endif %}>{% trans "Выберите хотя бы одну строку." %}</p>
-  <span id="wizardLaunchStatus" class="visually-hidden" role="status" aria-live="polite"></span>
-  <div class="d-flex flex-wrap align-items-center gap-2">
-    <button type="submit" name="action" value="launch" id="wizardLaunch" class="btn btn-primary btn-lg d-inline-flex align-items-center gap-2" aria-describedby="wizardEmptySelection"{% if not is_valid or not selected_count or preflight and preflight.invalid_count > 0 %} disabled{% endif %}>
-      <i class="bi bi-play-fill fs-5" aria-hidden="true"></i>
-      <span id="wizardLaunchLabel">{{ launch_button_label }}</span>
-      <span class="badge bg-light text-dark fd-num" id="wizardSubmitCount" aria-hidden="true">{{ selected_count }}</span>
-    </button>
-    <a href="{% url 'generation:list' %}" class="btn btn-outline-secondary btn-lg">{% trans "Отмена" %}</a>
+    </div>
+    <span id="wizardLaunchStatus" class="visually-hidden" role="status" aria-live="polite"></span>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button type="submit" name="action" value="launch" id="wizardLaunch" class="btn btn-primary d-inline-flex align-items-center gap-2" aria-describedby="wizardEmptySelection"{% if not is_valid or not selected_count or preflight and preflight.invalid_count > 0 %} disabled{% endif %}>
+        <i class="bi bi-play-fill fs-5" aria-hidden="true"></i>
+        <span id="wizardLaunchLabel">{{ launch_button_label }}</span>
+      </button>
+      <a href="{% url 'generation:list' %}" class="btn btn-outline-secondary">{% trans "Отмена" %}</a>
+    </div>
   </div>
 </form>

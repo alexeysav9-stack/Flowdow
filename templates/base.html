@@ -14,9 +14,16 @@
 
   <!-- Flowdow Custom Styles -->
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% static 'css/shell.css' %}">
+  <link rel="stylesheet" href="{% static 'css/controls.css' %}">
+  <link rel="stylesheet" href="{% static 'css/resources.css' %}">
+  {% if user.is_authenticated and not hide_app_shell %}
+    <script src="{% static 'js/sidebar.js' %}"></script>
+    <script src="{% static 'js/tables.js' %}" defer></script>
+  {% endif %}
   {% block extra_css %}{% endblock %}
 </head>
-<body>
+<body{% if not user.is_authenticated or hide_app_shell %} class="fd-guest"{% endif %}>
 
 {% if user.is_authenticated and not hide_app_shell %}
   <a href="#main-content" class="visually-hidden-focusable fd-skip-link">{% trans "Перейти к содержимому" %}</a>
@@ -32,10 +39,6 @@
         {% include "components/messages.html" %}
         {% block content %}{% endblock %}
       </main>
-
-      <footer class="text-center text-muted py-3 border-top bg-white small">
-        &copy; {{ CURRENT_YEAR }} {{ ORGANIZATION_NAME }} &bull; {% trans "Работает на" %} <strong>Flowdow</strong> v{{ APP_VERSION }}
-      </footer>
     </div>
   </div>
   {% include "components/confirm_modal.html" %}

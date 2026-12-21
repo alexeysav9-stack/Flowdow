@@ -1,0 +1,128 @@
+{% load i18n l10n %}
+<div class="fd-card" id="batch-documents">
+  <div class="fd-card-header flex-wrap gap-2">
+    <h2 class="fd-card-title">
+      <i class="bi bi-files text-primary" aria-hidden="true"></i>
+      <span>{% trans "Результаты обработки строк" %}</span>
+    </h2>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      {% if doc_status or not batch_outcome.is_complete_without_errors or batch.unprocessed_records %}
+      <div class="d-flex flex-wrap gap-1" role="group" aria-label="{% trans 'Фильтр результатов пакета' %}">
+        <a
+          href="{% url 'generation:detail' batch.pk %}#batch-documents"
+          class="btn btn-sm {% if not doc_status %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+          {% if not doc_status %}aria-current="true"{% endif %}
+        >
+          {% blocktrans with total=total_documents_count %}Все результаты ({{ total }}){% endblocktrans %}
+        </a>
+        <a
+          href="{% url 'generation:detail' batch.pk %}?doc_status=success#batch-documents"
+          class="btn btn-sm {% if doc_status == 'success' %}btn-success{% else %}btn-outline-secondary{% endif %}"
+          {% if doc_status == 'success' %}aria-current="true"{% endif %}
+        >
+          {% blocktrans with ready=batch.successful_records %}Готовые ({{ ready }}){% endblocktrans %}
+        </a>
+        <a
+          href="{% url 'generation:detail' batch.pk %}?doc_status=failed#batch-documents"
+          class="btn btn-sm {% if errors_only %}btn-danger{% else %}btn-outline-secondary{% endif %}"
+          {% if errors_only %}aria-current="true"{% endif %}
+        >
+          {% blocktrans with failed=batch.failed_records %}Только ошибки ({{ failed }}){% endblocktrans %}
+        </a>
+        {% if batch.config_snapshot %}
+          <a
+            href="{% url 'generation:detail' batch.pk %}?doc_status=unprocessed#batch-documents"
+            class="btn btn-sm {% if doc_status == 'unprocessed' %}btn-primary{% else %}btn-outline-secondary{% endif %}"
+            {% if doc_status == 'unprocessed' %}aria-current="true"{% endif %}
+          >
+            {% blocktrans with remaining=batch.unprocessed_records %}Необработанные ({{ remaining }}){% endblocktrans %}
+          </a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Результаты обработки строк' %}">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th scope="col" class="fd-col-w-70">ID</th>
+          <th scope="col">{% trans "Строка / Идентификатор записи" %}</th>
+          <th scope="col">{% trans "Статус" %}</th>
+          <th scope="col" class="text-end">{% trans "Действие" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for doc in documents %}
+          {% if doc_status == "unprocessed" %}
+            <tr>
+              <td class="text-muted fw-semibold font-monospace fd-num">#{{ doc.original_record_id }}</td>
+              <td class="fw-semibold">
+                {% blocktrans with row=doc.row_number %}Строка {{ row }}{% endblocktrans %}
+                {% if not doc.data_record_id %}
+                  <div class="text-warning-emphasis">{% trans "Строка удалена из источника данных" %}</div>
+                {% endif %}
+              </td>
+              <td><span class="badge bg-secondary-subtle text-secondary-emphasis">{% trans "Не обработана" %}</span></td>
+              <td class="text-end text-muted">—</td>
+            </tr>
+          {% else %}
+            <tr>
+              <td class="text-muted fw-semibold font-monospace fd-num">#{{ doc.id }}</td>
+              <td>
+                <span class="fw-semibold text-dark" title="{{ doc.record_identifier }}">{{ doc.display_identifier|default:doc.record_identifier|default:_("Запись данных") }}</span>
+                {% if doc.show_row_badge and doc.display_row_number != None %}
+                  <span class="badge bg-light text-dark border small ms-1 fd-num">{% blocktrans with row=doc.display_row_number %}Строка {{ row }}{% endblocktrans %}</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if doc.status == "SUCCESS" %}
+                  <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
+                    <i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% trans "Успешно" %}
+                  </span>
+                {% else %}
+                  <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">
+                    <i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>{% trans "Ошибка" %}
+                  </span>
+                {% endif %}
+                {% if doc.error_message %}
+                  <div class="text-danger-emphasis fd-wrap-anywhere small mt-1">{{ doc.error_message }}</div>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if doc.status == "SUCCESS" and doc.file and user_permissions.can_generate_documents %}
+                  <a href="{% url 'generation:download_doc' doc.pk %}" class="btn btn-outline-primary btn-sm d-inline-flex align-items-center gap-1" aria-label="{% trans 'Скачать DOCX для' %} {{ doc.display_identifier|default:doc.id }}{% if doc.show_row_badge %}, {% blocktrans with row=doc.display_row_number %}Строка {{ row }}{% endblocktrans %}{% endif %}">
+                    <i class="bi bi-download" aria-hidden="true"></i>
+                    <span>DOCX</span>
+                  </a>
+                {% else %}
+                  <span class="text-muted small">—</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endif %}
+        {% empty %}
+          <tr>
+            <td colspan="4" class="text-center py-4 text-muted">
+              {% if doc_status == "unprocessed" and not batch.config_snapshot %}
+                {% trans "Список необработанных строк недоступен." %}
+              {% elif doc_status == "unprocessed" %}
+                {% trans "В данном пакете нет необработанных строк." %}
+              {% elif not is_terminal %}
+                {% trans "Формируем документы…" %}
+              {% elif errors_only %}
+                {% trans "В данном пакете нет строк с ошибками." %}
+              {% elif batch.successful_records %}
+                {% trans "Список сформированных документов недоступен." %}
+              {% else %}
+                {% trans "В данном пакете нет сформированных документов." %}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "components/pagination.html" with page_obj=page_obj %}
+</div>

@@ -20,7 +20,6 @@ document.addEventListener("DOMContentLoaded", function () {
   const preflightUrl = wizardForm.dataset.preflightUrl || "";
   const editMappingUrl = wizardForm.dataset.editMappingUrl || "";
   const selectedSummary = document.getElementById("wizardSelectedSummary");
-  const submitCount = document.getElementById("wizardSubmitCount");
   const emptySelection = document.getElementById("wizardEmptySelection");
   const preflightPanel = document.getElementById("wizardPreflightPanel");
   const launch = document.getElementById("wizardLaunch");
@@ -274,10 +273,8 @@ document.addEventListener("DOMContentLoaded", function () {
       return;
     }
 
-    if (preflightController) {
-      preflightController.abort();
-    }
-    preflightController = new AbortController();
+    const controller = new AbortController();
+    preflightController = controller;
     preflightState.checking = true;
     updateLaunchDisabledState(total);
     renderPreflightLoading();
@@ -303,16 +300,17 @@ document.addEventListener("DOMContentLoaded", function () {
           Accept: "application/json",
         },
         body: body,
-        signal: preflightController.signal,
+        signal: controller.signal,
       });
       const payload = await response.json();
+      if (controller.signal.aborted) return;
       if (!response.ok) {
         throw new Error(payload.error || "Preflight error");
       }
       preflightState.checking = false;
       renderPreflightPayload(payload);
     } catch (err) {
-      if (err && err.name === "AbortError") return;
+      if (controller.signal.aborted || (err && err.name === "AbortError")) return;
       preflightState = { validCount: total, invalidCount: 0, checking: false };
       clearChildren(preflightPanel);
       const errBox = document.createElement("div");
@@ -325,6 +323,8 @@ document.addEventListener("DOMContentLoaded", function () {
   }
 
   function schedulePreflightCheck() {
+    // A previous response must not re-enable launch while the new selection is pending.
+    if (preflightController) preflightController.abort();
     if (preflightTimer !== null) {
       clearTimeout(preflightTimer);
     }
@@ -343,7 +343,6 @@ document.addEventListener("DOMContentLoaded", function () {
     master.checked = checkedCount > 0 && checkedCount === checkboxes.length;
     master.indeterminate = checkedCount > 0 && checkedCount < checkboxes.length;
     selectedSummary.textContent = String(total);
-    submitCount.textContent = String(total);
     if (launchLabel) {
       launchLabel.textContent = formatLaunchLabel(total);
     }

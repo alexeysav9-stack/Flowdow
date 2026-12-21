@@ -1,0 +1,220 @@
+.fd-today {
+  display: flex;
+  gap: 0.6rem;
+  color: var(--fd-text-muted);
+  font-size: 0.875rem;
+}
+.fd-guide { overflow: hidden; }
+.fd-next {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(90deg, #f3f8ff 12%, #f3f8ffcf 48%, #f3f8ff00),
+              #dbedff url(../img/sky.webp) right center / cover;
+  padding: clamp(1.3rem, 2.5vw, 2.2rem);
+  gap: 1.5rem;
+}
+.fd-next h2 {
+  font-size: clamp(1.2rem, 1.7vw, 1.55rem);
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+}
+.fd-next p { color: #43536e; margin-bottom: 1.4rem; }
+.fd-next img {
+  flex: none;
+  width: clamp(140px, 16vw, 210px);
+  height: auto;
+  margin: -1.6rem 5% -1.6rem 0;
+  filter: drop-shadow(0 1rem 0.6rem #2c5eac20);
+}
+.fd-checklist {
+  display: flex;
+  align-items: center;
+  list-style: none;
+  margin: 0;
+  padding: 1.35rem 1.65rem;
+  border-top: 1px solid var(--fd-card-border);
+  gap: 1rem;
+}
+.fd-checklist li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: #586986;
+}
+.fd-checklist li:not(:last-child) { flex: auto; }
+.fd-checklist li:not(:last-child)::after {
+  content: "";
+  flex: 1;
+  background: var(--fd-card-border);
+  height: 1px;
+  margin-left: 0.5rem;
+}
+.fd-step-index {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: none;
+  border-radius: 50%;
+  font-size: 0.8rem;
+  font-weight: 600;
+  background: #edf1f7;
+}
+.fd-checklist [aria-current] { color: var(--fd-primary); font-weight: 600; }
+.fd-checklist [aria-current] .fd-step-index { color: white; background: var(--fd-accent); }
+.is-complete .fd-step-index { background: #def7ed; color: #097153; }
+
+.fd-overview {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  align-items: stretch;
+  padding-block: 0.7rem;
+}
+.fd-overview .fd-stat-card-link {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  text-decoration: none;
+  transition: background-color 0.15s ease, color 0.15s ease;
+  margin-inline: 0.7rem;
+  padding: 0.65rem 1rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  color: var(--fd-text-muted);
+  position: relative;
+}
+.fd-overview .fd-stat-card-link:hover {
+  background: #f6f9ff;
+  color: var(--fd-primary);
+}
+.fd-overview .fd-stat-card-link + a::before {
+  content: "";
+  position: absolute;
+  left: -0.7rem;
+  height: 65%;
+  width: 1px;
+  background: var(--fd-card-border);
+}
+.fd-stat-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+.fd-stat-number {
+  display: block;
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--fd-text-main);
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.fd-stat-icon.fd-doc { background: #e6efff; color: #1b5bef; }
+.fd-stat-icon.fd-sheet { background: #ddf7ed; color: #0c8764; }
+.fd-stat-icon.fd-stack { background: #f0ebff; color: #7242cc; }
+.fd-overview .bi-chevron-right { margin-left: auto; color: #71819a; font-size: 0.85rem; }
+
+.fd-home-section, .fd-activity { padding-inline: 1.55rem; }
+.fd-home-section .fd-card-title {
+  display: block;
+  padding-top: 1.35rem;
+  font-size: 1.13rem;
+  letter-spacing: -0.025em;
+}
+.fd-home-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.2rem 0;
+}
+.fd-home-row + .fd-home-row, .fd-activity .fd-home-row { border-top: 1px solid var(--fd-card-border); }
+.fd-row-icon {
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  color: #506887;
+  background: #f3f6fa;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 10px;
+}
+.fd-row-name, .fd-batch-summary {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--fd-text-muted);
+  font-size: 0.845rem;
+}
+.fd-name-link {
+  display: inline-block;
+  text-decoration: none;
+  color: var(--fd-text-main);
+  margin-bottom: 0.15rem;
+  font-size: 0.975rem;
+  font-weight: 580;
+}
+.fd-name-link:hover { color: var(--fd-primary); text-decoration: underline; }
+.fd-batch-summary { flex: 0 1 24%; }
+.fd-batch-summary > * { display: block; }
+.fd-home-row .badge { max-width: 25%; }
+.fd-activity summary { padding: 1.1rem 0; color: #455571; font-weight: 550; list-style: none; }
+.fd-activity summary:hover { color: var(--fd-primary); }
+.fd-activity summary::after {
+  content: "";
+  float: right;
+  width: 0.6rem;
+  height: 0.6rem;
+  margin: 0.3rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.fd-activity[open] summary::after { transform: rotate(225deg); }
+
+@media (max-width: 1060px) {
+  .fd-overview .fd-stat-card-link { padding: 0.5rem; gap: 0.55rem; }
+  .fd-overview .bi-chevron-right { display: none; }
+  .fd-checklist { display: grid; grid-template-columns: repeat(2, 1fr); }
+  .fd-checklist li::after { display: none; }
+  .fd-next img { margin-right: 0; }
+}
+@media (max-width: 900px) {
+  .fd-home-row { flex-wrap: wrap; gap: 0.7rem; }
+  .fd-home-row .badge { max-width: 100%; }
+  .fd-home-row .fd-row-icon { display: none; }
+  .fd-home-row .fd-row-name { flex: 1 1 100%; }
+  .fd-home-row .fd-batch-summary { flex: 1 1 45%; }
+  .fd-home-row .btn { margin-left: auto; }
+}
+@media (max-width: 640px) {
+  .fd-today, .fd-next img { display: none; }
+  .fd-next { background-position: left; }
+  .fd-checklist { padding: 1rem; gap: 0.8rem; }
+  .fd-checklist li { font-size: 0.8rem; }
+  .fd-overview .fd-stat-card-link {
+    flex-direction: column;
+    text-align: center;
+    font-size: 0.76rem;
+    margin-inline: 0;
+    padding: 0.25rem;
+  }
+  .fd-overview .fd-stat-card-link + a::before { left: 0; top: 20%; }
+  .fd-overview .fd-stat-icon { width: 34px; height: 34px; font-size: 1rem; }
+  .fd-home-section, .fd-activity { padding-inline: 1.1rem; }
+  .fd-overview .fd-stat-number { font-size: 1.25rem; }
+  .fd-home-row .btn { margin-left: 0; }
+  .fd-home-batch .fd-batch-summary { flex-basis: 100%; }
+  .fd-home-batch .btn { margin-left: auto; }
+}

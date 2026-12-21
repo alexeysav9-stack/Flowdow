@@ -7,22 +7,21 @@
 <div class="fd-page-header">
   <div>
     <h1 class="fd-page-title">{% trans "Таблицы" %}</h1>
-    <p class="fd-page-subtitle">{% trans "Источники данных CSV и XLSX для автоматической подстановки в шаблоны документов." %}</p>
   </div>
   {% if user_permissions.can_manage_data_sources %}
     <div class="fd-page-actions">
       <a href="{% url 'data_sources:upload' %}" class="btn btn-primary d-inline-flex align-items-center gap-2">
-        <i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+        <i class="bi bi-upload" aria-hidden="true"></i>
         <span>{% trans "Загрузить таблицу" %}</span>
       </a>
     </div>
   {% endif %}
 </div>
 
-<div class="fd-card mb-3">
-  <div class="p-3">
+<div class="fd-card fd-catalog">
+  <div class="fd-filters">
     <search>
-      <form method="get" class="row g-2 align-items-end">
+      <form method="get" class="fd-search-bar">
         <div class="col-md-7">
           <label for="dsFilterQ" class="form-label small fw-semibold text-muted mb-1">{% trans "Поиск таблиц" %}</label>
           <input id="dsFilterQ" type="search" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="{% trans 'Название или описание источника данных...' %}">
@@ -37,7 +36,7 @@
           </select>
         </div>
         <div class="col-md-2 d-flex gap-2">
-          <button type="submit" class="btn btn-primary btn-sm flex-grow-1">
+          <button type="submit" class="btn btn-outline-secondary btn-sm flex-grow-1">
             <i class="bi bi-search me-1" aria-hidden="true"></i>{% trans "Найти" %}
           </button>
           {% if search_query or selected_format %}
@@ -49,18 +48,15 @@
       </form>
     </search>
   </div>
-</div>
-
-<div class="fd-card">
   <div class="fd-card-header">
     <h2 class="fd-card-title">
       <i class="bi bi-table text-success" aria-hidden="true"></i>
-      <span>{% trans "Табличные наборы данных" %}</span>
+      <span>{% trans "Источники данных" %}</span>
     </h2>
     <span class="badge bg-light text-dark border fd-num">{% trans "Всего:" %} {{ page_obj.paginator.count }}</span>
   </div>
 
-  <div class="fd-table-scroll" tabindex="0" role="region" aria-label="{% trans 'Табличные наборы данных' %}">
+  <div class="fd-table-scroll" data-responsive-table tabindex="0" role="region" aria-label="{% trans 'Источники данных' %}">
     <table class="table table-hover align-middle mb-0 small">
       <thead>
         <tr>

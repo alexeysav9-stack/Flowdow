@@ -1,0 +1,16 @@
+Flowdow
+Copyright 2026 Flowdow Contributors
+https://github.com/alexeysav9-stack/Flowdow
+
+Flowdow is distributed under the Apache License, Version 2.0 (LICENSE.txt).
+Screenshots from docs/screenshots were converted to WebP. The example
+certificates were generated with Flowdow using the sample templates and
+fictional records in examples/. The sky and folder are AI-generated illustrations.
+
+Onest font
+Copyright 2021 The Onest Project Authors
+Distributed under the SIL Open Font License 1.1 (assets/OFL.txt).
+
+Third-party product names are used for identification or compatibility only.
+Microsoft, Windows, Excel and Word are trademarks of the Microsoft group
+of companies. This project is independent of Microsoft.
