@@ -1,73 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" role="img" aria-label="Flowdow">
   <defs>
-    <clipPath id="tile">
-    <rect width="512" height="512" rx="125"/>
-    </clipPath>
-    <linearGradient id="blue" gradientUnits="userSpaceOnUse" x1="134" y1="-7" x2="372" y2="535">
-      <stop offset="0" stop-color="#16e6e9"/>
-      <stop offset=".26" stop-color="#00a2ff"/>
-      <stop offset=".53" stop-color="#0744fa"/>
-      <stop offset=".8" stop-color="#270ce3"/>
-      <stop offset="1" stop-color="#5641ff"/>
-    </linearGradient>
-    <radialGradient id="foam" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(70 23) rotate(-22) scale(312 120)">
-      <stop offset="0" stop-color="#9dfff3"/>
-      <stop offset=".53" stop-color="#2bffe4" stop-opacity=".75"/>
-      <stop offset="1" stop-color="#37eeee" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="dive" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(358 103) rotate(-35) scale(280 158)">
-      <stop offset="0" stop-color="#190dca"/>
-      <stop offset=".55" stop-color="#0b3bfc" stop-opacity=".8"/>
-      <stop offset="1" stop-color="#0356ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="surge" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(92 329) rotate(-47) scale(299 123)">
-      <stop offset="0" stop-color="#0095ff"/>
-      <stop offset=".5" stop-color="#046bff" stop-opacity=".85"/>
-      <stop offset="1" stop-color="#164cff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="beam" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(445 49) rotate(-42) scale(319 156)">
-      <stop offset="0" stop-color="#5cedff"/>
-      <stop offset=".47" stop-color="#069fff"/>
-      <stop offset=".89" stop-color="#135dff" stop-opacity=".37"/>
-      <stop offset="1" stop-color="#1262ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="violet" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(485 369) rotate(-35) scale(322 116)">
-      <stop offset="0" stop-color="#946bff"/>
-      <stop offset=".54" stop-color="#6931ff" stop-opacity=".77"/>
-      <stop offset="1" stop-color="#532eff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(423 503) rotate(-16) scale(388 105)">
-      <stop offset="0" stop-color="#80fbff"/>
-      <stop offset=".3" stop-color="#89acff"/>
-      <stop offset=".61" stop-color="#664cff" stop-opacity=".91"/>
-      <stop offset="1" stop-color="#5d38ff" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="torus" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(-5 512) rotate(-55) scale(215 85)">
-      <stop offset="0" stop-color="#8ae7ff"/>
-      <stop offset=".35" stop-color="#389eff" stop-opacity=".87"/>
-      <stop offset="1" stop-color="#395cff" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="lip" gradientUnits="userSpaceOnUse" x1="212" y1="0" x2="298" y2="512">
-      <stop offset="0" stop-color="#ffffff" stop-opacity=".88"/>
-      <stop offset=".24" stop-color="#afffff" stop-opacity=".05"/>
-      <stop offset=".65" stop-color="#3c6cff" stop-opacity=".3"/>
-      <stop offset=".86" stop-color="#998eff" stop-opacity=".02"/>
-      <stop offset="1" stop-color="#beefff" stop-opacity=".68"/>
-    </linearGradient>
+    <linearGradient id="base0" x1=".19" y1="0" x2=".75" y2="1"><stop offset="0" stop-color="#39C7FF"/><stop offset="0.5" stop-color="#346CF9"/><stop offset="1" stop-color="#2348E8"/></linearGradient>
+    <radialGradient id="g0_0" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(200 156) rotate(-25) scale(360 80)"><stop stop-color="#DBFAFF" stop-opacity="0.65"/><stop offset="1" stop-color="#DBFAFF" stop-opacity="0"/></radialGradient>
   </defs>
-  <g clip-path="url(#tile)">
-    <rect width="512" height="512" fill="url(#blue)"/>
-    <rect width="512" height="512" fill="url(#foam)"/>
-    <rect width="512" height="512" fill="url(#dive)"/>
-    <path d="M-20 450C35 162 369 144 470 -12H-18Z" fill="url(#surge)"/>
-    <path d="M-14 512C62 189 340 217 497 -7H521V522H-14Z" fill="url(#beam)"/>
-    <rect width="512" height="512" fill="url(#violet)"/>
-    <path d="M51 534C215 361 461 503 523 253V536Z" fill="url(#glow)"/>
-    <rect width="512" height="512" fill="url(#torus)"/>
-    <g fill="none" stroke="url(#lip)" stroke-width="7" stroke-linejoin="round">
-      <rect width="512" height="512" rx="125"/>
-    </g>
-  </g>
+  <rect width="512" height="512" rx="125" fill="url(#base0)"/>
+  <rect width="512" height="512" rx="125" fill="url(#g0_0)"/>
   <g fill="#fff" transform="translate(48 131) scale(1.035)">
     <path d="M156 0H240Q245 0 243 5L222 55Q219 62 212 62H157Q136 62 129 80L124 94Q123 96 126 96H233Q239 96 236 102L231 113Q221 136 198 136H103Q99 136 97 141L64 234Q62 242 54 242H6Q-1 242 1 235L62 68Q83 0 156 0Z"/>
     <path d="M290 0H294C357 0 402 46 402 108C402 180 344 242 267 242H125Q119 242 122 235L142 184Q145 176 154 176H265C300 176 331 147 331 113C331 84 310 63 280 63H262Q255 63 258 57L279 7Q282 0 290 0Z"/>
