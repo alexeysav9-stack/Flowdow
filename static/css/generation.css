@@ -150,3 +150,7 @@
   #batch-documents td:nth-child(2), #batch-documents td[colspan] { grid-column: 1 / -1; grid-row: 1; }
   #batch-documents td:last-child .btn { border-color: #c1d3f4; }
 }
+
+#trialViewer { width: 94vw; height: 94vh; }
+#trialViewer::backdrop { background: rgb(16 28 54 / 55%); }
+#trialCanvas { height: calc(100% - 3rem); }

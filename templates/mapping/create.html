@@ -197,6 +197,11 @@
           <div id="mappingActionStatus" class="alert alert-info py-2 small mb-2 d-none" role="status" aria-live="polite"></div>
           <div id="mappingSourceDiffBox" class="alert alert-warning py-2 small mb-2 d-none" role="status" aria-live="polite"></div>
 
+          <template id="formatOptions">
+            <select class="form-select form-select-sm" aria-label="{% trans 'Формат' %}">
+              {% for key, label in value_formats %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+            </select>
+          </template>
           <div id="mappingRulesTableWrap"{% if not template_variables %} class="d-none"{% endif %}>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
               <div class="d-flex align-items-center gap-2 small fw-semibold text-dark" aria-live="polite">
@@ -211,11 +216,13 @@
                   <tr>
                     <th scope="col" class="fd-col-min-140">{% trans "Переменная шаблона" %}</th>
                     <th scope="col" class="fd-col-min-220">{% trans "Колонка источника данных" %}</th>
+                    <th scope="col" class="fd-col-min-140">{% trans "Формат" %}</th>
                     <th scope="col" class="fd-col-min-140">{% trans "Значение по умолчанию" %}</th>
                     <th scope="col" class="text-center fd-col-w-90">{% trans "Обязательное" %}</th>
                   </tr>
                 </thead>
                 <tbody id="mappingRulesBody">
+
                   {% for item in variable_rows %}
                     <tr data-variable="{{ item.name }}" data-is-system="{% if item.is_system %}true{% else %}false{% endif %}">
                       <td>
@@ -240,6 +247,11 @@
                           {% endfor %}
                         </select>
                         <div class="fd-sample-chip d-none"></div>
+                      </td>
+                      <td>
+                        <select class="form-select form-select-sm" name="fmt_{{ item.name }}" aria-label="{% trans 'Формат' %} {{ item.name }}">
+                          {% for key, label in value_formats %}<option value="{{ key }}"{% if key == item.value_format %} selected{% endif %}>{{ label }}</option>{% endfor %}
+                        </select>
                       </td>
                       <td>
                         <label for="def_{{ item.name }}" class="visually-hidden">{% blocktrans with var=item.name %}Если ячейка пуста, подставить для {{ var }}{% endblocktrans %}</label>

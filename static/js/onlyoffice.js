@@ -158,7 +158,14 @@
       throw createError("missing", "Template file not found");
     }
     if (!response.ok) throw createError("load", "Cannot load template");
-    const url = URL.createObjectURL(await response.blob());
+    return openDocument(await response.blob(), options);
+  };
+
+  window.openTrialViewer = file => openDocument(file, {readOnly: true});
+
+  async function openDocument(file, options) {
+    if (!window.DocsAPI) throw createError("assets", "Missing ONLYOFFICE assets");
+    const url = URL.createObjectURL(file);
     let instance;
     try {
       return await new Promise((resolve, reject) => {
@@ -179,10 +186,10 @@
           width: "100%", height: "100%", documentType: "word", type: "desktop",
           document: {
             title: "Flowdow.docx", url, fileType: "docx", key: "flowdow-" + Date.now(),
-            permissions: {edit: true, download: true, print: false, chat: false, protect: false},
+            permissions: {edit: !options.readOnly, download: true, print: false, chat: false, protect: false},
           },
           editorConfig: {
-            mode: "edit", lang: document.documentElement.lang,
+            mode: options.readOnly ? "view" : "edit", lang: document.documentElement.lang,
             user: {id: "flowdow", name: "Flowdow"},
             customization: {
               autosave: false, macros: false, plugins: false, help: false,
@@ -198,7 +205,7 @@
             },
           },
           events: {
-            onDocumentStateChange: event => { if (event.data) options.onEdit(); },
+            onDocumentStateChange: event => { if (event.data && !options.readOnly) options.onEdit(); },
             onError: () => {
               if (!settled) fail("engine", "ONLYOFFICE error");
               else if (activeErrorHandler) activeErrorHandler();
@@ -208,7 +215,9 @@
               settled = true;
               clearTimeout(timer);
               try {
-                resolve(connect(instance, options));
+                resolve(options.readOnly
+                  ? {destroy: () => instance.destroyEditor()}
+                  : connect(instance, options));
               } catch (error) {
                 try {
                   instance?.destroyEditor?.();
@@ -224,5 +233,5 @@
     } finally {
       URL.revokeObjectURL(url);
     }
-  };
+  }
 })();

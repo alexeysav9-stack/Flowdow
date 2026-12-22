@@ -101,52 +101,6 @@
     </div>
   {% endif %}
 
-  <!-- Pre-Flight Sample Substitution Preview -->
-  {% if sample_previews %}
-    <div class="fd-preview">
-      <details {% if sample_previews.0.errors %}open{% endif %}>
-        <summary class="small d-flex align-items-center justify-content-between gap-2 flex-wrap">
-          <span class="d-flex align-items-center gap-2">
-            <i class="bi bi-eye text-primary" aria-hidden="true"></i>
-            <span>{% blocktrans with shown=sample_previews|length total=selected_mapping.data_source.row_count %}Примеры подстановки для первых {{ shown }} из {{ total }} строк таблицы{% endblocktrans %}</span>
-          </span>
-          {% if is_valid %}<span class="text-success-emphasis">
-            <i class="bi bi-check-circle me-1" aria-hidden="true"></i>{% trans "Правила схемы проверены." %}
-          </span>{% endif %}
-        </summary>
-        <div class="fd-text-xs text-muted mt-2 mb-2">
-          {% trans "Цепочка подстановки: Поле Word → столбец таблицы → значение" %}
-        </div>
-        <div class="row g-3">
-          {% for preview in sample_previews %}
-            <div class="col-12 col-xl-4">
-              <div class="border rounded p-3 h-100 bg-white small">
-                <div class="d-flex align-items-center justify-content-between mb-2">
-                  <span class="fw-bold text-dark">{% blocktrans with row=preview.row_number %}Строка {{ row }}{% endblocktrans %}</span>
-                  {% if preview.errors %}
-                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{% trans "Есть ошибки" %}</span>
-                  {% else %}
-                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "OK" %}</span>
-                  {% endif %}
-                </div>
-                <dl class="mb-0 fd-text-xs">
-                  {% for item in preview.items %}
-                    <div class="d-flex justify-content-between gap-2 py-1 border-bottom">
-                      <dt class="text-muted fw-normal fd-wrap-anywhere">
-                        <code>{{ item.variable }}</code> &rarr; {% if item.source_column %}{{ item.source_column }}{% else %}{% trans "по умолчанию" %}{% endif %}
-                      </dt>
-                      <dd class="mb-0 fw-semibold text-dark text-end fd-wrap-anywhere">&rarr; {% if item.value %}{{ item.value|truncatechars:48 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
-                    </div>
-                  {% endfor %}
-                </dl>
-              </div>
-            </div>
-          {% endfor %}
-        </div>
-      </details>
-    </div>
-  {% endif %}
-
   {% if restore_context %}
     <div class="alert {% if restore_context.warnings %}alert-warning{% else %}alert-info{% endif %} mb-4" role="status">
       <div class="fw-semibold mb-1">
@@ -172,9 +126,24 @@
   {% endif %}
 
   {% include "generation/record_selection.html" %}
+  {% if onlyoffice_enabled and is_valid %}
+    <dialog id="trialViewer" class="rounded border-0 shadow" aria-labelledby="trialTitle">
+      <div class="d-flex align-items-center justify-content-between mb-2">
+        <h2 class="h5 mb-0" id="trialTitle">{% trans "Пробный документ" %}</h2>
+        <button type="button" class="btn-close" aria-label="{% trans 'Закрыть' %}"></button>
+      </div>
+      <div role="status" data-error="{% trans 'Не удалось открыть документ. Скачайте пробный DOCX или повторите попытку.' %}">{% trans "Открываем документ…" %}</div>
+      <div id="trialCanvas"></div>
+    </dialog>
+  {% endif %}
 {% endif %}
 {% endblock %}
 
 {% block extra_js %}
+{% if onlyoffice_enabled and selected_mapping and is_valid %}
+<script src="{% static onlyoffice_api %}" defer></script>
+<script src="{% static 'js/onlyoffice.js' %}" defer></script>
+<script src="{% static 'js/trial-viewer.js' %}" defer></script>
+{% endif %}
 <script src="{% static 'js/generation-wizard.js' %}"></script>
 {% endblock %}

@@ -7,6 +7,7 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 
 from apps.core.models import TimeStampedModel
+from apps.core.value_formats import ValueFormat
 from apps.data_sources.models import DataSource
 from apps.templates_manager.models import Template
 
@@ -71,6 +72,11 @@ class MappingConfig(TimeStampedModel):
                 "source_column": rule.source_column,
                 "default_value": rule.default_value,
                 "required": rule.required,
+                **(
+                    {"value_format": rule.value_format}
+                    if rule.value_format != ValueFormat.SOURCE
+                    else {}
+                ),
             }
             for rule in self.rules.all()
         }
@@ -100,6 +106,12 @@ class MappingRule(TimeStampedModel):
         default="",
         verbose_name=_("Колонка источника"),
         help_text=_("Название колонки в таблице данных."),
+    )
+    value_format = models.CharField(
+        max_length=16,
+        choices=ValueFormat.choices,
+        default=ValueFormat.SOURCE,
+        verbose_name=_("Формат"),
     )
     default_value = models.CharField(
         max_length=500,

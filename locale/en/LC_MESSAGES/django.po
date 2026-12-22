@@ -4864,3 +4864,52 @@ msgstr "An unexpected error occurred while saving the template."
 #: apps/templates_manager/editor_views.py
 msgid "Название должно содержать хотя бы одну букву или цифру."
 msgstr "The name must contain at least one letter or digit."
+
+msgid "Как в таблице"
+msgstr "As imported"
+
+msgid "Дата (22.12.2026)"
+msgstr "Date (22.12.2026)"
+
+msgid "Дата (2026-12-22)"
+msgstr "Date (2026-12-22)"
+
+msgid "Число (1234,50)"
+msgstr "Number (1234,50)"
+
+msgid "Сумма (1 234,50)"
+msgstr "Amount (1 234,50)"
+
+msgid "Код (00123)"
+msgstr "Code (00123)"
+
+msgid "Выберите допустимый формат переменной."
+msgstr "Choose a valid variable format."
+
+#, python-format
+msgid "Строка %(row)d: значение «%(var)s» не соответствует выбранному формату."
+msgstr "Row %(row)d: the value of “%(var)s” does not match the selected format."
+
+msgid "Выберите строку для пробного документа."
+msgstr "Select a row for the sample document."
+
+msgid "Выбранная строка больше недоступна."
+msgstr "The selected row is no longer available."
+
+msgid "Примеры подстановки для выбранных строк (до трёх)"
+msgstr "Preview selected rows (up to three)"
+
+msgid "Пробный документ"
+msgstr "Sample document"
+
+msgid "Открываем документ…"
+msgstr "Opening document…"
+
+msgid "Открыть пробный DOCX"
+msgstr "Open sample DOCX"
+
+msgid "Скачать пробный DOCX"
+msgstr "Download sample DOCX"
+
+msgid "Не удалось открыть документ. Скачайте пробный DOCX или повторите попытку."
+msgstr "Unable to open the document. Download the sample DOCX or try again."

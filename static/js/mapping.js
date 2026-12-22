@@ -258,6 +258,7 @@ document.addEventListener("DOMContentLoaded", function () {
       const defEl = row.querySelector('input[name="def_' + CSS.escape(varName) + '"]');
       const reqEl = row.querySelector('input[name="req_' + CSS.escape(varName) + '"]');
       state.set(varName, {
+        valueFormat: row.querySelector('select[name^="fmt_"]').value,
         sourceColumn: colEl ? colEl.value : "",
         defaultValue: defEl ? defEl.value : "",
         required: reqEl ? reqEl.checked : true,
@@ -493,6 +494,13 @@ document.addEventListener("DOMContentLoaded", function () {
 
       tr.appendChild(tdVar);
       tr.appendChild(tdCol);
+      const tdFormat = document.createElement("td");
+      const formatSelect = document.getElementById("formatOptions").content.firstElementChild.cloneNode(true);
+      formatSelect.name = "fmt_" + varName;
+      formatSelect.setAttribute("aria-label", formatSelect.getAttribute("aria-label") + " " + varName);
+      formatSelect.value = prev ? prev.valueFormat : item.value_format || "source";
+      tdFormat.appendChild(formatSelect);
+      tr.appendChild(tdFormat);
       tr.appendChild(tdDef);
       tr.appendChild(tdReq);
       tbody.appendChild(tr);

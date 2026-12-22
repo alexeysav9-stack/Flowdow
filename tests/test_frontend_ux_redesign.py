@@ -390,7 +390,7 @@ def test_generation_wizard_preview_extra_columns_and_no_auto_submit(client, stan
     assert res.status_code == 200
     html = res.content.decode("utf-8")
     assert "Правила схемы проверены." in html
-    assert "Примеры подстановки для первых" in html
+    assert "Примеры подстановки для выбранных" in html
     assert "ШестоеЗначение" in html
     assert 'id="toggleAllColumnsBtn"' in html
     assert 'data-extra-col="true"' in html

@@ -31,6 +31,7 @@ from apps.core.permissions import (
     scope_data_sources,
 )
 from apps.core.storage import delete_storage_file, get_storage_ref, open_for_processing
+from apps.core.value_formats import excel_display
 from apps.data_sources.constants import (
     ALLOWED_DATA_EXTENSIONS,
     CSV_CANDIDATE_DELIMITERS,
@@ -455,12 +456,12 @@ class XlsxImportService:
                 active_sheet = wb.active or wb[available_sheets[0]]
                 used_sheet = active_sheet.title
 
-            row_iterator = active_sheet.iter_rows(values_only=True)
+            row_iterator = active_sheet.iter_rows()
 
             raw_header_row: tuple[Any, ...] | None = None
             for row in row_iterator:
-                if any(cell is not None and str(cell).strip() != "" for cell in row):
-                    raw_header_row = row
+                if any(cell.value is not None and str(cell.value).strip() for cell in row):
+                    raw_header_row = tuple(cell.value for cell in row)
                     break
 
             if raw_header_row is None:
@@ -504,7 +505,7 @@ class XlsxImportService:
             def _iter_rows() -> Iterator[dict[str, Any]]:
                 emitted_rows = 0
                 for row in row_iterator:
-                    if not any(cell is not None and str(cell).strip() != "" for cell in row):
+                    if not any(cell.value is not None and str(cell.value).strip() for cell in row):
                         continue
 
                     if emitted_rows >= effective_max_rows:
@@ -514,9 +515,7 @@ class XlsxImportService:
                         )
 
                     row_dict = {
-                        col_name: cls._format_cell_value(
-                            row[col_idx] if col_idx < len(row) else None
-                        )
+                        col_name: cls._display_cell(row[col_idx]) if col_idx < len(row) else ""
                         for col_idx, col_name in enumerate(headers)
                     }
                     emitted_rows += 1
@@ -555,6 +554,14 @@ class XlsxImportService:
                     % {"sheet": used_sheet}
                 )
             return headers, rows, used_sheet
+
+    @classmethod
+    def _display_cell(cls, cell: Any) -> str:
+        if cell.value is not None and cell.number_format and cell.number_format != "General":
+            displayed = excel_display(cell.value, cell.number_format)
+            if displayed is not None:
+                return displayed
+        return cls._format_cell_value(cell.value)
 
     @classmethod
     def _format_cell_value(cls, val: Any) -> str:

@@ -22,6 +22,8 @@ document.addEventListener("DOMContentLoaded", function () {
   const selectedSummary = document.getElementById("wizardSelectedSummary");
   const emptySelection = document.getElementById("wizardEmptySelection");
   const preflightPanel = document.getElementById("wizardPreflightPanel");
+  const samples = document.getElementById("wizardSamples");
+  const cards = document.getElementById("wizardSampleCards");
   const launch = document.getElementById("wizardLaunch");
   const launchLabel = document.getElementById("wizardLaunchLabel");
   const launchStatus = document.getElementById("wizardLaunchStatus");
@@ -285,6 +287,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const tokenInput = wizardForm.elements.namedItem("page_token");
     if (mappingInput) body.append("mapping_id", mappingInput.value);
     body.append("draft", draft);
+    body.append("include_samples", "1");
     if (tokenInput) body.append("page_token", tokenInput.value);
     checkboxes.forEach(function (checkbox) {
       if (checkbox.checked) {
@@ -308,6 +311,11 @@ document.addEventListener("DOMContentLoaded", function () {
         throw new Error(payload.error || "Preflight error");
       }
       preflightState.checking = false;
+      if (cards && payload.samples_html) {
+        const fragment = new DOMParser().parseFromString(payload.samples_html, "text/html");
+        cards.replaceChildren(...fragment.body.childNodes);
+        samples.hidden = false;
+      }
       renderPreflightPayload(payload);
     } catch (err) {
       if (controller.signal.aborted || (err && err.name === "AbortError")) return;
@@ -324,6 +332,10 @@ document.addEventListener("DOMContentLoaded", function () {
 
   function schedulePreflightCheck() {
     // A previous response must not re-enable launch while the new selection is pending.
+    if (samples) {
+      samples.hidden = true;
+      cards.replaceChildren();
+    }
     if (preflightController) preflightController.abort();
     if (preflightTimer !== null) {
       clearTimeout(preflightTimer);
@@ -379,6 +391,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
   let submitting = false;
   wizardForm.addEventListener("submit", function (event) {
+    if (event.submitter?.name === "trial_id") return;
     if (submitting || (event.submitter === launch && launch.disabled)) {
       event.preventDefault();
       return;

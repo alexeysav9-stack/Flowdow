@@ -53,10 +53,9 @@ from apps.generation.preflight_services import (
 from apps.generation.preflight_services import (
     validate_selected_records as _validate_selected_records,
 )
-from apps.generation.snapshot_services import accept_launch
+from apps.generation.snapshot_services import accept_launch, read_template
 from apps.mapping.models import MappingConfig
-from apps.mapping.services import MappingValidationService, get_system_variables
-from apps.organizations.services import OrganizationService
+from apps.mapping.services import MappingValidationService
 from apps.templates_manager.models import Template
 
 logger = logging.getLogger(__name__)
@@ -381,49 +380,29 @@ class DocumentGenerationService:
         return qs
 
     @classmethod
-    def build_wizard_sample_preview(
-        cls,
-        mapping_config: MappingConfig,
-        *,
-        limit: int = 3,
-    ) -> list[dict[str, Any]]:
-        """Builds resolved variable values for the first N records as pre-flight UX preview."""
-        if not mapping_config.template or not mapping_config.data_source:
-            return []
-        rules_dict = mapping_config.get_rules_dict()
-        template_vars = list(mapping_config.template.detected_variables or [])
-        system_vars = get_system_variables(
-            date_format=OrganizationService.get_effective_date_format()
+    def render_trial(
+        cls, mapping: MappingConfig, selection: SelectedDataRecords | None, record_id: str
+    ) -> tuple[io.BytesIO, int]:
+        """Render a selected row without creating batch history or stored files."""
+        if (
+            selection is None
+            or not record_id.isascii()
+            or not record_id.isdigit()
+            or len(record_id) > 19
+            or int(record_id) not in selection.ordered_ids
+        ):
+            raise GenerationValidationError(_("Выберите строку для пробного документа."))
+        record = mapping.data_source.records.filter(pk=int(record_id)).first()
+        if record is None:
+            raise GenerationValidationError(_("Выбранная строка больше недоступна."))
+        context, errors = MappingValidationService.build_record_context(
+            mapping, record.data, row_number=record.row_number
         )
-        sample_records = list(
-            mapping_config.data_source.records.all().order_by("row_number")[:limit]
-        )
-
-        previews: list[dict[str, Any]] = []
-        for rec in sample_records:
-            context, row_errors = MappingValidationService.build_record_context(
-                mapping_config,
-                rec.data,
-                row_number=rec.row_number,
-                rules_dict=rules_dict,
-                template_vars=template_vars,
-                system_vars=system_vars,
-            )
-            previews.append(
-                {
-                    "row_number": rec.row_number,
-                    "items": [
-                        {
-                            "variable": var,
-                            "source_column": rules_dict.get(var, {}).get("source_column", ""),
-                            "value": str(context.get(var, "")),
-                        }
-                        for var in template_vars
-                    ],
-                    "errors": row_errors,
-                }
-            )
-        return previews
+        if errors:
+            raise GenerationValidationError("; ".join(errors))
+        stream = cls.render_template_to_stream(io.BytesIO(read_template(mapping.template)), context)
+        stream.seek(0)
+        return stream, record.row_number
 
     @classmethod
     def validate_selected_records(
