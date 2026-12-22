@@ -6,6 +6,13 @@
 
 ---
 
+## Version 0.5.0 checks
+
+- [ ] While offline, create a template, insert a column and save a new version.
+- [ ] Import an XLSX with masks `00000`, `dd.mm.yyyy`, `0.00`. Verify `00123`, `22.12.2026`, `1234,50`.
+- [ ] Select only row five. Open and download a sample DOCX. Confirm that history has not changed.
+- [ ] Generate the batch and compare the sample values with the final document.
+
 ## 1. Automated Verification (CI / Pre-Release)
 
 All automated checks must pass prior to cutting a release:

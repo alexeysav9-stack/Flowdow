@@ -914,7 +914,7 @@ def test_app_version_resolved_from_pyproject_and_bundle_manifest(client, tmp_pat
     from config.runtime import read_pyproject_version, resolve_app_version
 
     expected_repo_version = read_pyproject_version(settings.BASE_DIR)
-    assert expected_repo_version == "0.4.0"
+    assert expected_repo_version == "0.5.0"
     assert resolve_app_version(settings.BASE_DIR) == expected_repo_version
     assert settings.APP_VERSION == expected_repo_version
 

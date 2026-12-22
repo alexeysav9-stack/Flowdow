@@ -30,6 +30,8 @@ Flowdow fills in the issue date automatically. Click **Save Field Rules**.
 
 ## 3. Generate and check the documents
 
+First select only the fifth row. Click **Open sample DOCX** and check for Michael Brown and $7,500. Leave Salary set to **As imported** because the cell already includes the currency symbol. Close the preview.
+
 1. Click **Select Rows** → **Select the entire data set**.
 2. Check that all five documents are ready to generate. Click **Create 5 documents**.
 3. Download the ZIP from the batch page. It should contain five DOCX files. The first row of the English spreadsheet should produce a certificate for John Doe with a monthly salary of $9,500 and today's date.

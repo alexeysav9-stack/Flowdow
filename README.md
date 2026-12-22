@@ -16,7 +16,7 @@
 
 Generate contracts, certificates, or invoices on your own PC or office server. Download individual documents or the whole batch as a ZIP archive. Both the web interface and the Windows launcher support English and Russian.
 
-[**Download for Windows**](https://github.com/alexeysav9-stack/Flowdow/releases/latest) · [Try five sample certificates](examples/README.md) · [Run from source](#source) · [Changes in 0.4.0](CHANGELOG.md)
+[**Download for Windows**](https://github.com/alexeysav9-stack/Flowdow/releases/latest) · [Try five sample certificates](examples/README.md) · [Run from source](#source) · [Changes in 0.5.0](CHANGELOG.md)
 
 </div>
 
@@ -47,6 +47,14 @@ The dashboard's quick start guide suggests the next step. The [sample walkthroug
 4. Click **Select Rows** → **Select the entire data set**. Check that all five rows are ready, then click **Create 5 documents**. Download the ZIP from the batch page.
 
 For the next batch, click **Create Documents** in the sidebar and choose your saved rules. Selected rows stay checked as you search and move between pages.
+
+## Field formats and sample DOCX
+
+In **Field Rules**, choose a **Format** for each field. Keep **As imported** for text that already includes a currency symbol. Codes are padded on the left to at least five digits. Dates can use `22.12.2026` or `2026-12-22`. Numbers appear as `1234,50` and amounts as `1 234,50`. The wizard identifies the row and field if a value cannot be formatted.
+
+Select one row and choose **Open sample DOCX** or **Download sample DOCX**. In-browser viewing requires the built-in editor. When you select multiple rows, the wizard previews up to three in spreadsheet order. A sample does not create a batch or appear in history.
+
+New XLSX imports recognize common Excel masks including `00000`, `dd.mm.yyyy` and `0.00`. For previously imported tables, select a field format or import the original workbook again.
 
 ## Create DOCX templates in Flowdow
 

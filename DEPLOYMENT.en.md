@@ -6,6 +6,12 @@ This guide covers deploying a single-tenant **Flowdow** instance on Windows (via
 
 ---
 
+## Upgrading to 0.5.0
+
+Back up the database and media files. Stop Flowdow and install the new version. Windows applies `mapping.0004_variable_format` on startup. For a manual source deployment, run `python manage.py migrate` and `python manage.py collectstatic --noinput` in the application environment before restarting. Prepare ONLYOFFICE assets before collecting static files to enable the in-browser viewer.
+
+New XLSX imports recognize common Excel masks including `00000`, `dd.mm.yyyy` and `0.00`. For previously imported tables, select a field format or import the original workbook again.
+
 ## Part I. Windows Deployment (`Flowdow-Setup.exe`)
 
 ### 1. Release Artifacts

@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [0.5.0] - 2026-12-22
+
+- Create and edit DOCX templates offline with ONLYOFFICE. Drag columns into the document to insert fields.
+- Choose formats for codes, dates, numbers and amounts per field.
+- Previews now follow selected rows across searches and pages.
+- Open or download a sample DOCX before starting a batch.
+- New XLSX imports recognize common Excel masks including `00000`, `dd.mm.yyyy` and `0.00`. For previously imported tables, select a field format or import the original workbook again.
+
 ## [0.4.0] - 2026-12-13
 
 ### Changed
