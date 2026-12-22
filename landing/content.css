@@ -61,7 +61,7 @@ dd { color: #124daf; background: #edf5ff; padding: 2px 7px; border-radius: 5px; 
 .tour { display: grid; grid-template-columns: 36fr 58fr; align-items: center; gap: 5%; margin-top: 54px }
 .choices { display: grid; gap: 12px }
 .choices button {
-  display: flex; align-items: start; gap: 18px; text-align: left; padding: 24px;
+  display: flex; align-items: start; gap: 16px; text-align: left; padding: 16px 20px;
   border: 1px solid transparent; border-radius: 20px; line-height: 1.52;
   color: var(--text); transition: background .3s, box-shadow .3s;
 }
@@ -148,8 +148,8 @@ footer .brand { margin-right: auto; font-size: 25px }
   .paper { font-size: 13px }
   .paper h3 { font-size: 18px }
   .tour { display: flex; flex-direction: column; gap: 34px; margin-top: 36px }
-  .choices { grid-template-columns: repeat(3,1fr) }
-  .choices button { display: block; padding: 14px }
+  .choices { grid-template-columns: repeat(2,1fr) }
+  .choices button { padding: 14px }
   .choices strong { font-size: 17px }
   #preview { width: min(94%,720px) }
   .channels { grid-template-columns: 1fr 1fr }

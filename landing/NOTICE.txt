@@ -3,7 +3,7 @@ Copyright 2026 Flowdow Contributors
 https://github.com/alexeysav9-stack/Flowdow
 
 Flowdow is distributed under the Apache License, Version 2.0 (LICENSE.txt).
-Screenshots from docs/screenshots were converted to WebP. The example
+Screenshots show Flowdow 0.5.0 with fictional sample data. The example
 certificates were generated with Flowdow using the sample templates and
 fictional records in examples/. The sky and folder are AI-generated illustrations.
 
