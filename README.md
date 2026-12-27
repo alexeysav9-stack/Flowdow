@@ -44,7 +44,7 @@ The dashboard's quick start guide suggests the next step. The [sample walkthroug
 1. Go to **DOCX Templates** → **Upload Template**. Choose the [employment certificate](examples/sample_certificate_eng.docx). In the same form, create a document type named “Employment Certificate” and leave the status set to **Active**.
 2. In **Tables**, import the employee list as [XLSX](examples/sample_employees_eng.xlsx) or [CSV](examples/sample_employees_eng.csv).
 3. Go to **Field Rules** → **Link Fields**. Select the template and table. For example, link `{{ full_name }}` to “Full Name” and `{{ salary }}` to “Salary”. Leave `{{ current_date }}` unmapped to insert today's date automatically. Save the rules.
-4. Click **Select Rows** → **Select the entire data set**. Check that all five rows are ready, then click **Create 5 documents**. Download the ZIP from the batch page.
+4. Click **Select Rows** → **Select the entire data set**. Open or download a trial DOCX, check that all five rows are ready, then click **Create 5 documents**. Download the ZIP from the batch page.
 
 For the next batch, click **Create Documents** in the sidebar and choose your saved rules. Selected rows stay checked as you search and move between pages.
 
@@ -71,7 +71,7 @@ python scripts/install_onlyoffice.py
 python manage.py collectstatic --noinput
 ```
 
-For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). For the optional browser tests, install Playwright. Set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable path. For Firefox, run `playwright install firefox` and set `FLOWDOW_TEST_FIREFOX=1`. Run `pytest tests/test_templates/test_editor_browser.py` with either or both enabled.
+For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). For the optional browser tests, install Playwright. Set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable path. For Firefox, run `playwright install firefox` and set `FLOWDOW_TEST_FIREFOX=1`. Run `pytest tests/test_templates/test_editor_browser.py tests/test_generation/test_trial_browser.py` to check the editor and trial DOCX (the trial test requires Chromium).
 
 ## Validation and retries
 
@@ -98,6 +98,14 @@ For an offline server, copy the prepared `static/vendor/onlyoffice` directory fr
 
 ![Validated field rules](docs/screenshots/mapping-detail.png)
 
+![DOCX editor with table fields](docs/screenshots/template-editor.png)
+
+![Field value format settings](docs/screenshots/mapping-form.png)
+
+![Selected rows and sample substitutions before generation](docs/screenshots/generation-wizard.png)
+
+![Trial DOCX in the browser](docs/screenshots/trial-preview.png)
+
 ![Audit trail filters and export](docs/screenshots/audit-log.png)
 
 </details>
@@ -116,6 +124,8 @@ On Windows, open [`Flowdow-GUI.bat`](Flowdow-GUI.bat) to start the graphical lau
 For development, choose one of the following options. Run the commands in Bash or Zsh from the repository root. Use [`.env.example`](.env.example) for a new environment. If you already have a `.env` file, check its database settings first.
 
 ### Docker Compose and PostgreSQL
+
+For the DOCX editor, first run `python scripts/install_onlyoffice.py` on a build machine with GitHub access. The editor assets will be available to the container.
 
 ```bash
 test -f .env || cp .env.example .env

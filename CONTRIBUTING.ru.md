@@ -61,6 +61,12 @@ pytest
 
 ---
 
+### Проверка редактора и пробного DOCX
+
+Подготовьте `python scripts/install_onlyoffice.py` и установите `python -m pip install playwright`. Для Chromium задайте `FLOWDOW_TEST_CHROMIUM` с путём к браузеру. Для Firefox выполните `playwright install firefox` и задайте `FLOWDOW_TEST_FIREFOX=1`. Запустите `pytest tests/test_templates/test_editor_browser.py tests/test_generation/test_trial_browser.py`. Проверка пробного DOCX использует Chromium.
+
+---
+
 ## 3. Стандарты кода и линтер
 
 В проекте настроена строгая проверка **Ruff**:

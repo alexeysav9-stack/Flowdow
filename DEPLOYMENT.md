@@ -86,6 +86,10 @@
 
 ### 3. Сборка и запуск Production-стека
 
+> **Встроенный редактор ONLYOFFICE:** каталог `static/vendor/onlyoffice/` не хранится в Git. Чтобы включить редактор в Docker-образе, выполните `python scripts/install_onlyoffice.py` **до** `docker compose build`. При настройке reverse proxy (nginx/Caddy/Traefik) **не задавайте** глобально `X-Frame-Options: DENY` или `Content-Security-Policy: frame-ancestors 'none'` на `/static/vendor/onlyoffice/` (это заблокирует iframe редактора) и отдавайте `.wasm` с MIME-типом `application/wasm`.
+
+После обновления исходников примените миграции (в том числе `mapping.0004_variable_format`) и обновите статику. Проверьте создание шаблона, сохранение версии и открытие пробного DOCX без интернета. Без ресурсов ONLYOFFICE доступны загрузка шаблона и скачивание пробного DOCX.
+
 #### Сценарий A: Сервер с доступом к registry/PyPI на этапе сборки
 
 ```bash
@@ -103,8 +107,6 @@ docker compose -f docker-compose.prod.yml --env-file .env.production ps
 #### Сценарий B: Полностью изолированный сервер без интернета (Air-Gapped)
 
 Все фронтенд-ресурсы (`Bootstrap 5.3.3`, `Bootstrap Icons 1.11.3`, шрифты и стили) уже размещены локально в `static/vendor/` и собираются в контейнер статических файлов на этапе сборки образа — обращений во внешнюю сеть интерфейс не совершает.
-
-> **Встроенный редактор ONLYOFFICE:** каталог `static/vendor/onlyoffice/` не хранится в Git. Чтобы включить редактор в Docker-образе, выполните `python scripts/install_onlyoffice.py` **до** `docker compose build`. При настройке reverse proxy (nginx/Caddy/Traefik) **не задавайте** глобально `X-Frame-Options: DENY` или `Content-Security-Policy: frame-ancestors 'none'` на `/static/vendor/onlyoffice/` (это заблокирует iframe редактора) и отдавайте `.wasm` с MIME-типом `application/wasm`.
 
 **Шаг 1. На сборочной машине с доступом в сеть (одной архитектуры с сервером, например `linux/amd64`):**
 

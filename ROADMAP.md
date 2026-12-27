@@ -54,6 +54,14 @@ This document tracks **Flowdow**'s completed milestones and upcoming evolutionar
 
 ---
 
+## ✅ Current workflow improvements
+
+- [x] Offline DOCX editor with variable insertion and versioned saves.
+- [x] Value formats in field rules.
+- [x] Trial DOCX before confirming batch generation.
+
+---
+
 ## 🔜 Phase 7: REST API & External Integrations (`v0.3.0+`)
 - [ ] Django REST Framework API endpoints (`/api/v1/templates/`, `/api/v1/data-sources/`, `/api/v1/mappings/`, `/api/v1/generate/`) with API token authentication.
 - [ ] Webhook notifications on batch completion and OpenAPI/Swagger documentation (`drf-spectacular`).

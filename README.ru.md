@@ -44,7 +44,7 @@
 1. **Шаблоны DOCX** → **Загрузить шаблон**. Выберите [шаблон справки](examples/sample_certificate_ru.docx). В этой же форме создайте тип документа «Справка с места работы» и оставьте статус **Активен**.
 2. В разделе **Таблицы** импортируйте список сотрудников в формате [XLSX](examples/sample_employees_ru.xlsx) или [CSV](examples/sample_employees_ru.csv).
 3. В разделе **Правила заполнения** нажмите **Связать поля**. Укажите шаблон и таблицу. Сопоставьте переменные со столбцами, например `{{ full_name }}` → «ФИО» и `{{ salary }}` → «Оклад». Оставьте `{{ current_date }}` без привязки, чтобы Flowdow подставил текущую дату. Сохраните правила.
-4. Нажмите **Перейти к выбору строк** → **Выбрать весь набор**. Проверьте, что готовы все пять строк, и нажмите **Создать 5 документов**. Скачайте ZIP из карточки пакета.
+4. Нажмите **Перейти к выбору строк** → **Выбрать весь набор**. Откройте или скачайте пробный DOCX, проверьте готовность пяти строк и нажмите **Создать 5 документов**. Скачайте ZIP из карточки пакета.
 
 Для следующего выпуска нажмите **Создать документы** в боковом меню и выберите сохранённые правила. Поиск и переход между страницами сохраняют отмеченные строки.
 
@@ -73,7 +73,7 @@ python manage.py collectstatic --noinput
 
 Для изолированного сервера можно заранее подготовить каталог `static/vendor/onlyoffice` на сборочной машине и перенести его перед сбором статики. Без ресурсов редактора остаётся доступна обычная загрузка DOCX. [Исходный код и лицензии редактора](scripts/onlyoffice/NOTICE.txt).
 
-Для проверки ввода и сохранения DOCX установите Playwright. Для Chromium укажите путь к исполняемому файлу в `FLOWDOW_TEST_CHROMIUM`. Для Firefox выполните `playwright install firefox` и задайте `FLOWDOW_TEST_FIREFOX=1`. Команда `pytest tests/test_templates/test_editor_browser.py` проверит все выбранные браузеры.
+Для проверки ввода и сохранения DOCX установите Playwright. Для Chromium укажите путь к исполняемому файлу в `FLOWDOW_TEST_CHROMIUM`. Для Firefox выполните `playwright install firefox` и задайте `FLOWDOW_TEST_FIREFOX=1`. Команда `pytest tests/test_templates/test_editor_browser.py tests/test_generation/test_trial_browser.py` проверит редактор и пробный DOCX (для пробного DOCX нужен Chromium).
 
 ## Проверка и повторный выпуск
 
@@ -100,6 +100,14 @@ python manage.py collectstatic --noinput
 
 ![Проверенные правила заполнения](docs/screenshots/ru/mapping-detail.png)
 
+![Редактор DOCX с полями таблицы](docs/screenshots/ru/template-editor.png)
+
+![Настройка формата значений](docs/screenshots/ru/mapping-form.png)
+
+![Выбор строк и примеры подстановки перед выпуском](docs/screenshots/ru/generation-wizard.png)
+
+![Пробный документ в браузере](docs/screenshots/ru/trial-preview.png)
+
 ![Фильтры и экспорт журнала аудита](docs/screenshots/ru/audit-log.png)
 
 </details>
@@ -118,6 +126,8 @@ cd Flowdow
 Ниже приведены два варианта для разработки. Команды рассчитаны на Bash или Zsh в корне репозитория. Для нового окружения используйте [`.env.example`](.env.example). Если `.env` уже существует, проверьте настройки подключения к БД.
 
 ### Docker Compose и PostgreSQL
+
+Для редактора DOCX заранее выполните `python scripts/install_onlyoffice.py` на машине сборки с доступом к GitHub. Ресурсы редактора будут доступны контейнеру.
 
 ```bash
 test -f .env || cp .env.example .env

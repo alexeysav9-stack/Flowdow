@@ -109,10 +109,15 @@ Flowdow/
 - **`DocumentType` & `Template`:** Separates document taxonomy from immutable template revisions (`v1`, `v2`, …) with `draft`, `active`, and `archived` states.
 - **`DocxSecurityValidator` & `TemplateInspectionService`:** Enforces file size/magic byte/OpenXML/zip-bomb checks, merges fragmented Word XML runs, and extracts Jinja2 AST placeholders (`{{ variable }}`) safely without code evaluation.
 
+- **Embedded editor:** `editor_views.py` and `editor_services.py` accept an ordinary DOCX produced by offline ONLYOFFICE in the browser and save a new revision through the template service. `apps.mapping.variables` generates safe field identifiers and column suggestions.
+
 ### 4.4 `apps.data_sources`, `apps.mapping`, `apps.generation`, `apps.audit`
 - **Data Ingestion:** Streaming `openpyxl` (`read_only=True`, `data_only=True`) and multi-encoding CSV (`utf-8`, `utf-8-sig`, `cp1251`) stored dynamically in `DataRecord.data` JSON.
 - **Mapping & Validation:** `MappingConfig` / `MappingRule` linking template variables, defaults, required toggles, and system variables (`current_date`, `current_datetime`, `current_year`, `system_platform`).
 - **Generation & Audit:** Isolated per-row rendering via `docxtpl` with automated ZIP batch packaging and full `AuditLog` tracking + formula-safe CSV export.
+
+- **Value formats:** `apps.core.value_formats` handles supported Excel masks and transforms values according to `MappingRule.value_format`. Preflight and generation share the substitution context.
+- **Trial documents:** POST `/generation/wizard/trial/` checks access and row selection, renders a DOCX in memory and returns it to the browser. Batch history and stored files are created on launch.
 
 ### 4.5 `launcher` & `packaging` (Desktop & LAN Distribution)
 - **`launcher`:** Manages Waitress subprocesses, SQLite WAL backup/restore (`BackupService`), external PostgreSQL `.env` config, Windows Service (`FlowdowServer` via NSSM or `pywin32`), Windows Firewall (`Private, Domain` TCP rules via single-UAC `admin_ops`), and Tkinter GUI + tray + optional Edge WebView2.

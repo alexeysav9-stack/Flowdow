@@ -61,6 +61,12 @@ pytest
 
 ---
 
+### Editor and trial DOCX checks
+
+Run `python scripts/install_onlyoffice.py` and install `python -m pip install playwright`. Set `FLOWDOW_TEST_CHROMIUM` to the browser executable path. For Firefox, run `playwright install firefox` and set `FLOWDOW_TEST_FIREFOX=1`. Run `pytest tests/test_templates/test_editor_browser.py tests/test_generation/test_trial_browser.py`. The trial DOCX browser test uses Chromium.
+
+---
+
 ## 3. Code Quality & Standards
 
 Flowdow enforces strict linting and formatting via **Ruff**:
