@@ -1,0 +1,39 @@
+{% load i18n l10n %}
+        <div class="row g-3">
+          {% for preview in sample_previews %}
+            <div class="col-12 col-xl-4">
+              <div class="border rounded p-3 h-100 bg-white small">
+                <div class="d-flex align-items-center justify-content-between mb-2">
+                  <span class="fw-bold text-dark">{% blocktrans with row=preview.row_number %}Строка {{ row }}{% endblocktrans %}</span>
+                  {% if preview.errors %}
+                    <span class="badge bg-danger-subtle text-danger-emphasis border border-danger-subtle">{% trans "Есть ошибки" %}</span>
+                  {% else %}
+                    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">{% trans "OK" %}</span>
+                  {% endif %}
+                </div>
+                <dl class="mb-0 fd-text-xs">
+                  {% for item in preview.items %}
+                    <div class="d-flex justify-content-between gap-2 py-1 border-bottom">
+                      <dt class="text-muted fw-normal fd-wrap-anywhere">
+                        <code>{{ item.variable }}</code> &rarr; {% if item.source_column %}{{ item.source_column }}{% else %}{% trans "по умолчанию" %}{% endif %}
+                      </dt>
+                      <dd class="mb-0 fw-semibold text-dark text-end fd-wrap-anywhere">&rarr; {% if item.value %}{{ item.value|truncatechars:48 }}{% else %}<span class="text-muted fst-italic">—</span>{% endif %}</dd>
+                    </div>
+                  {% endfor %}
+                </dl>
+                {% if not preview.errors %}
+                  {% if onlyoffice_enabled %}
+                    <button type="button" class="btn btn-primary btn-sm mt-3" data-trial-open>
+                      {% trans "Открыть пробный DOCX" %}
+                    </button>
+                  {% endif %}
+                  <button type="submit" class="btn btn-outline-primary btn-sm mt-3"
+                          formaction="{% url 'generation:wizard_trial' %}" formnovalidate
+                          name="trial_id" value="{{ preview.record_id|unlocalize }}">
+                    {% trans "Скачать пробный DOCX" %}
+                  </button>
+                {% endif %}
+              </div>
+            </div>
+          {% endfor %}
+        </div>

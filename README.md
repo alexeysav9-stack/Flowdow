@@ -16,7 +16,7 @@
 
 Generate contracts, certificates, or invoices on your own PC or office server. Download individual documents or the whole batch as a ZIP archive. Both the web interface and the Windows launcher support English and Russian.
 
-[**Download for Windows**](https://github.com/alexeysav9-stack/Flowdow/releases/latest) · [Try five sample certificates](examples/README.md) · [Run from source](#source) · [Changes in 0.4.0](CHANGELOG.md)
+[**Download for Windows**](https://github.com/alexeysav9-stack/Flowdow/releases/latest) · [Try five sample certificates](examples/README.md) · [Run from source](#source) · [Changelog](CHANGELOG.md)
 
 </div>
 
@@ -44,12 +44,34 @@ The dashboard's quick start guide suggests the next step. The [sample walkthroug
 1. Go to **DOCX Templates** → **Upload Template**. Choose the [employment certificate](examples/sample_certificate_eng.docx). In the same form, create a document type named “Employment Certificate” and leave the status set to **Active**.
 2. In **Tables**, import the employee list as [XLSX](examples/sample_employees_eng.xlsx) or [CSV](examples/sample_employees_eng.csv).
 3. Go to **Field Rules** → **Link Fields**. Select the template and table. For example, link `{{ full_name }}` to “Full Name” and `{{ salary }}` to “Salary”. Leave `{{ current_date }}` unmapped to insert today's date automatically. Save the rules.
-4. Click **Select Rows** → **Select the entire data set**. Check that all five rows are ready, then click **Create 5 documents**. Download the ZIP from the batch page.
+4. Click **Select Rows** → **Select the entire data set**. Open or download a trial DOCX, check that all five rows are ready, then click **Create 5 documents**. Download the ZIP from the batch page.
 
 For the next batch, click **Create Documents** in the sidebar and choose your saved rules. Selected rows stay checked as you search and move between pages.
 
+## Create DOCX templates in Flowdow
+
+Open **DOCX templates → Create template**, use the pencil next to a version, or start from a table. Write in the document, then drag a column or a system field into the text. Click to insert at the cursor, press Enter to insert the first search result, or use **Add** for custom fields. A table imported in a separate tab becomes available when you return.
+
+Press **Ctrl+S** to name the template and save a new version. Choose **Keep as draft** to finish it later. Replacing an active template requires confirmation. When a table is selected, review the suggested mappings after saving an active template with variables.
+
+This integration uses a pinned [community offline build](https://github.com/sweetwisdom/onlyoffice-web-local/tree/075da64d993c6dc5d4920902410a71bf9782d308) of the ONLYOFFICE document editor. DOCX conversion runs in the browser without a Document Server or internet access. Co-editing, macros and spelling are disabled. Some fonts have open substitutes, so review pagination before issuing documents.
+
+When building from source, run these commands once with Git and access to GitHub, then restart Flowdow.
+
+```sh
+python scripts/install_onlyoffice.py
+python manage.py collectstatic --noinput
+```
+
+For an offline server, copy the prepared `static/vendor/onlyoffice` directory from your build machine before collecting static files. The usual upload workflow is available without the editor assets. See [editor sources and licenses](scripts/onlyoffice/NOTICE.txt). For the optional browser tests, install Playwright. Set `FLOWDOW_TEST_CHROMIUM` to the Chromium executable path. For Firefox, run `playwright install firefox` and set `FLOWDOW_TEST_FIREFOX=1`. Run `pytest tests/test_templates/test_editor_browser.py tests/test_generation/test_trial_browser.py` to check the editor and trial DOCX (the trial test requires Chromium).
+
+## Value formats
+
+In the field rules editor, choose a **Format** for each variable. The default, **As imported**, uses the value from the table. Options include dates (`22.12.2026`, `2026-12-22`), a two-decimal number (`1234,50`), a grouped amount (`1 234,50`), and a code padded to at least five digits (`00123`). An incompatible value produces a preflight error. XLSX import also respects supported date, number and code cell formats. For complex Excel formats, prepare the values as text.
+
 ## Validation and retries
 
+- After selecting rows, the wizard shows up to three sample substitutions. For samples without errors, download the trial DOCX or open it in the browser when ONLYOFFICE is available. Trials do not create a batch in history. Check the text, values and layout before launching.
 - Before generation, the wizard flags missing required values. If some rows are ready, you can exclude invalid rows or confirm a partial batch that lists errors in the report.
 - When you confirm a batch, Flowdow records the template version, field rules, and selected rows. Generation runs in the background using the interface language selected at launch. Track progress in **Generation History**.
 - From the batch page, you can select the same rows, failed rows only, or all remaining rows including unprocessed ones. Available actions depend on the outcome and your permissions. Review the restored selection and current rules before confirming a new batch. The original archive stays available.
@@ -73,6 +95,14 @@ For the next batch, click **Create Documents** in the sidebar and choose your sa
 
 ![Validated field rules](docs/screenshots/mapping-detail.png)
 
+![DOCX editor with table fields](docs/screenshots/template-editor.png)
+
+![Field value format settings](docs/screenshots/mapping-form.png)
+
+![Selected rows and sample substitutions before generation](docs/screenshots/generation-wizard.png)
+
+![Trial DOCX in the browser](docs/screenshots/trial-preview.png)
+
 ![Audit trail filters and export](docs/screenshots/audit-log.png)
 
 </details>
@@ -91,6 +121,8 @@ On Windows, open [`Flowdow-GUI.bat`](Flowdow-GUI.bat) to start the graphical lau
 For development, choose one of the following options. Run the commands in Bash or Zsh from the repository root. Use [`.env.example`](.env.example) for a new environment. If you already have a `.env` file, check its database settings first.
 
 ### Docker Compose and PostgreSQL
+
+For the DOCX editor, first run `python scripts/install_onlyoffice.py` on a build machine with GitHub access. The editor assets will be available to the container.
 
 ```bash
 test -f .env || cp .env.example .env

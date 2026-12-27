@@ -1,0 +1,6 @@
+{% load i18n %}
+{% if onlyoffice_enabled and user_permissions.can_manage_documents %}
+  <a href="{% url 'templates_manager:edit' item.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'Изменить в ONLYOFFICE' %}" aria-label="{% trans 'Изменить в ONLYOFFICE' %} {{ item.name }} v{{ item.version }}">
+    <i class="bi bi-pencil" aria-hidden="true"></i>
+  </a>
+{% endif %}

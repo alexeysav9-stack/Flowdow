@@ -139,6 +139,17 @@
     {% endif %}
   </div>
 
+  {% if is_valid %}
+    <div class="fd-preview mb-3">
+      <div class="small text-muted mb-2">{% trans "Правила схемы проверены." %}</div>
+      <details id="wizardSamples" {% if not sample_previews %}hidden{% endif %} open>
+        <summary class="small fw-semibold mb-2">{% trans "Примеры подстановки для выбранных строк (до трёх)" %}</summary>
+        <div class="fd-text-xs text-muted mb-2">{% trans "Цепочка подстановки: Поле Word → столбец таблицы → значение" %}</div>
+        <div id="wizardSampleCards">{% include "generation/samples.html" %}</div>
+      </details>
+    </div>
+  {% endif %}
+
   <div class="fd-launch-bar">
     <div class="fd-launch-info">
       <div role="status" aria-atomic="true" class="fd-selection-stats">

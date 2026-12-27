@@ -241,3 +241,21 @@ def test_system_variable_satisfies_required_rule(active_template, ready_data_sou
     is_valid, errors = MappingValidationService.validate_mapping_config(mapping)
     assert is_valid is True
     assert errors == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "raw", "expected"),
+    [
+        ("source", "0000123", "0000123"),
+        ("code", "123", "00123"),
+        ("code", "123456", "123456"),
+        ("date", "2026-12-22", "22.12.2026"),
+        ("iso", "22.12.2026", "2026-12-22"),
+        ("decimal", "1234.5", "1234,50"),
+        ("grouped", "1234,565", "1 234,57"),
+    ],
+)
+def test_variable_formats(kind, raw, expected):
+    from apps.core.value_formats import format_variable
+
+    assert format_variable(raw, kind) == expected

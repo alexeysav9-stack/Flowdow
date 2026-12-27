@@ -77,6 +77,10 @@ No manual Python, PostgreSQL, or Node.js setup is required on the target server:
 
 ### 3. Build & Launch Production Stack
 
+> **Embedded ONLYOFFICE editor:** `static/vendor/onlyoffice/` is excluded from Git. To enable the editor inside the Docker image, run `python scripts/install_onlyoffice.py` **before** `docker compose build`. When configuring a reverse proxy (nginx/Caddy/Traefik), do **not** apply global `X-Frame-Options: DENY` or `Content-Security-Policy: frame-ancestors 'none'` headers to `/static/vendor/onlyoffice/` (they block the editor iframe), and serve `.wasm` files with MIME type `application/wasm`.
+
+After updating source, apply migrations (including `mapping.0004_variable_format`) and refresh static assets. Verify template creation, versioned saves and trial DOCX preview with internet access disabled. Without ONLYOFFICE assets, template upload and trial DOCX download remain available.
+
 #### Scenario A: Server with Registry/PyPI Build Access
 
 ```bash

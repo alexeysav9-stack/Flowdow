@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 
 from apps.core.form_a11y import AccessibleFormMixin
 from apps.core.permissions import scope_data_sources
+from apps.core.value_formats import ValueFormat
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig
 from apps.templates_manager.models import Template, TemplateStatus
@@ -67,6 +68,12 @@ class MappingConfigForm(AccessibleFormMixin, forms.ModelForm):
         name = (cleaned_data.get("name") or "").strip()
         template = cleaned_data.get("template")
         data_source = cleaned_data.get("data_source")
+
+        if template and any(
+            self.data.get(f"fmt_{var}", ValueFormat.SOURCE) not in ValueFormat.values
+            for var in template.detected_variables
+        ):
+            raise forms.ValidationError(_("Выберите допустимый формат переменной."))
 
         if not name:
             if template and data_source:

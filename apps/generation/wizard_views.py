@@ -3,12 +3,14 @@
 import logging
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import PermissionDenied
 from django.db.models import QuerySet
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import FileResponse, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
@@ -26,6 +28,7 @@ from apps.generation.forms import (
     WizardMappingForm,
     WizardSelectionForm,
 )
+from apps.generation.inputs import GenerationError
 from apps.generation.models import (
     BatchStatus,
     GenerationBatch,
@@ -195,7 +198,7 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             "readiness": readiness,
             "is_valid": is_valid,
             "validation_errors": validation_errors,
-            "sample_previews": DocumentGenerationService.build_wizard_sample_preview(mapping),
+            "sample_previews": preflight.samples if preflight else (),
             "preflight": preflight,
             "intent_token": intent_token,
             "restore_context": selection.restore_context,
@@ -249,10 +252,13 @@ class GenerationWizardView(LoginRequiredMixin, GenerationPermissionMixin, View):
             )
 
 
+@method_decorator(never_cache, name="dispatch")
 class GenerationWizardPreflightView(LoginRequiredMixin, GenerationPermissionMixin, View):
     """Read-only JSON pre-flight check for the currently selected wizard rows."""
 
-    def post(self, request: HttpRequest) -> JsonResponse:
+    trial = False
+
+    def post(self, request: HttpRequest) -> HttpResponse:
         form = WizardMappingForm(request.POST)
         if not form.is_valid():
             return JsonResponse({"error": str(_("Необходимо выбрать схему маппинга."))}, status=400)
@@ -270,6 +276,16 @@ class GenerationWizardPreflightView(LoginRequiredMixin, GenerationPermissionMixi
                 page_token=request.POST.get("page_token", ""),
                 checked_ids=request.POST.getlist("record_ids"),
             )
+            if self.trial:
+                stream, row = DocumentGenerationService.render_trial(
+                    mapping, effective, request.POST.get("trial_id", "")
+                )
+                return FileResponse(
+                    stream,
+                    as_attachment=True,
+                    filename=f"Flowdow-{row}.docx",
+                    content_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                )
             if effective is None:
                 return JsonResponse(
                     {
@@ -281,6 +297,15 @@ class GenerationWizardPreflightView(LoginRequiredMixin, GenerationPermissionMixi
                     }
                 )
             preflight = DocumentGenerationService.validate_selected_records(mapping, effective)
-            return JsonResponse(preflight.to_dict())
-        except GenerationValidationError as err:
+            payload = preflight.to_dict()
+            if request.POST.get("include_samples") == "1":
+                payload["samples_html"] = render_to_string(
+                    "generation/samples.html",
+                    {
+                        "sample_previews": preflight.samples,
+                        "onlyoffice_enabled": settings.ONLYOFFICE_ENABLED,
+                    },
+                )
+            return JsonResponse(payload)
+        except (GenerationValidationError, GenerationError) as err:
             return JsonResponse({"error": str(err)}, status=400)

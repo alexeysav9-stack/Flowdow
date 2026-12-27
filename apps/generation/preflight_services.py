@@ -60,6 +60,7 @@ class SelectionPreflightResult:
     invalid_record_ids: tuple[int, ...]
     issues: tuple[RecordPreflightIssue, ...]
     truncated: bool
+    samples: tuple[dict[str, Any], ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -302,9 +303,10 @@ def validate_selected_records(
     invalid_ids: list[int] = []
     issues: list[RecordPreflightIssue] = []
     truncated = False
+    samples = []
 
     for record in iterator:
-        _ctx, row_issues = MappingValidationService.evaluate_record_context(
+        context, row_issues = MappingValidationService.evaluate_record_context(
             mapping_config=mapping_config,
             record_data=record.data,
             row_number=record.row_number,
@@ -312,6 +314,22 @@ def validate_selected_records(
             template_vars=template_vars,
             system_vars=system_vars,
         )
+        if len(samples) < 3:
+            samples.append(
+                {
+                    "record_id": record.pk,
+                    "row_number": record.row_number,
+                    "items": [
+                        {
+                            "variable": var,
+                            "source_column": rules_dict.get(var, {}).get("source_column", ""),
+                            "value": str(context.get(var, "")),
+                        }
+                        for var in template_vars
+                    ],
+                    "errors": [issue["message"] for issue in row_issues],
+                }
+            )
         if not row_issues:
             valid_ids.append(record.pk)
             continue
@@ -350,4 +368,5 @@ def validate_selected_records(
         invalid_record_ids=tuple(invalid_ids),
         issues=tuple(issues),
         truncated=truncated,
+        samples=tuple(samples),
     )

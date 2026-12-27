@@ -18,6 +18,7 @@ urlpatterns = [
     path("", GenerationHistoryView.as_view(), name="history"),
     path("list/", GenerationHistoryView.as_view(), name="list"),
     path("wizard/", GenerationWizardView.as_view(), name="wizard"),
+    path("wizard/trial/", GenerationWizardPreflightView.as_view(trial=True), name="wizard_trial"),
     path("wizard/preflight/", GenerationWizardPreflightView.as_view(), name="wizard_preflight"),
     path("<int:pk>/", GenerationDetailView.as_view(), name="detail"),
     path("<int:pk>/status/", GenerationStatusView.as_view(), name="status"),

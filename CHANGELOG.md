@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- Offline DOCX editor with table fields, system and custom variables, drafts and versioned saves.
+- Date, number, amount and code substitution formats, plus supported XLSX cell display formats during import.
+- Trial DOCX for a selected wizard row, with browser preview when ONLYOFFICE is available and a download option.
+
 ## [0.4.0] - 2026-12-13
 
 ### Changed

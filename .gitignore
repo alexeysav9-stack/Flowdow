@@ -68,3 +68,6 @@ htmlcov/
 
 
 
+
+# Reproducible offline editor assets built by scripts/install_onlyoffice.py
+/static/vendor/onlyoffice/

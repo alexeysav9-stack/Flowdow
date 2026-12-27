@@ -26,12 +26,18 @@ Click **Link Fields** on the table page. Select the active template and check th
 | `{{ salary }}` | Salary | Оклад |
 | `{{ current_date }}` | Leave unmapped | Leave unmapped |
 
-Flowdow fills in the issue date automatically. Click **Save Field Rules**.
+Flowdow fills in the issue date automatically. Keep the salary format set to **As imported** for the sample files, which already include currency text. Click **Save Field Rules**.
+
+![Field rules settings](../docs/screenshots/mapping-form.png)
 
 ## 3. Generate and check the documents
 
 1. Click **Select Rows** → **Select the entire data set**.
-2. Check that all five documents are ready to generate. Click **Create 5 documents**.
+2. Check that all five documents are ready to generate. On a sample card, use **Download sample DOCX** or **Open sample DOCX** (when the editor is available). Check the substitutions and layout. Click **Create 5 documents**.
 3. Download the ZIP from the batch page. It should contain five DOCX files. The first row of the English spreadsheet should produce a certificate for John Doe with a monthly salary of $9,500 and today's date.
+
+![Review selected rows](../docs/screenshots/generation-wizard.png)
+
+![Completed batch](../docs/screenshots/generation-batch.png)
 
 To generate a single certificate, select just one row. You can reopen the results in **Generation History**.

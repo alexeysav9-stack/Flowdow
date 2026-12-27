@@ -25,8 +25,10 @@ from apps.core.permissions import (
     scope_data_sources,
     scope_mapping_configs,
 )
+from apps.core.value_formats import ValueFormat, format_variable
 from apps.data_sources.models import DataSource, DataSourceStatus
 from apps.mapping.models import MappingConfig, MappingRule
+from apps.mapping.variables import column_fields
 from apps.organizations.services import OrganizationService
 from apps.templates_manager.models import Template, TemplateStatus
 
@@ -419,6 +421,23 @@ class MappingValidationService:
             if not val and var in context:
                 val = context[var]
 
+            if val:
+                try:
+                    val = format_variable(val, rule.get("value_format", ValueFormat.SOURCE))
+                except ValueError:
+                    issues.append(
+                        {
+                            "variable": str(var),
+                            "source_column": src_col,
+                            "message": str(
+                                _(
+                                    "Строка %(row)d: значение «%(var)s» не соответствует выбранному формату."
+                                )
+                                % {"row": row_number, "var": var}
+                            ),
+                        }
+                    )
+
             if not val and is_req:
                 issues.append(
                     {
@@ -723,11 +742,14 @@ class MappingService:
         sample_values = cls.get_column_samples(data_source)
         existing_rules = existing_config.get_rules_dict() if existing_config else {}
 
+        fields = column_fields(data_columns, set(system_vars))
         variable_rows = []
         for var in template_variables:
             is_sys = var in system_vars
             saved_rule = existing_rules.get(var)
-            suggested_col = cls._find_suggested_column(var, data_columns, is_system=is_sys)
+            suggested_col = fields.get(var) or cls._find_suggested_column(
+                var, data_columns, is_system=is_sys
+            )
             if saved_rule:
                 chosen_col = (
                     saved_rule.get("source_column", "")
@@ -748,6 +770,7 @@ class MappingService:
                     "source_column": chosen_col,
                     "suggested_column": suggested_col,
                     "default_value": def_val,
+                    "value_format": (saved_rule or {}).get("value_format", ValueFormat.SOURCE),
                     "required": is_req,
                 }
             )
@@ -784,6 +807,7 @@ class MappingService:
                     "is_system": var in system_vars,
                     "source_column": post_data.get(f"col_{var}", "").strip(),
                     "default_value": post_data.get(f"def_{var}", "").strip(),
+                    "value_format": post_data.get(f"fmt_{var}", ValueFormat.SOURCE),
                     "required": post_data.get(f"req_{var}") == "on",
                 }
             )
@@ -797,6 +821,7 @@ class MappingService:
                 "template_variable": var,
                 "source_column": post_data.get(f"col_{var}", "").strip(),
                 "default_value": post_data.get(f"def_{var}", "").strip(),
+                "value_format": post_data.get(f"fmt_{var}", ValueFormat.SOURCE),
                 "required": post_data.get(f"req_{var}") == "on",
             }
             for var in template.detected_variables
@@ -861,6 +886,7 @@ class MappingService:
                         template_variable=var_name,
                         source_column=item.get("source_column", "").strip(),
                         default_value=item.get("default_value", "").strip(),
+                        value_format=ValueFormat(item.get("value_format", ValueFormat.SOURCE)),
                         required=bool(item.get("required", True)),
                     )
                 )

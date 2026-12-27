@@ -164,3 +164,20 @@ def test_xlsx_reject_header_only_sheet():
     with pytest.raises(DataSourceValidationError) as exc:
         XlsxImportService.parse_file(file_obj)
     assert "не содержит строк данных" in str(exc.value)
+
+
+def test_xlsx_preserves_display_masks():
+    import openpyxl
+
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(["Код", "Дата", "Сумма", "Итого"])
+    sheet.append([123, datetime.date(2026, 12, 22), 1234.5, -1234.565])
+    for cell, mask in zip(sheet[2], ["00000", "dd.mm.yyyy", "0.00", "#,##0.00"], strict=True):
+        cell.number_format = mask
+    stream = io.BytesIO()
+    book.save(stream)
+    _, rows, _ = XlsxImportService.parse_file(stream)
+    assert rows == [
+        {"Код": "00123", "Дата": "22.12.2026", "Сумма": "1234,50", "Итого": "-1 234,57"}
+    ]

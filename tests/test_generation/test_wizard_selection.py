@@ -86,6 +86,7 @@ def test_wizard_launches_exact_rows_101_and_150_after_paging_and_filtering(clien
     )
     assert [record.row_number for record in page.context["records"]] == [150]
     assert page.context["selected_ids"] == {ids[101], ids[150]}
+    assert [row["row_number"] for row in page.context["sample_previews"]] == [101, 150]
     assert page.context["hidden_by_filter_count"] == 1
 
     page = post_selection(client, page, action="search", search="Нет совпадений")
@@ -275,7 +276,8 @@ def test_ux05_preflight_four_of_five_and_unified_batch_outcome(client, standard_
     page = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
     html_initial = page.content.decode("utf-8")
     assert "Правила схемы проверены." in html_initial
-    assert "Примеры подстановки для первых 3 из 5 строк таблицы" in html_initial
+    assert not page.context["sample_previews"]
+    assert "Скачать пробный DOCX" not in html_initial
     assert "Конфигурация проверена и готова к генерации." not in html_initial
 
     ids = dict(source.records.values_list("row_number", "pk"))
@@ -382,3 +384,45 @@ def test_ux05_preflight_four_of_five_and_unified_batch_outcome(client, standard_
 
     detail_body = client.get(reverse("generation:detail", args=[batch.pk])).content.decode("utf-8")
     assert "4 файла" in detail_body or "4 файлов" in detail_body
+
+
+def test_trial_and_batch_use_selected_row_and_saved_format(client, wizard):
+    mapping, _ = wizard
+    record = mapping.data_source.records.get(row_number=9)
+    record.data["Имя"] = "1234.5"
+    record.save()
+    edit_url = reverse("mapping:edit", args=[mapping.pk])
+    data = {
+        "template": mapping.template_id,
+        "data_source": mapping.data_source_id,
+        "name": mapping.name,
+        "col_name": "Имя",
+        "fmt_name": "decimal",
+        "req_name": "on",
+    }
+    assert client.post(edit_url, data).status_code == 302
+    assert 'value="decimal" selected' in client.get(edit_url).content.decode()
+    page = client.get(reverse("generation:wizard"), {"mapping_id": mapping.pk})
+    fields = {
+        "mapping_id": mapping.pk,
+        "draft": page.context["draft_id"],
+        "page_token": page.context["page_token"],
+        "record_ids": [record.pk],
+        "include_samples": "1",
+    }
+    preflight = reverse("generation:wizard_preflight")
+    cards = client.post(preflight, fields).json()["samples_html"]
+    assert "1234,50" in cards and "Испытуемый" not in cards
+    trial = reverse("generation:wizard_trial")
+    assert client.post(trial, {**fields, "trial_id": record.pk + 1}).status_code == 400
+    result = client.post(trial, {**fields, "trial_id": record.pk})
+    assert result.status_code == 200
+    doc = Document(io.BytesIO(b"".join(result.streaming_content)))
+    assert doc.paragraphs[0].text == "Запись 1234,50"
+    assert not GenerationBatch.objects.exists()
+    fields["record_ids"] = [mapping.data_source.records.get(row_number=1).pk]
+    assert client.post(preflight, fields).json()["invalid_count"] == 1
+    post_selection(client, page, action="launch", checked_rows=[record.pk], follow=False)
+    batch = GenerationBatch.objects.get(mapping_config=mapping)
+    with batch.documents.get().file.open("rb") as stream:
+        assert Document(stream).paragraphs[0].text == doc.paragraphs[0].text

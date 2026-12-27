@@ -1,0 +1,27 @@
+ONLYOFFICE Docs — offline word processor distributed with Flowdow
+
+The editor is based on the community-maintained onlyoffice-web-local project.
+ONLYOFFICE and its logo belong to their respective owners.
+This distribution is independent of Ascensio System SIA.
+
+Offline build and sources
+https://github.com/sweetwisdom/onlyoffice-web-local/tree/075da64d993c6dc5d4920902410a71bf9782d308
+https://github.com/ONLYOFFICE/sdkjs/tree/72b0421
+https://github.com/ONLYOFFICE/web-apps/tree/1323afd3
+https://github.com/cryptpad/onlyoffice-x2t-wasm
+
+The original license is in ../LICENSE.txt (GNU AGPL version 3).
+See the copyright headers and notices in the distributed sources.
+Font licenses are provided alongside this file in ASC.txt, Asana.txt,
+Caladea.txt, Carlito.txt and Liberation.txt.
+
+Flowdow changes (December 2026)
+Only the document editor and a subset of fonts are bundled. The build adds
+the Russian UI, adjusts font aliases and previews, disables dictionary
+discovery and service worker registration, removes an empty inline handler
+and limits network access in the editor. The build script with these changes
+is available here in install_onlyoffice.py.txt. To reproduce them, place it
+at scripts/install_onlyoffice.py, copy this directory's notices into
+scripts/onlyoffice/ and run python scripts/install_onlyoffice.py.
+The Flowdow integration source is served in ../../../js/onlyoffice.js
+and ../../../js/template-editor.js.

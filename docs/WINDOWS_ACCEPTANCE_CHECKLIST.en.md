@@ -69,3 +69,10 @@ Automated release workflow: [`.github/workflows/release-windows.yml`](../.github
    - Confirm all templates, database records, users, and `.secret_key` inside `%LOCALAPPDATA%\Flowdow` / `%PROGRAMDATA%\Flowdow` are preserved and `/setup/` stays locked (`404`).
 3. Uninstall via Windows Installed Apps → confirm `{app}` is removed while `%LOCALAPPDATA%\Flowdow` / `%PROGRAMDATA%\Flowdow` user data remains intact.
 
+
+### Scenario E. Editor, formats and trial DOCX
+
+1. With internet access disabled, create a template in the editor, insert a table column and system field. Save a draft and then an active version.
+2. In field rules, choose a date, amount or code format. Check a valid value and the error for an incompatible value.
+3. Select rows in the wizard, open and download a trial DOCX, and verify substitutions match. Check that history stays unchanged until launch.
+4. Generate the selected rows, download the ZIP and compare the trial and final document.

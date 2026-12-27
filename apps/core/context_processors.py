@@ -19,5 +19,7 @@ def global_context(request: HttpRequest) -> dict:
         "CURRENT_YEAR": datetime.now().year,
         "ORGANIZATION_NAME": OrganizationService.get_workspace_display_name(),
         "DEBUG_MODE": settings.DEBUG,
+        "onlyoffice_enabled": settings.ONLYOFFICE_ENABLED,
+        "onlyoffice_api": settings.ONLYOFFICE_API,
         "user_permissions": build_user_permissions_context(getattr(request, "user", None)),
     }

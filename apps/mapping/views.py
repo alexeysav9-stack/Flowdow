@@ -16,6 +16,7 @@ from apps.core.permissions import (
     can_view_mapping_config,
     require_permission,
 )
+from apps.core.value_formats import ValueFormat
 from apps.data_sources.models import DataSource
 from apps.mapping.forms import MappingConfigForm
 from apps.mapping.models import MappingConfig
@@ -57,6 +58,7 @@ def _render_mapping_builder(
             "selected_data_source": selected_data_source,
             "template_variables": template_variables or [],
             "variable_rows": variable_rows or [],
+            "value_formats": ValueFormat.choices,
             "data_columns": data_columns or [],
             "sample_values": sample_values or {},
             "system_vars": get_system_variables(),

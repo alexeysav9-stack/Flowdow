@@ -102,6 +102,7 @@
         <tr>
           <th scope="col">{% trans "Переменная шаблона" %}</th>
           <th scope="col">{% trans "Целевая колонка таблицы" %}</th>
+          <th scope="col">{% trans "Формат" %}</th>
           <th scope="col">{% trans "Значение по умолчанию" %}</th>
           <th scope="col">{% trans "Обязательность" %}</th>
         </tr>
@@ -125,6 +126,7 @@
                 <span class="text-muted fst-italic">{% trans "Не привязано" %}</span>
               {% endif %}
             </td>
+            <td>{{ rule.get_value_format_display }}</td>
             <td>
               {% if rule.default_value %}
                 <span class="fd-code-token">{{ rule.default_value }}</span>
@@ -146,7 +148,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="text-center py-4 text-muted">
+            <td colspan="5" class="text-center py-4 text-muted">
               {% trans "Правила сопоставления не настроены." %}
             </td>
           </tr>

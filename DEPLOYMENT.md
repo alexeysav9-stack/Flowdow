@@ -80,6 +80,10 @@
 
 ### 3. Сборка и запуск Production-стека
 
+> **Встроенный редактор ONLYOFFICE:** каталог `static/vendor/onlyoffice/` не хранится в Git. Чтобы включить редактор в Docker-образе, выполните `python scripts/install_onlyoffice.py` **до** `docker compose build`. При настройке reverse proxy (nginx/Caddy/Traefik) **не задавайте** глобально `X-Frame-Options: DENY` или `Content-Security-Policy: frame-ancestors 'none'` на `/static/vendor/onlyoffice/` (это заблокирует iframe редактора) и отдавайте `.wasm` с MIME-типом `application/wasm`.
+
+После обновления исходников примените миграции (в том числе `mapping.0004_variable_format`) и обновите статику. Проверьте создание шаблона, сохранение версии и открытие пробного DOCX без интернета. Без ресурсов ONLYOFFICE доступны загрузка шаблона и скачивание пробного DOCX.
+
 #### Сценарий A: Сервер с доступом к registry/PyPI на этапе сборки
 
 ```bash
