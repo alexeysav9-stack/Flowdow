@@ -5,7 +5,7 @@ https://github.com/alexeysav9-stack/Flowdow
 Flowdow is distributed under the Apache License, Version 2.0 (LICENSE.txt).
 Screenshots show Flowdow 0.5.0 with fictional sample data. The example
 certificates were generated with Flowdow using the sample templates and
-fictional records in examples/. The sky and folder are AI-generated illustrations.
+fictional records in examples/. This preview updates the layout, motion and interactive demo.
 
 Onest font
 Copyright 2021 The Onest Project Authors
